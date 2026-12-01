@@ -28,3 +28,13 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Yaarzo (restored from the original project archive)
+- Keep the `/admin` console isolated with UI-only demo states, except Admin → Chat Settings, so unverified admin actions never reach live services.
+- Every `/admin` route declares `noindex, nofollow` and stays out of the sitemap; management screens must never be publicly discoverable.
+- Chat limits and rules live only in `chat_settings` / `chat_rate_limit_settings`, changed through admin-checked `chat_admin_*` functions; never hardcode or enforce them in app code.
+- Chat reads/writes go through server functions in `src/lib/chat/chat.functions.ts`, which derive the caller from a verified Supabase token or a hashed guest cookie and only then call the service-role `chat_*` functions; never accept user or guest IDs from the browser.
+- Guests get no Realtime access and receive updates by server polling, because guests hold no token Realtime policies can verify.
+- Chat updates use polling (2.5 s visible, 15 s hidden, backoff to 30 s) until hosted Realtime is verified end to end, so the app never depends on unverified Realtime.
+- Never run a chat migration from the app side; schema changes are separate, reviewed single-transaction SQL.
+

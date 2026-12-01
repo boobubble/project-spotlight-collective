@@ -1,0 +1,340 @@
+import { createServerFn } from "@tanstack/react-start";
+import { deleteCookie, setCookie } from "@tanstack/react-start/server";
+import { z } from "zod";
+
+import { chatErrorMessage } from "./chat-errors";
+import {
+  GUEST_COOKIE,
+  fail,
+  ipHash,
+  newGuestToken,
+  resolveActor,
+  rpc,
+  sha256Hex,
+  supabaseAdmin,
+  type Result,
+} from "./chat.server";
+
+export type ChatMe =
+  | { kind: "user"; id: string; name: string }
+  | { kind: "guest"; id: string; name: string }
+  | { kind: "none" };
+
+export type ChatRoom = {
+  id: string;
+  name: string;
+  description: string | null;
+  topic: string | null;
+  visibility: "public" | "private";
+  isLobby: boolean;
+  allowGuests: boolean;
+  isMember: boolean;
+};
+
+export type ChatReaction = { emoji: string; count: number; mine: boolean };
+
+export type ChatMessage = {
+  id: string;
+  seq: number;
+  senderUserId: string | null;
+  senderGuestId: string | null;
+  senderName: string;
+  senderAvatarUrl: string | null;
+  body: string | null;
+  kind: string;
+  replyToId: string | null;
+  createdAt: string;
+  editedAt: string | null;
+  deletedAt: string | null;
+  clientMessageId: string;
+  reactions: ChatReaction[];
+};
+
+export type ChatPresence = {
+  key: string;
+  userId: string | null;
+  name: string;
+  avatarUrl: string | null;
+  gender: string | null;
+  status: string;
+  isGuest: boolean;
+};
+
+export type ChatConversation = { id: string; otherUserId: string; otherName: string; lastMessageAt: string | null };
+
+type DbMessage = {
+  id: string; seq: number; sender_user_id: string | null; sender_guest_id: string | null;
+  sender_name: string; sender_avatar_url: string | null; body: string | null; kind: string;
+  reply_to_id: string | null; created_at: string; edited_at: string | null; deleted_at: string | null;
+  client_message_id: string;
+};
+
+const target = z
+  .object({ roomId: z.string().uuid().nullable(), conversationId: z.string().uuid().nullable() })
+  .refine((t) => (t.roomId === null) !== (t.conversationId === null), "Choose a room or a conversation");
+
+const friendly = <T,>(r: Result<T>): Result<T> => (r.ok ? r : fail(chatErrorMessage(r.error)));
+
+async function withReactions(rows: DbMessage[], userId: string | null): Promise<ChatMessage[]> {
+  const ids = rows.map((r) => r.id);
+  const counts = new Map<string, Map<string, { count: number; mine: boolean }>>();
+  if (ids.length) {
+    const { data } = await supabaseAdmin.from("chat_message_reactions").select("message_id,user_id,emoji").in("message_id", ids);
+    for (const r of data ?? []) {
+      const m = counts.get(r.message_id) ?? new Map();
+      const e = m.get(r.emoji) ?? { count: 0, mine: false };
+      e.count += 1;
+      if (userId && r.user_id === userId) e.mine = true;
+      m.set(r.emoji, e);
+      counts.set(r.message_id, m);
+    }
+  }
+  return rows.map((r) => ({
+    id: r.id,
+    seq: Number(r.seq),
+    senderUserId: r.sender_user_id,
+    senderGuestId: r.sender_guest_id,
+    senderName: r.sender_name,
+    senderAvatarUrl: r.sender_avatar_url,
+    body: r.deleted_at ? null : r.body,
+    kind: r.kind,
+    replyToId: r.reply_to_id,
+    createdAt: r.created_at,
+    editedAt: r.edited_at,
+    deletedAt: r.deleted_at,
+    clientMessageId: r.client_message_id,
+    reactions: [...(counts.get(r.id) ?? new Map()).entries()].map(([emoji, v]) => ({ emoji, ...v })),
+  }));
+}
+
+export const getChatMe = createServerFn({ method: "GET" }).handler(async (): Promise<ChatMe> => {
+  const a = await resolveActor();
+  if (a.kind === "user") return { kind: "user", id: a.userId, name: a.name };
+  if (a.kind === "guest") return { kind: "guest", id: a.guestId, name: a.name };
+  return { kind: "none" };
+});
+
+export const guestJoin = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({ nickname: z.string().trim().min(2).max(24), gender: z.enum(["male", "female", "other"]) }).parse(d),
+  )
+  .handler(async ({ data }): Promise<Result<ChatMe>> => {
+    const token = newGuestToken();
+    const r = await rpc<{ id: string; nickname: string; expires_at: string }[]>("chat_create_guest_session", {
+      _token_hash: await sha256Hex(token),
+      _nickname: data.nickname,
+      _gender: data.gender,
+      _ip_hash: await ipHash(),
+    });
+    if (!r.ok) return fail(chatErrorMessage(r.error));
+    const row = r.data[0];
+    if (!row) return fail(chatErrorMessage(null));
+    const maxAge = Math.max(60, Math.floor((new Date(row.expires_at).getTime() - Date.now()) / 1000));
+    setCookie(GUEST_COOKIE, token, { httpOnly: true, secure: true, sameSite: "none", path: "/", maxAge });
+    return { ok: true, data: { kind: "guest", id: row.id, name: row.nickname } };
+  });
+
+export const guestLeave = createServerFn({ method: "POST" }).handler(async () => {
+  const { getCookie } = await import("@tanstack/react-start/server");
+  const token = getCookie(GUEST_COOKIE);
+  if (token && /^[0-9a-f]{64}$/.test(token)) await rpc("chat_revoke_guest_session", { _token_hash: await sha256Hex(token) });
+  deleteCookie(GUEST_COOKIE, { path: "/", secure: true, sameSite: "none" });
+  return { ok: true as const };
+});
+
+export const listChatRooms = createServerFn({ method: "GET" }).handler(async (): Promise<Result<ChatRoom[]>> => {
+  const a = await resolveActor();
+  const { data: rooms, error } = await supabaseAdmin
+    .from("chat_rooms")
+    .select("id,name,description,topic,visibility,is_lobby,allow_guests,sort_order")
+    .is("archived_at", null)
+    .order("sort_order");
+  if (error) return fail(chatErrorMessage(error.message));
+  let memberOf = new Set<string>();
+  if (a.kind === "user") {
+    const { data } = await supabaseAdmin.from("chat_room_members").select("room_id").eq("user_id", a.userId);
+    memberOf = new Set((data ?? []).map((m) => m.room_id));
+  }
+  return {
+    ok: true,
+    data: (rooms ?? [])
+      // Private rooms are listed only to their members; guests see guest-enabled public rooms.
+      .filter((r) => r.visibility === "public" || memberOf.has(r.id))
+      .filter((r) => a.kind !== "guest" || r.allow_guests)
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+        topic: r.topic,
+        visibility: r.visibility,
+        isLobby: r.is_lobby,
+        allowGuests: r.allow_guests,
+        isMember: memberOf.has(r.id),
+      })),
+  };
+});
+
+export const listChatMessages = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) =>
+    z.object({ target, afterSeq: z.number().int().nullable(), beforeSeq: z.number().int().nullable() }).parse(d),
+  )
+  .handler(async ({ data }): Promise<Result<ChatMessage[]>> => {
+    const a = await resolveActor();
+    if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
+    const r = await rpc<DbMessage[]>("chat_list_messages", {
+      _room_id: data.target.roomId,
+      _conversation_id: data.target.conversationId,
+      _user_id: a.userId,
+      _guest_id: a.guestId,
+      _before_seq: data.beforeSeq,
+      _after_seq: data.afterSeq,
+      _limit: 50,
+    });
+    if (!r.ok) return friendly(r);
+    return { ok: true, data: await withReactions(r.data ?? [], a.userId) };
+  });
+
+export const sendChatMessage = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({
+      target,
+      clientMessageId: z.string().uuid(),
+      body: z.string().max(2000),
+      replyToId: z.string().uuid().nullable(),
+    }).parse(d),
+  )
+  .handler(async ({ data }): Promise<Result<ChatMessage>> => {
+    const a = await resolveActor();
+    if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
+    const r = await rpc<DbMessage>("chat_send_message", {
+      _room_id: data.target.roomId,
+      _conversation_id: data.target.conversationId,
+      _user_id: a.userId,
+      _guest_id: a.guestId,
+      _client_message_id: data.clientMessageId,
+      _body: data.body,
+      _reply_to_id: data.replyToId,
+      _attachments: [],
+    });
+    if (!r.ok) return friendly(r);
+    const [msg] = await withReactions([r.data], a.userId);
+    return { ok: true, data: msg! };
+  });
+
+export const deleteChatMessage = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ messageId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const a = await resolveActor();
+    if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
+    return friendly(await rpc<null>("chat_delete_message", { _user_id: a.userId, _guest_id: a.guestId, _message_id: data.messageId }));
+  });
+
+export const toggleChatReaction = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ messageId: z.string().uuid(), emoji: z.string().min(1).max(16) }).parse(d))
+  .handler(async ({ data }) => {
+    const a = await resolveActor();
+    if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
+    return friendly(await rpc<boolean>("chat_toggle_reaction", { _user_id: a.userId, _message_id: data.messageId, _emoji: data.emoji }));
+  });
+
+export const markChatRead = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ target, seq: z.number().int() }).parse(d))
+  .handler(async ({ data }) => {
+    const a = await resolveActor();
+    if (a.kind !== "user") return { ok: true as const, data: null };
+    return friendly(await rpc<null>("chat_mark_read", {
+      _user_id: a.userId, _room_id: data.target.roomId, _conversation_id: data.target.conversationId, _seq: data.seq,
+    }));
+  });
+
+export const chatHeartbeat = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }): Promise<Result<ChatPresence[]>> => {
+    const a = await resolveActor();
+    if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
+    const hb = await rpc<null>("chat_heartbeat", { _user_id: a.userId, _guest_id: a.guestId, _room_id: data.roomId, _status: "online" });
+    if (!hb.ok) return friendly(hb);
+    const r = await rpc<{ presence_key: string; user_id: string | null; display_name: string; avatar_url: string | null; gender: string | null; status: string; is_guest: boolean }[]>(
+      "chat_list_presence",
+      { _room_id: data.roomId, _user_id: a.userId, _guest_id: a.guestId },
+    );
+    if (!r.ok) return friendly(r);
+    return {
+      ok: true,
+      data: (r.data ?? []).map((p) => ({
+        key: p.presence_key, userId: p.user_id, name: p.display_name, avatarUrl: p.avatar_url,
+        gender: p.gender, status: p.status, isGuest: p.is_guest,
+      })),
+    };
+  });
+
+export const joinChatRoom = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid(), password: z.string().max(100).nullable() }).parse(d))
+  .handler(async ({ data }) => {
+    const a = await resolveActor();
+    if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
+    return friendly(await rpc<string>("chat_join_room", { _user_id: a.userId, _room_id: data.roomId, _password: data.password }));
+  });
+
+export const leaveChatRoom = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const a = await resolveActor();
+    if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
+    return friendly(await rpc<null>("chat_leave_room", { _user_id: a.userId, _room_id: data.roomId }));
+  });
+
+export const openChatDm = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }): Promise<Result<{ conversationId: string; canSend: boolean; reason: string | null }>> => {
+    const a = await resolveActor();
+    if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
+    const r = await rpc<{ conversation_id: string; can_send: boolean; reason: string | null }[]>("chat_open_dm", { _from: a.userId, _to: data.userId });
+    if (!r.ok) return friendly(r);
+    const row = r.data[0];
+    if (!row) return fail(chatErrorMessage(null));
+    return { ok: true, data: { conversationId: row.conversation_id, canSend: row.can_send, reason: row.reason ? chatErrorMessage(row.reason) : null } };
+  });
+
+export const listChatConversations = createServerFn({ method: "GET" }).handler(async (): Promise<Result<ChatConversation[]>> => {
+  const a = await resolveActor();
+  if (a.kind !== "user") return { ok: true, data: [] };
+  const { data: mine } = await supabaseAdmin
+    .from("chat_conversation_members").select("conversation_id").eq("user_id", a.userId).is("hidden_at", null);
+  const ids = (mine ?? []).map((m) => m.conversation_id);
+  if (!ids.length) return { ok: true, data: [] };
+  const [{ data: others }, { data: convs }] = await Promise.all([
+    supabaseAdmin.from("chat_conversation_members").select("conversation_id,user_id").in("conversation_id", ids).neq("user_id", a.userId),
+    supabaseAdmin.from("chat_conversations").select("id,last_message_at").in("id", ids),
+  ]);
+  const otherIds = [...new Set((others ?? []).map((o) => o.user_id))];
+  const { data: profiles } = otherIds.length
+    ? await supabaseAdmin.from("profiles").select("id,display_name").in("id", otherIds)
+    : { data: [] as { id: string; display_name: string }[] };
+  const names = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
+  const last = new Map((convs ?? []).map((c) => [c.id, c.last_message_at]));
+  return {
+    ok: true,
+    data: (others ?? [])
+      .map((o) => ({ id: o.conversation_id, otherUserId: o.user_id, otherName: names.get(o.user_id) ?? "Yaarzo user", lastMessageAt: last.get(o.conversation_id) ?? null }))
+      .sort((x, y) => (y.lastMessageAt ?? "").localeCompare(x.lastMessageAt ?? "")),
+  };
+});
+
+export const setChatBlock = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid(), blocked: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const a = await resolveActor();
+    if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
+    return friendly(await rpc<null>("chat_set_block", { _user_id: a.userId, _target: data.userId, _blocked: data.blocked }));
+  });
+
+export const reportChatMessage = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ messageId: z.string().uuid(), reason: z.string().trim().min(3).max(500) }).parse(d))
+  .handler(async ({ data }) => {
+    const a = await resolveActor();
+    if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
+    return friendly(await rpc<string>("chat_report", {
+      _reporter: a.userId, _message_id: data.messageId, _target_user: null, _target_guest: null, _reason: data.reason,
+    }));
+  });

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { deleteCookie, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chatErrorMessage } from "./chat-errors";
 import {
   GUEST_COOKIE,
@@ -218,7 +219,8 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     });
     if (!r.ok) return friendly(r);
     const [msg] = await withReactions([r.data], a.userId);
-    return { ok: true, data: msg! };
+    if (!msg) return fail(chatErrorMessage(null));
+    return { ok: true, data: msg };
   });
 
 export const deleteChatMessage = createServerFn({ method: "POST" })
@@ -337,4 +339,84 @@ export const reportChatMessage = createServerFn({ method: "POST" })
     return friendly(await rpc<string>("chat_report", {
       _reporter: a.userId, _message_id: data.messageId, _target_user: null, _target_guest: null, _reason: data.reason,
     }));
+  });
+
+
+export const editChatMessage = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ messageId: z.string().uuid(), body: z.string().trim().min(1).max(2000) }).parse(d))
+  .handler(async ({ data }) => {
+    const a = await resolveActor();
+    if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
+    return friendly(await rpc<DbMessage>("chat_edit_message", { _user_id: a.userId, _guest_id: a.guestId, _message_id: data.messageId, _body: data.body }));
+  });
+
+export const createChatRoom = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ name: z.string().trim().min(2).max(60), slug: z.string().regex(/^[a-z0-9-]{2,40}$/), description: z.string().max(280), private: z.boolean(), password: z.string().max(100).nullable() }).parse(d))
+  .handler(async ({ data }) => {
+    const a = await resolveActor();
+    if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
+    return friendly(await rpc<string>("chat_create_room", { _user_id: a.userId, _name: data.name, _slug: data.slug, _description: data.description, _visibility: data.private ? "private" : "public", _allow_guests: null, _password: data.password }));
+  });
+
+export const getChatPermissions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid().nullable() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const staff = await context.supabase.rpc("chat_is_staff");
+    const room = data.roomId ? await context.supabase.rpc("chat_can_moderate_room", { _room_id: data.roomId }) : null;
+    return { canModerate: staff.data === true || room?.data === true };
+  });
+
+export const moderateChat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid().nullable(), messageId: z.string().uuid(), action: z.enum(["warn", "mute", "unmute", "kick", "ban", "unban", "delete_message"]), reason: z.string().max(500), minutes: z.number().int().positive().max(525600).nullable() }).parse(d))
+  .handler(async ({ context, data }) => {
+    // Verify rank as the caller BEFORE loading privileged operations. The V5 function rechecks rank and targets.
+    const { data: message, error } = await context.supabase.from("chat_messages").select("room_id,sender_user_id,sender_guest_id").eq("id", data.messageId).maybeSingle();
+    if (error || !message || message.room_id !== data.roomId) return fail(chatErrorMessage("forbidden"));
+    const staff = await context.supabase.rpc("chat_is_staff");
+    const room = message.room_id ? await context.supabase.rpc("chat_can_moderate_room", { _room_id: message.room_id }) : null;
+    if (staff.data !== true && room?.data !== true) return fail(chatErrorMessage("forbidden"));
+    return friendly(await rpc<string>("chat_moderate", { _actor: context.userId, _action: data.action, _room_id: message.room_id, _target_user: message.sender_user_id, _target_guest: message.sender_guest_id, _message_id: data.messageId, _reason: data.reason || null, _duration: data.minutes ? `${data.minutes} minutes` : null }));
+  });
+
+export const getChatProfile = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.from("profiles").select("username,display_name,avatar_url,gender,bio").eq("id", context.userId).single();
+    return error ? fail(chatErrorMessage(error.message)) : { ok: true as const, data };
+  });
+
+export const saveChatProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ displayName: z.string().trim().min(1).max(40), username: z.string().regex(/^[A-Za-z0-9_]{3,20}$/).nullable(), bio: z.string().max(280), gender: z.enum(["male", "female", "other"]).nullable() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.from("profiles").update({ display_name: data.displayName, username: data.username, bio: data.bio, gender: data.gender }).eq("id", context.userId);
+    return error ? fail("Profile couldn't be saved. Check that your username is available.") : { ok: true as const, data: null };
+  });
+
+export const getChatUserSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const [settings, blocks, config] = await Promise.all([
+      context.supabase.from("chat_user_settings").select("dm_privacy").eq("user_id", context.userId).maybeSingle(),
+      context.supabase.from("chat_user_blocks").select("blocked_id").eq("blocker_id", context.userId),
+      context.supabase.rpc("chat_get_client_settings"),
+    ]);
+    return { privacy: settings.data?.dm_privacy ?? "everyone", blockedIds: (blocks.data ?? []).map((b) => b.blocked_id), config: config.data };
+  });
+
+export const setChatDmPrivacy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ value: z.enum(["everyone", "nobody"]) }).parse(d))
+  .handler(async ({ context, data }) => friendly(await rpc<null>("chat_set_dm_privacy", { _user_id: context.userId, _value: data.value })));
+
+export const getChatReceipts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ target }).parse(d))
+  .handler(async ({ context, data }) => {
+    let q = context.supabase.from("chat_read_pointers").select("user_id,last_read_seq").neq("user_id", context.userId);
+    q = data.target.roomId ? q.eq("room_id", data.target.roomId) : q.eq("conversation_id", data.target.conversationId ?? "");
+    const { data: pointers, error } = await q;
+    return error ? [] : pointers ?? [];
   });

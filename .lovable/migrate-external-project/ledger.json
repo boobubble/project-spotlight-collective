@@ -1,0 +1,98 @@
+{
+  "project": "Yaarzo restoration",
+  "source": "yaarzo-connect.zip",
+  "inspection": "112 files, one root; same Supabase project; 14 supplied route files; social modules are navigation previews, not implementations",
+  "capabilities": [
+    {
+      "capability": "code",
+      "source": "Uploaded TanStack Start/React 19 archive",
+      "outcome": "Restored original UI and all supplied routes",
+      "status": "restored",
+      "next_action": "Finish application-side QA"
+    },
+    {
+      "capability": "schema",
+      "source": "Already-installed V5 on eryvhdthinvdhsbmvwyj",
+      "outcome": "Preserve unchanged",
+      "status": "verified",
+      "next_action": "None; do not rerun migration"
+    },
+    {
+      "capability": "records",
+      "source": "Existing target database",
+      "outcome": "Keep in place; no archive record export",
+      "status": "preserved",
+      "next_action": "No record import needed for the supplied app"
+    },
+    {
+      "capability": "auth identities",
+      "source": "Target Supabase",
+      "outcome": "Use existing identities in place; no password migration",
+      "status": "preserved",
+      "next_action": "Verify login"
+    },
+    {
+      "capability": "authorization",
+      "source": "V5 RLS and scoped profile policy",
+      "outcome": "Unchanged; derive callers server-side",
+      "status": "verified",
+      "next_action": "Run application authorization tests"
+    },
+    {
+      "capability": "uploaded file bytes",
+      "source": "Archive favicon only; no other binary app assets",
+      "outcome": "Preserve source icon and stylesheet visuals",
+      "status": "restored",
+      "next_action": "None"
+    },
+    {
+      "capability": "external providers",
+      "source": "Supabase only in active source",
+      "outcome": "Use same project; no CodyChat adapter",
+      "status": "preserved",
+      "next_action": "Verify hosted Realtime"
+    },
+    {
+      "capability": "public endpoints",
+      "source": "No active source APIs or webhooks",
+      "outcome": "None to restore",
+      "status": "not_applicable",
+      "next_action": "None"
+    },
+    {
+      "capability": "callbacks",
+      "source": "Supabase email confirmation",
+      "outcome": "Keep auth provider; return to app origin",
+      "status": "implemented",
+      "next_action": "Verify user email flow with user interaction"
+    },
+    {
+      "capability": "schedules",
+      "source": "No active source schedules",
+      "outcome": "No new schedule authorized",
+      "status": "not_applicable",
+      "next_action": "V5 cleanup scheduling not configured by this task"
+    },
+    {
+      "capability": "secrets",
+      "source": "Existing connected project secrets",
+      "outcome": "Unchanged",
+      "status": "preserved",
+      "next_action": "None"
+    },
+    {
+      "capability": "cutover",
+      "source": "Current workspace preview",
+      "outcome": "No publication or domain changes",
+      "status": "held",
+      "next_action": "Wait for separate approval"
+    },
+    {
+      "capability": "verification",
+      "source": "Restored preview and V5 database",
+      "outcome": "In progress",
+      "status": "pending",
+      "next_action": "End-to-end chat and route QA"
+    }
+  ]
+}

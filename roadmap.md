@@ -25,7 +25,7 @@
 
 ## Final closure (task9709)
 - [x] Finish recovery form and callback isolation; verified real unconfirmed rejection and confirmed login; 18 tests pass
-- [ ] Email delivery, clicked confirmation callback and real password recovery — awaits inbox owner's address and link completion; admin-generated sign-in links refused and not used
+- [ ] Email delivery, clicked confirmation callback and real password recovery — inbox address supplied; inspect account confirmation state and continue without changing existing profiles or Auth settings
 - [x] Verify anonymous and normal-user direct admin requests are rejected; normal-user controls remain read-only
 - [ ] Authorized admin/moderator settings and audit tests — no role rows exist; role assignment requires approval
 - [x] Retest hosted typing, private chats, duplicates, reconnect/polling and cleanup — 22 live regressions pass
@@ -35,3 +35,9 @@
 - [x] Fix all editable lint errors; editable-source check returns 0 errors, 8 existing warnings
 - [ ] Full lint — 1,215 generated-integration formatting errors; cannot edit generated files or suppress rules
 - [x] Record regressions, automatic build result and exact continuation checkpoint in yaarzo-closure-checkpoint.md
+
+## Confirmation follow-up
+- [x] Keep existing profiles unchanged, as requested
+- [x] Check supplied inbox account state — no account exists for the supplied address; existing profiles untouched
+- [ ] Complete real email confirmation — inbox owner must create an account with their own password through My profile → Sign up, then click the received confirmation link; no account or credentials created on their behalf
+- [x] Check reported main/pages errors — these paths do not exist in this TanStack project; no source change justified

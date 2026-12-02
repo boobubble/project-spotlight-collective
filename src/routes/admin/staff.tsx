@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AdminPageHeader, AdminSection, AdminStatus, DemoBanner } from "@/components/admin/admin-ui";
+import {
+  AdminPageHeader,
+  AdminSection,
+  AdminStatus,
+  DemoBanner,
+} from "@/components/admin/admin-ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -41,14 +46,25 @@ const permissionGroups = [
 function AdminStaff() {
   return (
     <>
-      <AdminPageHeader title="Staff & Roles" description="Role overview and a granular permission editor. Authorization rules are unchanged in Phase 1." actions={<Button className="accent-button" disabled>Save — Not connected</Button>} />
+      <AdminPageHeader
+        title="Staff & Roles"
+        description="Role overview and a granular permission editor. Authorization rules are unchanged in Phase 1."
+        actions={
+          <Button className="accent-button" disabled>
+            Save — Not connected
+          </Button>
+        }
+      />
       <DemoBanner />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {roles.map((role) => (
           <Card className="premium-panel rounded-lg" key={role.name}>
             <CardContent className="p-4">
-              <div className="flex items-center justify-between"><p className="font-display font-semibold">{role.name}</p><AdminStatus tone={role.tone}>Role</AdminStatus></div>
+              <div className="flex items-center justify-between">
+                <p className="font-display font-semibold">{role.name}</p>
+                <AdminStatus tone={role.tone}>Role</AdminStatus>
+              </div>
               <p className="mt-3 text-2xl font-bold">{role.people}</p>
               <p className="text-[11px] text-muted-foreground">Preview member count</p>
             </CardContent>
@@ -58,7 +74,11 @@ function AdminStaff() {
 
       <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {permissionGroups.map((group) => (
-          <AdminSection key={group.group} title={group.group} description="Granular permission switches">
+          <AdminSection
+            key={group.group}
+            title={group.group}
+            description="Granular permission switches"
+          >
             <ul className="divide-y">
               {group.items.map((item) => (
                 <li className="flex items-center justify-between gap-3 px-4 py-3" key={item}>

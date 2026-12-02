@@ -38,4 +38,6 @@ use the editor.
 - Treat private Realtime events as doorbells and fetch authorized data from the server; retain polling (2.5 s visible, 15 s hidden, backoff to 30 s) so hosted event loss never loses messages.
 - Keep the shared chat screen under components, not exported from a route module, because route splitting can break sibling route imports.
 - Never run a chat migration from the app side; schema changes are separate, reviewed single-transaction SQL.
+- Keep one Auth identity listener in the root-mounted ChatAuthState provider; chat consumes its revision and recovery consumes its callback state to avoid competing subscriptions and refresh storms.
+- Password recovery uses the public reset page, requires a recovery callback plus a verified Auth user, and omits current_password because recovery sessions use different password-change rules.
 

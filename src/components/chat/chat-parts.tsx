@@ -94,7 +94,7 @@ export function ChatAccountCard({ onOpenProfile }: { onOpenProfile?: (() => void
 /* ---------- Profile panel body: sign in, sign up, guest ---------- */
 export function ProfileAccount() {
   const { me, joinAsGuest, signOut } = useChat();
-  const [mode, setMode] = useState<"guest" | "signin" | "signup">("guest");
+  const [mode, setMode] = useState<"guest" | "signin" | "signup" | "forgot">("guest");
   const [nickname, setNickname] = useState("");
   const [gender, setGender] = useState<"male" | "female" | "other">("other");
   const [email, setEmail] = useState("");
@@ -129,6 +129,11 @@ export function ProfileAccount() {
       if (mode === "guest") {
         const err = await joinAsGuest(nickname, gender);
         if (err) setNote(err);
+      } else if (mode === "forgot") {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        setNote(error ? error.message : "Check your email for a password reset link.");
       } else if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error)
@@ -222,16 +227,18 @@ export function ProfileAccount() {
               className={field}
               required
             />
-            <Input
-              aria-label="Password"
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={field}
-              required
-              minLength={6}
-            />
+            {mode !== "forgot" ? (
+              <Input
+                aria-label="Password"
+                type="password"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={field}
+                required
+                minLength={6}
+              />
+            ) : null}
           </>
         )}
       </div>
@@ -241,8 +248,27 @@ export function ProfileAccount() {
         </p>
       ) : null}
       <Button type="submit" disabled={busy} className="accent-button mt-3 h-8 w-full text-[10px]">
-        {mode === "guest" ? "Join as guest" : mode === "signin" ? "Sign in" : "Create account"}
+        {mode === "guest"
+          ? "Join as guest"
+          : mode === "signin"
+            ? "Sign in"
+            : mode === "forgot"
+              ? "Send reset link"
+              : "Create account"}
       </Button>
+      {mode === "signin" ? (
+        <Button
+          type="button"
+          variant="link"
+          onClick={() => {
+            setMode("forgot");
+            setNote(null);
+          }}
+          className="mt-1 w-full text-[10px]"
+        >
+          Forgot password?
+        </Button>
+      ) : null}
     </form>
   );
 }

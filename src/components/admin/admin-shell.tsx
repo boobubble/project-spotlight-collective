@@ -68,8 +68,18 @@ const adminNavigation: NavGroup[] = [
     label: "Chat management",
     items: [
       { label: "Chatrooms", slug: "chatrooms", icon: MessageSquareText, accent: "text-cyan" },
-      { label: "Room Moderators", slug: "room-moderators", icon: ShieldCheck, accent: "text-primary" },
-      { label: "Chat Settings", slug: "chat-settings", icon: Settings, accent: "text-muted-foreground" },
+      {
+        label: "Room Moderators",
+        slug: "room-moderators",
+        icon: ShieldCheck,
+        accent: "text-primary",
+      },
+      {
+        label: "Chat Settings",
+        slug: "chat-settings",
+        icon: Settings,
+        accent: "text-muted-foreground",
+      },
       { label: "Word & URL Filters", slug: "filters", icon: Flag, accent: "text-alert" },
       { label: "Bots", slug: "bots", icon: Bot, accent: "text-success" },
       { label: "Stickers & Emoji", slug: "stickers", icon: Sticker, accent: "text-highlight" },
@@ -130,30 +140,74 @@ const adminNavigation: NavGroup[] = [
   },
 ];
 
-function SidebarContent({ collapsed, closeMobile }: { collapsed: boolean; closeMobile?: () => void }) {
+function SidebarContent({
+  collapsed,
+  closeMobile,
+}: {
+  collapsed: boolean;
+  closeMobile?: () => void;
+}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   return (
     <>
       <div className="flex h-16 items-center gap-3 border-b border-sidebar-border px-4">
-        <div className="brand-mark flex size-9 shrink-0 items-center justify-center rounded-md font-display text-sm font-bold text-primary-foreground">Y</div>
-        {!collapsed && <div><div className="font-display text-sm font-bold text-sidebar-foreground">Yaarzo Admin</div><div className="text-[10px] font-semibold uppercase text-muted-foreground">Control center</div></div>}
+        <div className="brand-mark flex size-9 shrink-0 items-center justify-center rounded-md font-display text-sm font-bold text-primary-foreground">
+          Y
+        </div>
+        {!collapsed && (
+          <div>
+            <div className="font-display text-sm font-bold text-sidebar-foreground">
+              Yaarzo Admin
+            </div>
+            <div className="text-[10px] font-semibold uppercase text-muted-foreground">
+              Control center
+            </div>
+          </div>
+        )}
       </div>
-      <nav aria-label="Admin navigation" className="scrollbar-none flex-1 overflow-y-auto px-2 py-3">
+      <nav
+        aria-label="Admin navigation"
+        className="scrollbar-none flex-1 overflow-y-auto px-2 py-3"
+      >
         {adminNavigation.map((group) => (
           <div className="mb-4" key={group.label}>
-            {!collapsed && <p className="px-2 pb-1.5 text-[10px] font-bold uppercase text-muted-foreground">{group.label}</p>}
+            {!collapsed && (
+              <p className="px-2 pb-1.5 text-[10px] font-bold uppercase text-muted-foreground">
+                {group.label}
+              </p>
+            )}
             <div className="space-y-0.5">
               {group.items.map((item) => {
                 const href = item.slug ? `/admin/${item.slug}` : "/admin";
                 const active = pathname === href;
                 const Icon = item.icon;
                 return item.slug ? (
-                  <Link key={item.label} to="/admin/$section" params={{ section: item.slug }} onClick={closeMobile} title={collapsed ? item.label : undefined} className={cn("flex h-9 items-center gap-3 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground", active && "active-glow bg-sidebar-accent text-sidebar-accent-foreground")}>
+                  <Link
+                    key={item.label}
+                    to="/admin/$section"
+                    params={{ section: item.slug }}
+                    onClick={closeMobile}
+                    title={collapsed ? item.label : undefined}
+                    className={cn(
+                      "flex h-9 items-center gap-3 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                      active && "active-glow bg-sidebar-accent text-sidebar-accent-foreground",
+                    )}
+                  >
                     <Icon className={cn("size-4 shrink-0", item.accent)} />
                     {!collapsed && <span className="truncate">{item.label}</span>}
                   </Link>
                 ) : (
-                  <Link key={item.label} to="/admin" onClick={closeMobile} title={collapsed ? item.label : undefined} activeOptions={{ exact: true }} className={cn("flex h-9 items-center gap-3 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground", active && "active-glow bg-sidebar-accent text-sidebar-accent-foreground")}>
+                  <Link
+                    key={item.label}
+                    to="/admin"
+                    onClick={closeMobile}
+                    title={collapsed ? item.label : undefined}
+                    activeOptions={{ exact: true }}
+                    className={cn(
+                      "flex h-9 items-center gap-3 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                      active && "active-glow bg-sidebar-accent text-sidebar-accent-foreground",
+                    )}
+                  >
                     <Icon className={cn("size-4 shrink-0", item.accent)} />
                     {!collapsed && <span>{item.label}</span>}
                   </Link>
@@ -163,7 +217,14 @@ function SidebarContent({ collapsed, closeMobile }: { collapsed: boolean; closeM
           </div>
         ))}
       </nav>
-      {!collapsed && <div className="m-3 rounded-md border border-sidebar-border bg-sidebar-accent/50 p-3"><p className="text-xs font-semibold text-sidebar-foreground">Phase 1 preview</p><p className="mt-1 text-[11px] leading-4 text-muted-foreground">Controls are visual only. No production services are connected.</p></div>}
+      {!collapsed && (
+        <div className="m-3 rounded-md border border-sidebar-border bg-sidebar-accent/50 p-3">
+          <p className="text-xs font-semibold text-sidebar-foreground">Phase 1 preview</p>
+          <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
+            Controls are visual only. No production services are connected.
+          </p>
+        </div>
+      )}
     </>
   );
 }
@@ -172,43 +233,127 @@ export function AdminShell() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const currentLabel = adminNavigation.flatMap((group) => group.items).find((item) => (item.slug ? `/admin/${item.slug}` : "/admin") === pathname)?.label ?? "Admin";
+  const currentLabel =
+    adminNavigation
+      .flatMap((group) => group.items)
+      .find((item) => (item.slug ? `/admin/${item.slug}` : "/admin") === pathname)?.label ??
+    "Admin";
 
   useEffect(() => setMobileOpen(false), [pathname]);
   useEffect(() => {
     if (!mobileOpen) return;
     const prior = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prior; };
+    return () => {
+      document.body.style.overflow = prior;
+    };
   }, [mobileOpen]);
 
   return (
     <div className="admin-root min-h-screen bg-background text-foreground">
-      <aside className={cn("fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex", collapsed ? "w-16" : "w-64")}>
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex",
+          collapsed ? "w-16" : "w-64",
+        )}
+      >
         <SidebarContent collapsed={collapsed} />
-        <Button variant="outline" size="icon" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed((value) => !value)} className="absolute -right-4 top-20 size-8 rounded-full bg-card">
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          onClick={() => setCollapsed((value) => !value)}
+          className="absolute -right-4 top-20 size-8 rounded-full bg-card"
+        >
           {collapsed ? <ChevronRight /> : <ChevronLeft />}
         </Button>
       </aside>
 
-      {mobileOpen && <div className="fixed inset-0 z-40 bg-overlay lg:hidden" role="presentation" onClick={() => setMobileOpen(false)} />}
-      <aside className={cn("fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-sidebar-border bg-sidebar transition-transform duration-200 lg:hidden", mobileOpen ? "translate-x-0" : "-translate-x-full")} aria-hidden={!mobileOpen}>
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-overlay lg:hidden"
+          role="presentation"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-sidebar-border bg-sidebar transition-transform duration-200 lg:hidden",
+          mobileOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+        aria-hidden={!mobileOpen}
+      >
         <SidebarContent collapsed={false} closeMobile={() => setMobileOpen(false)} />
-        <Button variant="ghost" size="icon" aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="absolute right-3 top-3"><X /></Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Close navigation"
+          onClick={() => setMobileOpen(false)}
+          className="absolute right-3 top-3"
+        >
+          <X />
+        </Button>
       </aside>
 
-      <div className={cn("min-h-screen transition-[padding] duration-200", collapsed ? "lg:pl-16" : "lg:pl-64")}>
+      <div
+        className={cn(
+          "min-h-screen transition-[padding] duration-200",
+          collapsed ? "lg:pl-16" : "lg:pl-64",
+        )}
+      >
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/90 px-4 backdrop-blur-xl md:px-6">
-          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu /></Button>
-          <div className="hidden items-center gap-2 text-sm md:flex"><span className="text-muted-foreground">Admin</span><ChevronRight className="size-3 text-muted-foreground" /><span className="font-semibold">{currentLabel}</span></div>
-          <div className="relative ml-auto hidden w-full max-w-sm md:block"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input aria-label="Search admin" placeholder="Search admin…" className="bg-card pl-9" /></div>
-          <Button variant="ghost" size="icon" aria-label="Notifications" title="Notifications" className="relative"><Bell /><span className="absolute right-2 top-2 size-1.5 rounded-full bg-alert" /></Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            aria-label="Open navigation"
+            onClick={() => setMobileOpen(true)}
+          >
+            <Menu />
+          </Button>
+          <div className="hidden items-center gap-2 text-sm md:flex">
+            <span className="text-muted-foreground">Admin</span>
+            <ChevronRight className="size-3 text-muted-foreground" />
+            <span className="font-semibold">{currentLabel}</span>
+          </div>
+          <div className="relative ml-auto hidden w-full max-w-sm md:block">
+            <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+            <Input aria-label="Search admin" placeholder="Search admin…" className="bg-card pl-9" />
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Notifications"
+            title="Notifications"
+            className="relative"
+          >
+            <Bell />
+            <span className="absolute right-2 top-2 size-1.5 rounded-full bg-alert" />
+          </Button>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" className="h-10 gap-2 px-2"><span className="brand-mark flex size-7 items-center justify-center rounded-md text-xs font-bold text-primary-foreground">YA</span><span className="hidden text-left text-xs sm:block"><span className="block font-semibold">Admin preview</span><span className="block text-muted-foreground">UI only</span></span></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52"><DropdownMenuLabel>Admin preview</DropdownMenuLabel><DropdownMenuSeparator /><DropdownMenuItem disabled>Profile — Phase 2</DropdownMenuItem><DropdownMenuItem disabled>Sign out — Not connected</DropdownMenuItem></DropdownMenuContent>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-10 gap-2 px-2">
+                <span className="brand-mark flex size-7 items-center justify-center rounded-md text-xs font-bold text-primary-foreground">
+                  YA
+                </span>
+                <span className="hidden text-left text-xs sm:block">
+                  <span className="block font-semibold">Admin preview</span>
+                  <span className="block text-muted-foreground">UI only</span>
+                </span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuLabel>Admin preview</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled>Profile — Phase 2</DropdownMenuItem>
+              <DropdownMenuItem disabled>Sign out — Not connected</DropdownMenuItem>
+            </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <main className="mx-auto w-full max-w-[1600px] p-4 md:p-6 lg:p-8"><Outlet /></main>
+        <main className="mx-auto w-full max-w-[1600px] p-4 md:p-6 lg:p-8">
+          <Outlet />
+        </main>
       </div>
     </div>
   );

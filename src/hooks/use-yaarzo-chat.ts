@@ -24,11 +24,13 @@ import {
 } from "@/lib/chat/chat.functions";
 import { mergeMessages, nextPollDelay } from "@/lib/chat/merge-messages";
 import { isChatDoorbell } from "@/lib/chat/realtime-events";
+import { useChatAuthState } from "@/components/chat/auth-state";
 
 export type ChatTarget = { roomId: string | null; conversationId: string | null; title: string };
 export type UiMessage = ChatMessage & { state?: "pending" | "failed" };
 
 export function useYaarzoChat() {
+  const { revision } = useChatAuthState();
   const fetchMe = useServerFn(getChatMe);
   const fetchRooms = useServerFn(listChatRooms);
   const fetchConvs = useServerFn(listChatConversations);
@@ -94,14 +96,7 @@ export function useYaarzoChat() {
 
   useEffect(() => {
     void refreshMe();
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED", "TOKEN_REFRESHED"].includes(event)) {
-        // Do not await another auth operation inside the auth callback.
-        setTimeout(() => void refreshMe(), 0);
-      }
-    });
-    return () => data.subscription.unsubscribe();
-  }, [refreshMe]);
+  }, [refreshMe, revision]);
 
   useEffect(() => {
     if (target) return;

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ChatroomRouteImport } from './routes/chatroom'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminSectionRouteImport } from './routes/admin/$section'
 import { Route as AdminChatSettingsRouteImport } from './routes/admin/chat-settings'
@@ -36,6 +37,11 @@ const AdminRoute = AdminRouteImport.update({
 const ChatroomRoute = ChatroomRouteImport.update({
   id: '/chatroom',
   path: '/chatroom',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/chatroom': typeof ChatroomRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/admin/$section': typeof AdminSectionRoute
   '/admin/chat-settings': typeof AdminChatSettingsRoute
   '/admin/chatrooms': typeof AdminChatroomsRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/chatroom': typeof ChatroomRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/admin/$section': typeof AdminSectionRoute
   '/admin/chat-settings': typeof AdminChatSettingsRoute
   '/admin/chatrooms': typeof AdminChatroomsRoute
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/chatroom': typeof ChatroomRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/admin/$section': typeof AdminSectionRoute
   '/admin/chat-settings': typeof AdminChatSettingsRoute
   '/admin/chatrooms': typeof AdminChatroomsRoute
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/chatroom'
+    | '/reset-password'
     | '/admin/$section'
     | '/admin/chat-settings'
     | '/admin/chatrooms'
@@ -154,6 +164,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/chatroom'
+    | '/reset-password'
     | '/admin/$section'
     | '/admin/chat-settings'
     | '/admin/chatrooms'
@@ -169,6 +180,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/chatroom'
+    | '/reset-password'
     | '/admin/$section'
     | '/admin/chat-settings'
     | '/admin/chatrooms'
@@ -185,6 +197,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
   ChatroomRoute: typeof ChatroomRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -208,6 +221,13 @@ declare module '@tanstack/react-router' {
       path: '/chatroom'
       fullPath: '/chatroom'
       preLoaderRoute: typeof ChatroomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -315,6 +335,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
   ChatroomRoute: ChatroomRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

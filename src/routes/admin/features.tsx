@@ -19,13 +19,31 @@ export const Route = createFileRoute("/admin/features")({
   component: AdminFeatures,
 });
 
-const groups = ["Chat", "Feed", "Competitions", "Confessions", "Poetry", "Communities", "Radio", "Leaderboard", "Gamification"];
-const toggles = ["Enable feature", "Public visibility", "Registered-only interaction", "Maintenance mode"];
+const groups = [
+  "Chat",
+  "Feed",
+  "Competitions",
+  "Confessions",
+  "Poetry",
+  "Communities",
+  "Radio",
+  "Leaderboard",
+  "Gamification",
+];
+const toggles = [
+  "Enable feature",
+  "Public visibility",
+  "Registered-only interaction",
+  "Maintenance mode",
+];
 
 function AdminFeatures() {
   return (
     <>
-      <AdminPageHeader title="Feature Controls" description="Grouped switches for every Yaarzo module. Toggles are visual only until verified settings exist." />
+      <AdminPageHeader
+        title="Feature Controls"
+        description="Grouped switches for every Yaarzo module. Toggles are visual only until verified settings exist."
+      />
       <DemoBanner text="These switches do not change any live setting yet." />
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {groups.map((group) => (
@@ -34,7 +52,10 @@ function AdminFeatures() {
               {toggles.map((toggle) => (
                 <li className="flex items-center justify-between gap-3 px-4 py-3" key={toggle}>
                   <span className="text-sm">{toggle}</span>
-                  <Switch aria-label={`${group} — ${toggle}`} defaultChecked={toggle === "Enable feature"} />
+                  <Switch
+                    aria-label={`${group} — ${toggle}`}
+                    defaultChecked={toggle === "Enable feature"}
+                  />
                 </li>
               ))}
             </ul>

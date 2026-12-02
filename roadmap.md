@@ -22,3 +22,11 @@
 - [ ] Live Admin Settings write/audit verification — no admin account exists; creating roles requires separate authorization
 - [ ] Email signup confirmation — requires a real inbox owner to complete verification
 - [ ] Hosted database message/reaction doorbell delivery — not observed; safe polling works
+
+## Final closure (task9709)
+- [ ] Verify confirmation and unconfirmed sessions; finish password recovery compatibility (real inbox test awaits user's address)
+- [ ] Verify admin rejection and inspect role checks; authorized admin/moderator tests require approved roles
+- [ ] Recheck hosted message/reaction delivery, authorization, duplicates and cleanup without changing Realtime settings
+- [ ] Inspect attachment contracts; uploads await approval for missing private storage
+- [ ] Fix editable lint failures; preserve generated files and report remaining lint failures
+- [ ] Run regressions, inspect automatic build/typecheck, and record exact results and continuation checkpoint

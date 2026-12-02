@@ -61,26 +61,47 @@ export type ChatPresence = {
   isGuest: boolean;
 };
 
-export type ChatConversation = { id: string; otherUserId: string; otherName: string; lastMessageAt: string | null };
+export type ChatConversation = {
+  id: string;
+  otherUserId: string;
+  otherName: string;
+  lastMessageAt: string | null;
+  unread: number;
+};
 
 type DbMessage = {
-  id: string; seq: number; sender_user_id: string | null; sender_guest_id: string | null;
-  sender_name: string; sender_avatar_url: string | null; body: string | null; kind: string;
-  reply_to_id: string | null; created_at: string; edited_at: string | null; deleted_at: string | null;
+  id: string;
+  seq: number;
+  sender_user_id: string | null;
+  sender_guest_id: string | null;
+  sender_name: string;
+  sender_avatar_url: string | null;
+  body: string | null;
+  kind: string;
+  reply_to_id: string | null;
+  created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
   client_message_id: string;
 };
 
 const target = z
   .object({ roomId: z.string().uuid().nullable(), conversationId: z.string().uuid().nullable() })
-  .refine((t) => (t.roomId === null) !== (t.conversationId === null), "Choose a room or a conversation");
+  .refine(
+    (t) => (t.roomId === null) !== (t.conversationId === null),
+    "Choose a room or a conversation",
+  );
 
-const friendly = <T,>(r: Result<T>): Result<T> => (r.ok ? r : fail(chatErrorMessage(r.error)));
+const friendly = <T>(r: Result<T>): Result<T> => (r.ok ? r : fail(chatErrorMessage(r.error)));
 
 async function withReactions(rows: DbMessage[], userId: string | null): Promise<ChatMessage[]> {
   const ids = rows.map((r) => r.id);
   const counts = new Map<string, Map<string, { count: number; mine: boolean }>>();
   if (ids.length) {
-    const { data } = await supabaseAdmin.from("chat_message_reactions").select("message_id,user_id,emoji").in("message_id", ids);
+    const { data } = await supabaseAdmin
+      .from("chat_message_reactions")
+      .select("message_id,user_id,emoji")
+      .in("message_id", ids);
     for (const r of data ?? []) {
       const m = counts.get(r.message_id) ?? new Map();
       const e = m.get(r.emoji) ?? { count: 0, mine: false };
@@ -104,7 +125,10 @@ async function withReactions(rows: DbMessage[], userId: string | null): Promise<
     editedAt: r.edited_at,
     deletedAt: r.deleted_at,
     clientMessageId: r.client_message_id,
-    reactions: [...(counts.get(r.id) ?? new Map()).entries()].map(([emoji, v]) => ({ emoji, ...v })),
+    reactions: [...(counts.get(r.id) ?? new Map()).entries()].map(([emoji, v]) => ({
+      emoji,
+      ...v,
+    })),
   }));
 }
 
@@ -117,67 +141,96 @@ export const getChatMe = createServerFn({ method: "GET" }).handler(async (): Pro
 
 export const guestJoin = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({ nickname: z.string().trim().min(2).max(24), gender: z.enum(["male", "female", "other"]) }).parse(d),
+    z
+      .object({
+        nickname: z.string().trim().min(2).max(24),
+        gender: z.enum(["male", "female", "other"]),
+      })
+      .parse(d),
   )
   .handler(async ({ data }): Promise<Result<ChatMe>> => {
     const token = newGuestToken();
-    const r = await rpc<{ id: string; nickname: string; expires_at: string }[]>("chat_create_guest_session", {
-      _token_hash: await sha256Hex(token),
-      _nickname: data.nickname,
-      _gender: data.gender,
-      _ip_hash: await ipHash(),
-    });
+    const r = await rpc<{ id: string; nickname: string; expires_at: string }[]>(
+      "chat_create_guest_session",
+      {
+        _token_hash: await sha256Hex(token),
+        _nickname: data.nickname,
+        _gender: data.gender,
+        _ip_hash: await ipHash(),
+      },
+    );
     if (!r.ok) return fail(chatErrorMessage(r.error));
     const row = r.data[0];
     if (!row) return fail(chatErrorMessage(null));
-    const maxAge = Math.max(60, Math.floor((new Date(row.expires_at).getTime() - Date.now()) / 1000));
-    setCookie(GUEST_COOKIE, token, { httpOnly: true, secure: true, sameSite: "none", path: "/", maxAge });
+    const maxAge = Math.max(
+      60,
+      Math.floor((new Date(row.expires_at).getTime() - Date.now()) / 1000),
+    );
+    setCookie(GUEST_COOKIE, token, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "none",
+      path: "/",
+      maxAge,
+    });
     return { ok: true, data: { kind: "guest", id: row.id, name: row.nickname } };
   });
 
 export const guestLeave = createServerFn({ method: "POST" }).handler(async () => {
   const { getCookie } = await import("@tanstack/react-start/server");
   const token = getCookie(GUEST_COOKIE);
-  if (token && /^[0-9a-f]{64}$/.test(token)) await rpc("chat_revoke_guest_session", { _token_hash: await sha256Hex(token) });
+  if (token && /^[0-9a-f]{64}$/.test(token))
+    await rpc("chat_revoke_guest_session", { _token_hash: await sha256Hex(token) });
   deleteCookie(GUEST_COOKIE, { path: "/", secure: true, sameSite: "none" });
   return { ok: true as const };
 });
 
-export const listChatRooms = createServerFn({ method: "GET" }).handler(async (): Promise<Result<ChatRoom[]>> => {
-  const a = await resolveActor();
-  const { data: rooms, error } = await supabaseAdmin
-    .from("chat_rooms")
-    .select("id,name,description,topic,visibility,is_lobby,allow_guests,sort_order")
-    .is("archived_at", null)
-    .order("sort_order");
-  if (error) return fail(chatErrorMessage(error.message));
-  let memberOf = new Set<string>();
-  if (a.kind === "user") {
-    const { data } = await supabaseAdmin.from("chat_room_members").select("room_id").eq("user_id", a.userId);
-    memberOf = new Set((data ?? []).map((m) => m.room_id));
-  }
-  return {
-    ok: true,
-    data: (rooms ?? [])
-      // Private rooms are listed only to their members; guests see guest-enabled public rooms.
-      .filter((r) => r.visibility === "public" || memberOf.has(r.id))
-      .filter((r) => a.kind !== "guest" || r.allow_guests)
-      .map((r) => ({
-        id: r.id,
-        name: r.name,
-        description: r.description,
-        topic: r.topic,
-        visibility: r.visibility,
-        isLobby: r.is_lobby,
-        allowGuests: r.allow_guests,
-        isMember: memberOf.has(r.id),
-      })),
-  };
-});
+export const listChatRooms = createServerFn({ method: "GET" }).handler(
+  async (): Promise<Result<ChatRoom[]>> => {
+    const a = await resolveActor();
+    const { data: rooms, error } = await supabaseAdmin
+      .from("chat_rooms")
+      .select("id,name,description,topic,visibility,is_lobby,allow_guests,sort_order")
+      .is("archived_at", null)
+      .order("sort_order");
+    if (error) return fail(chatErrorMessage(error.message));
+    let memberOf = new Set<string>();
+    if (a.kind === "user") {
+      const { data } = await supabaseAdmin
+        .from("chat_room_members")
+        .select("room_id")
+        .eq("user_id", a.userId);
+      memberOf = new Set((data ?? []).map((m) => m.room_id));
+    }
+    return {
+      ok: true,
+      data: (rooms ?? [])
+        // Private rooms are listed only to their members; guests see guest-enabled public rooms.
+        .filter((r) => r.visibility === "public" || memberOf.has(r.id))
+        .filter((r) => a.kind !== "guest" || r.allow_guests)
+        .map((r) => ({
+          id: r.id,
+          name: r.name,
+          description: r.description,
+          topic: r.topic,
+          visibility: r.visibility,
+          isLobby: r.is_lobby,
+          allowGuests: r.allow_guests,
+          isMember: memberOf.has(r.id),
+        })),
+    };
+  },
+);
 
 export const listChatMessages = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) =>
-    z.object({ target, afterSeq: z.number().int().nullable(), beforeSeq: z.number().int().nullable() }).parse(d),
+    z
+      .object({
+        target,
+        afterSeq: z.number().int().nullable(),
+        beforeSeq: z.number().int().nullable(),
+      })
+      .parse(d),
   )
   .handler(async ({ data }): Promise<Result<ChatMessage[]>> => {
     const a = await resolveActor();
@@ -197,12 +250,14 @@ export const listChatMessages = createServerFn({ method: "GET" })
 
 export const sendChatMessage = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      target,
-      clientMessageId: z.string().uuid(),
-      body: z.string().max(2000),
-      replyToId: z.string().uuid().nullable(),
-    }).parse(d),
+    z
+      .object({
+        target,
+        clientMessageId: z.string().uuid(),
+        body: z.string().max(2000),
+        replyToId: z.string().uuid().nullable(),
+      })
+      .parse(d),
   )
   .handler(async ({ data }): Promise<Result<ChatMessage>> => {
     const a = await resolveActor();
@@ -228,15 +283,29 @@ export const deleteChatMessage = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const a = await resolveActor();
     if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
-    return friendly(await rpc<null>("chat_delete_message", { _user_id: a.userId, _guest_id: a.guestId, _message_id: data.messageId }));
+    return friendly(
+      await rpc<null>("chat_delete_message", {
+        _user_id: a.userId,
+        _guest_id: a.guestId,
+        _message_id: data.messageId,
+      }),
+    );
   });
 
 export const toggleChatReaction = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ messageId: z.string().uuid(), emoji: z.string().min(1).max(16) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ messageId: z.string().uuid(), emoji: z.string().min(1).max(16) }).parse(d),
+  )
   .handler(async ({ data }) => {
     const a = await resolveActor();
     if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
-    return friendly(await rpc<boolean>("chat_toggle_reaction", { _user_id: a.userId, _message_id: data.messageId, _emoji: data.emoji }));
+    return friendly(
+      await rpc<boolean>("chat_toggle_reaction", {
+        _user_id: a.userId,
+        _message_id: data.messageId,
+        _emoji: data.emoji,
+      }),
+    );
   });
 
 export const markChatRead = createServerFn({ method: "POST" })
@@ -244,9 +313,14 @@ export const markChatRead = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const a = await resolveActor();
     if (a.kind !== "user") return { ok: true as const, data: null };
-    return friendly(await rpc<null>("chat_mark_read", {
-      _user_id: a.userId, _room_id: data.target.roomId, _conversation_id: data.target.conversationId, _seq: data.seq,
-    }));
+    return friendly(
+      await rpc<null>("chat_mark_read", {
+        _user_id: a.userId,
+        _room_id: data.target.roomId,
+        _conversation_id: data.target.conversationId,
+        _seq: data.seq,
+      }),
+    );
   });
 
 export const chatHeartbeat = createServerFn({ method: "POST" })
@@ -254,28 +328,53 @@ export const chatHeartbeat = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<Result<ChatPresence[]>> => {
     const a = await resolveActor();
     if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
-    const hb = await rpc<null>("chat_heartbeat", { _user_id: a.userId, _guest_id: a.guestId, _room_id: data.roomId, _status: "online" });
+    const hb = await rpc<null>("chat_heartbeat", {
+      _user_id: a.userId,
+      _guest_id: a.guestId,
+      _room_id: data.roomId,
+      _status: "online",
+    });
     if (!hb.ok) return friendly(hb);
-    const r = await rpc<{ presence_key: string; user_id: string | null; display_name: string; avatar_url: string | null; gender: string | null; status: string; is_guest: boolean }[]>(
-      "chat_list_presence",
-      { _room_id: data.roomId, _user_id: a.userId, _guest_id: a.guestId },
-    );
+    const r = await rpc<
+      {
+        presence_key: string;
+        user_id: string | null;
+        display_name: string;
+        avatar_url: string | null;
+        gender: string | null;
+        status: string;
+        is_guest: boolean;
+      }[]
+    >("chat_list_presence", { _room_id: data.roomId, _user_id: a.userId, _guest_id: a.guestId });
     if (!r.ok) return friendly(r);
     return {
       ok: true,
       data: (r.data ?? []).map((p) => ({
-        key: p.presence_key, userId: p.user_id, name: p.display_name, avatarUrl: p.avatar_url,
-        gender: p.gender, status: p.status, isGuest: p.is_guest,
+        key: p.presence_key,
+        userId: p.user_id,
+        name: p.display_name,
+        avatarUrl: p.avatar_url,
+        gender: p.gender,
+        status: p.status,
+        isGuest: p.is_guest,
       })),
     };
   });
 
 export const joinChatRoom = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid(), password: z.string().max(100).nullable() }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ roomId: z.string().uuid(), password: z.string().max(100).nullable() }).parse(d),
+  )
   .handler(async ({ data }) => {
     const a = await resolveActor();
     if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
-    return friendly(await rpc<string>("chat_join_room", { _user_id: a.userId, _room_id: data.roomId, _password: data.password }));
+    return friendly(
+      await rpc<string>("chat_join_room", {
+        _user_id: a.userId,
+        _room_id: data.roomId,
+        _password: data.password,
+      }),
+    );
   });
 
 export const leaveChatRoom = createServerFn({ method: "POST" })
@@ -283,79 +382,173 @@ export const leaveChatRoom = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const a = await resolveActor();
     if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
-    return friendly(await rpc<null>("chat_leave_room", { _user_id: a.userId, _room_id: data.roomId }));
+    return friendly(
+      await rpc<null>("chat_leave_room", { _user_id: a.userId, _room_id: data.roomId }),
+    );
   });
 
 export const openChatDm = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
-  .handler(async ({ data }): Promise<Result<{ conversationId: string; canSend: boolean; reason: string | null }>> => {
-    const a = await resolveActor();
-    if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
-    const r = await rpc<{ conversation_id: string; can_send: boolean; reason: string | null }[]>("chat_open_dm", { _from: a.userId, _to: data.userId });
-    if (!r.ok) return friendly(r);
-    const row = r.data[0];
-    if (!row) return fail(chatErrorMessage(null));
-    return { ok: true, data: { conversationId: row.conversation_id, canSend: row.can_send, reason: row.reason ? chatErrorMessage(row.reason) : null } };
-  });
+  .handler(
+    async ({
+      data,
+    }): Promise<Result<{ conversationId: string; canSend: boolean; reason: string | null }>> => {
+      const a = await resolveActor();
+      if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
+      const r = await rpc<{ conversation_id: string; can_send: boolean; reason: string | null }[]>(
+        "chat_open_dm",
+        { _from: a.userId, _to: data.userId },
+      );
+      if (!r.ok) return friendly(r);
+      const row = r.data[0];
+      if (!row) return fail(chatErrorMessage(null));
+      return {
+        ok: true,
+        data: {
+          conversationId: row.conversation_id,
+          canSend: row.can_send,
+          reason: row.reason ? chatErrorMessage(row.reason) : null,
+        },
+      };
+    },
+  );
 
-export const listChatConversations = createServerFn({ method: "GET" }).handler(async (): Promise<Result<ChatConversation[]>> => {
-  const a = await resolveActor();
-  if (a.kind !== "user") return { ok: true, data: [] };
-  const { data: mine } = await supabaseAdmin
-    .from("chat_conversation_members").select("conversation_id").eq("user_id", a.userId).is("hidden_at", null);
-  const ids = (mine ?? []).map((m) => m.conversation_id);
-  if (!ids.length) return { ok: true, data: [] };
-  const [{ data: others }, { data: convs }] = await Promise.all([
-    supabaseAdmin.from("chat_conversation_members").select("conversation_id,user_id").in("conversation_id", ids).neq("user_id", a.userId),
-    supabaseAdmin.from("chat_conversations").select("id,last_message_at").in("id", ids),
-  ]);
-  const otherIds = [...new Set((others ?? []).map((o) => o.user_id))];
-  const { data: profiles } = otherIds.length
-    ? await supabaseAdmin.from("profiles").select("id,display_name").in("id", otherIds)
-    : { data: [] as { id: string; display_name: string }[] };
-  const names = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
-  const last = new Map((convs ?? []).map((c) => [c.id, c.last_message_at]));
-  return {
-    ok: true,
-    data: (others ?? [])
-      .map((o) => ({ id: o.conversation_id, otherUserId: o.user_id, otherName: names.get(o.user_id) ?? "Yaarzo user", lastMessageAt: last.get(o.conversation_id) ?? null }))
-      .sort((x, y) => (y.lastMessageAt ?? "").localeCompare(x.lastMessageAt ?? "")),
-  };
-});
+export const listChatConversations = createServerFn({ method: "GET" }).handler(
+  async (): Promise<Result<ChatConversation[]>> => {
+    const a = await resolveActor();
+    if (a.kind !== "user") return { ok: true, data: [] };
+    const { data: mine } = await supabaseAdmin
+      .from("chat_conversation_members")
+      .select("conversation_id")
+      .eq("user_id", a.userId)
+      .is("hidden_at", null);
+    const ids = (mine ?? []).map((m) => m.conversation_id);
+    if (!ids.length) return { ok: true, data: [] };
+    const [{ data: others }, { data: convs }] = await Promise.all([
+      supabaseAdmin
+        .from("chat_conversation_members")
+        .select("conversation_id,user_id")
+        .in("conversation_id", ids)
+        .neq("user_id", a.userId),
+      supabaseAdmin.from("chat_conversations").select("id,last_message_at").in("id", ids),
+    ]);
+    const otherIds = [...new Set((others ?? []).map((o) => o.user_id))];
+    const { data: profiles } = otherIds.length
+      ? await supabaseAdmin.from("profiles").select("id,display_name").in("id", otherIds)
+      : { data: [] as { id: string; display_name: string }[] };
+    const names = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
+    const last = new Map((convs ?? []).map((c) => [c.id, c.last_message_at]));
+    const { data: pointers } = await supabaseAdmin
+      .from("chat_read_pointers")
+      .select("conversation_id,last_read_seq")
+      .eq("user_id", a.userId)
+      .in("conversation_id", ids);
+    const readSeq = new Map((pointers ?? []).map((p) => [p.conversation_id, p.last_read_seq]));
+    const unread = new Map<string, number>();
+    await Promise.all(
+      ids.map(async (id) => {
+        const { count } = await supabaseAdmin
+          .from("chat_messages")
+          .select("id", { count: "exact", head: true })
+          .eq("conversation_id", id)
+          .neq("sender_user_id", a.userId)
+          .gt("seq", readSeq.get(id) ?? 0)
+          .is("deleted_at", null);
+        unread.set(id, count ?? 0);
+      }),
+    );
+    return {
+      ok: true,
+      data: (others ?? [])
+        .map((o) => ({
+          id: o.conversation_id,
+          otherUserId: o.user_id,
+          otherName: names.get(o.user_id) ?? "Yaarzo user",
+          lastMessageAt: last.get(o.conversation_id) ?? null,
+          unread: unread.get(o.conversation_id) ?? 0,
+        }))
+        .sort((x, y) => (y.lastMessageAt ?? "").localeCompare(x.lastMessageAt ?? "")),
+    };
+  },
+);
 
 export const setChatBlock = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid(), blocked: z.boolean() }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ userId: z.string().uuid(), blocked: z.boolean() }).parse(d),
+  )
   .handler(async ({ data }) => {
     const a = await resolveActor();
     if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
-    return friendly(await rpc<null>("chat_set_block", { _user_id: a.userId, _target: data.userId, _blocked: data.blocked }));
+    return friendly(
+      await rpc<null>("chat_set_block", {
+        _user_id: a.userId,
+        _target: data.userId,
+        _blocked: data.blocked,
+      }),
+    );
   });
 
 export const reportChatMessage = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ messageId: z.string().uuid(), reason: z.string().trim().min(3).max(500) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ messageId: z.string().uuid(), reason: z.string().trim().min(3).max(500) }).parse(d),
+  )
   .handler(async ({ data }) => {
     const a = await resolveActor();
     if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
-    return friendly(await rpc<string>("chat_report", {
-      _reporter: a.userId, _message_id: data.messageId, _target_user: null, _target_guest: null, _reason: data.reason,
-    }));
+    return friendly(
+      await rpc<string>("chat_report", {
+        _reporter: a.userId,
+        _message_id: data.messageId,
+        _target_user: null,
+        _target_guest: null,
+        _reason: data.reason,
+      }),
+    );
   });
 
-
 export const editChatMessage = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ messageId: z.string().uuid(), body: z.string().trim().min(1).max(2000) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ messageId: z.string().uuid(), body: z.string().trim().min(1).max(2000) }).parse(d),
+  )
   .handler(async ({ data }) => {
     const a = await resolveActor();
     if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
-    return friendly(await rpc<DbMessage>("chat_edit_message", { _user_id: a.userId, _guest_id: a.guestId, _message_id: data.messageId, _body: data.body }));
+    return friendly(
+      await rpc<DbMessage>("chat_edit_message", {
+        _user_id: a.userId,
+        _guest_id: a.guestId,
+        _message_id: data.messageId,
+        _body: data.body,
+      }),
+    );
   });
 
 export const createChatRoom = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ name: z.string().trim().min(2).max(60), slug: z.string().regex(/^[a-z0-9-]{2,40}$/), description: z.string().max(280), private: z.boolean(), password: z.string().max(100).nullable() }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        name: z.string().trim().min(2).max(60),
+        slug: z.string().regex(/^[a-z0-9-]{2,40}$/),
+        description: z.string().max(280),
+        private: z.boolean(),
+        password: z.string().max(100).nullable(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data }) => {
     const a = await resolveActor();
     if (a.kind !== "user") return fail(chatErrorMessage("guests_cannot"));
-    return friendly(await rpc<string>("chat_create_room", { _user_id: a.userId, _name: data.name, _slug: data.slug, _description: data.description, _visibility: data.private ? "private" : "public", _allow_guests: null, _password: data.password }));
+    return friendly(
+      await rpc<string>("chat_create_room", {
+        _actor: a.userId,
+        _name: data.name,
+        _slug: data.slug,
+        _description: data.description,
+        _visibility: data.private ? "private" : "public",
+        _allow_guests: null,
+        _password: data.password,
+      }),
+    );
   });
 
 export const getChatPermissions = createServerFn({ method: "GET" })
@@ -363,60 +556,217 @@ export const getChatPermissions = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid().nullable() }).parse(d))
   .handler(async ({ context, data }) => {
     const staff = await context.supabase.rpc("chat_is_staff");
-    const room = data.roomId ? await context.supabase.rpc("chat_can_moderate_room", { _room_id: data.roomId }) : null;
+    const room = data.roomId
+      ? await context.supabase.rpc("chat_can_moderate_room", { _room_id: data.roomId })
+      : null;
     return { canModerate: staff.data === true || room?.data === true };
   });
 
 export const moderateChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid().nullable(), messageId: z.string().uuid(), action: z.enum(["warn", "mute", "unmute", "kick", "ban", "unban", "delete_message"]), reason: z.string().max(500), minutes: z.number().int().positive().max(525600).nullable() }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        roomId: z.string().uuid().nullable(),
+        messageId: z.string().uuid(),
+        action: z.enum(["warn", "mute", "unmute", "kick", "ban", "unban", "delete_message"]),
+        reason: z.string().max(500),
+        minutes: z.number().int().positive().max(525600).nullable(),
+      })
+      .parse(d),
+  )
   .handler(async ({ context, data }) => {
     // Verify rank as the caller BEFORE loading privileged operations. The V5 function rechecks rank and targets.
-    const { data: message, error } = await context.supabase.from("chat_messages").select("room_id,sender_user_id,sender_guest_id").eq("id", data.messageId).maybeSingle();
-    if (error || !message || message.room_id !== data.roomId) return fail(chatErrorMessage("forbidden"));
+    const { data: message, error } = await context.supabase
+      .from("chat_messages")
+      .select("room_id,sender_user_id,sender_guest_id")
+      .eq("id", data.messageId)
+      .maybeSingle();
+    if (error || !message || message.room_id !== data.roomId)
+      return fail(chatErrorMessage("forbidden"));
     const staff = await context.supabase.rpc("chat_is_staff");
-    const room = message.room_id ? await context.supabase.rpc("chat_can_moderate_room", { _room_id: message.room_id }) : null;
+    const room = message.room_id
+      ? await context.supabase.rpc("chat_can_moderate_room", { _room_id: message.room_id })
+      : null;
     if (staff.data !== true && room?.data !== true) return fail(chatErrorMessage("forbidden"));
-    return friendly(await rpc<string>("chat_moderate", { _actor: context.userId, _action: data.action, _room_id: message.room_id, _target_user: message.sender_user_id, _target_guest: message.sender_guest_id, _message_id: data.messageId, _reason: data.reason || null, _duration: data.minutes ? `${data.minutes} minutes` : null }));
+    return friendly(
+      await rpc<string>("chat_moderate", {
+        _actor: context.userId,
+        _action: data.action,
+        _room_id: message.room_id,
+        _target_user: message.sender_user_id,
+        _target_guest: message.sender_guest_id,
+        _message_id: data.messageId,
+        _reason: data.reason || null,
+        _duration: data.minutes ? `${data.minutes} minutes` : null,
+      }),
+    );
   });
 
 export const getChatProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.from("profiles").select("username,display_name,avatar_url,gender,bio").eq("id", context.userId).single();
+    const { data, error } = await context.supabase
+      .from("profiles")
+      .select("username,display_name,avatar_url,gender,bio")
+      .eq("id", context.userId)
+      .single();
     return error ? fail(chatErrorMessage(error.message)) : { ok: true as const, data };
   });
 
 export const saveChatProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ displayName: z.string().trim().min(1).max(40), username: z.string().regex(/^[A-Za-z0-9_]{3,20}$/).nullable(), bio: z.string().max(280), gender: z.enum(["male", "female", "other"]).nullable() }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        displayName: z.string().trim().min(1).max(40),
+        username: z
+          .string()
+          .regex(/^[A-Za-z0-9_]{3,20}$/)
+          .nullable(),
+        bio: z.string().max(280),
+        gender: z.enum(["male", "female", "other"]).nullable(),
+      })
+      .parse(d),
+  )
   .handler(async ({ context, data }) => {
-    const { error } = await context.supabase.from("profiles").update({ display_name: data.displayName, username: data.username, bio: data.bio, gender: data.gender }).eq("id", context.userId);
-    return error ? fail("Profile couldn't be saved. Check that your username is available.") : { ok: true as const, data: null };
+    const { error } = await context.supabase
+      .from("profiles")
+      .update({
+        display_name: data.displayName,
+        username: data.username,
+        bio: data.bio,
+        gender: data.gender,
+      })
+      .eq("id", context.userId);
+    return error
+      ? fail("Profile couldn't be saved. Check that your username is available.")
+      : { ok: true as const, data: null };
   });
 
 export const getChatUserSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const [settings, blocks, config] = await Promise.all([
-      context.supabase.from("chat_user_settings").select("dm_privacy").eq("user_id", context.userId).maybeSingle(),
-      context.supabase.from("chat_user_blocks").select("blocked_id").eq("blocker_id", context.userId),
+    const [settings, blocks, config, defaults] = await Promise.all([
+      context.supabase
+        .from("chat_user_settings")
+        .select("dm_privacy")
+        .eq("user_id", context.userId)
+        .maybeSingle(),
+      context.supabase
+        .from("chat_user_blocks")
+        .select("blocked_id")
+        .eq("blocker_id", context.userId),
       context.supabase.rpc("chat_get_client_settings"),
+      supabaseAdmin
+        .from("chat_settings")
+        .select("dm_default_privacy,dm_allow_nobody_option")
+        .eq("id", true)
+        .single(),
     ]);
-    return { privacy: settings.data?.dm_privacy ?? "everyone", blockedIds: (blocks.data ?? []).map((b) => b.blocked_id), config: config.data };
+    return {
+      privacy: settings.data?.dm_privacy ?? defaults.data?.dm_default_privacy ?? "everyone",
+      allowNobody: defaults.data?.dm_allow_nobody_option === true,
+      blockedIds: (blocks.data ?? []).map((b) => b.blocked_id),
+      config: config.data,
+    };
   });
 
 export const setChatDmPrivacy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ value: z.enum(["everyone", "nobody"]) }).parse(d))
-  .handler(async ({ context, data }) => friendly(await rpc<null>("chat_set_dm_privacy", { _user_id: context.userId, _value: data.value })));
+  .handler(async ({ context, data }) =>
+    friendly(
+      await rpc<null>("chat_set_dm_privacy", { _user_id: context.userId, _value: data.value }),
+    ),
+  );
 
 export const getChatReceipts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ target }).parse(d))
   .handler(async ({ context, data }) => {
-    let q = context.supabase.from("chat_read_pointers").select("user_id,last_read_seq").neq("user_id", context.userId);
-    q = data.target.roomId ? q.eq("room_id", data.target.roomId) : q.eq("conversation_id", data.target.conversationId ?? "");
+    let q = context.supabase
+      .from("chat_read_pointers")
+      .select("user_id,last_read_seq")
+      .neq("user_id", context.userId);
+    q = data.target.roomId
+      ? q.eq("room_id", data.target.roomId)
+      : q.eq("conversation_id", data.target.conversationId ?? "");
     const { data: pointers, error } = await q;
-    return error ? [] : pointers ?? [];
+    return error ? [] : (pointers ?? []);
+  });
+
+export const inviteChatMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        roomId: z.string().uuid(),
+        userId: z.string().uuid(),
+        role: z.enum(["member", "moderator"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { data: allowed } = await context.supabase.rpc("chat_can_moderate_room", {
+      _room_id: data.roomId,
+    });
+    if (!allowed) return fail(chatErrorMessage("forbidden"));
+    return friendly(
+      await rpc<null>("chat_add_room_member", {
+        _actor: context.userId,
+        _room_id: data.roomId,
+        _user_id: data.userId,
+        _role: data.role,
+      }),
+    );
+  });
+
+export const listChatSafety = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid().nullable() }).parse(d))
+  .handler(async ({ context, data }) => {
+    // All projections use the caller's RLS client; no staff role supplied by the browser.
+    const staff = await context.supabase.rpc("chat_is_staff");
+    let logs = context.supabase
+      .from("chat_moderation_actions")
+      .select("id,action,reason,created_at,expires_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (data.roomId) logs = logs.eq("room_id", data.roomId);
+    const [reports, actions] = await Promise.all([
+      context.supabase
+        .from("chat_reports")
+        .select("id,reason,status,created_at,message_id")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      logs,
+    ]);
+    return {
+      isStaff: staff.data === true,
+      reports: reports.data ?? [],
+      actions: actions.data ?? [],
+    };
+  });
+
+export const resolveChatReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        reportId: z.string().uuid(),
+        status: z.enum(["open", "reviewing", "resolved", "dismissed"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { data: staff } = await context.supabase.rpc("chat_is_staff");
+    if (!staff) return fail(chatErrorMessage("forbidden"));
+    return friendly(
+      await rpc<null>("chat_resolve_report", {
+        _actor: context.userId,
+        _report_id: data.reportId,
+        _status: data.status,
+      }),
+    );
   });

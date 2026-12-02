@@ -8,7 +8,17 @@
 ## Yaarzo restoration + Chat V5 wiring
 - [x] Restore the original Yaarzo app (chat screen, themes, admin console, chat settings) from the uploaded archive
 - [x] Wire chat to V5: rooms, history, sending with retry, guests, presence, DMs, reactions, read pointers, reports, blocks
-- [ ] Typing indicators and hosted Realtime — needs end-to-end Realtime verification first (polling in use)
+- [x] Private topic subscriptions, typing, event handlers and polling fallback — hosted typing verified; database message/reaction doorbells remain unverified
 - [ ] Image attachments — needs the private `chat-attachments` storage bucket (not created; storage changes need approval)
-- [ ] Room moderation tools in the chat screen (kick/mute/ban) — functions exist; screen not built yet
+- [x] Room moderation tools — owner mute verified; database validates rank and target
 - [ ] Turn on Leaked password protection in Supabase (user)
+
+## Resume request (prompt4709)
+- [x] Finish profile/settings, membership, moderation, message editing/replies/history and live event wiring without changing database configuration
+- [x] Verify Supabase login, guest sign-in, private access and chat with real inputs — 22 live checks passed
+- [x] Run tests and lint; check automatic typecheck/build results; report exact limitations
+  - 10 unit/regression tests passed; automatic build/typecheck OK; changed chat lint has 0 errors and 1 warning
+  - Full-project lint still reports imported/generated formatting errors; not weakened or suppressed
+- [ ] Live Admin Settings write/audit verification — no admin account exists; creating roles requires separate authorization
+- [ ] Email signup confirmation — requires a real inbox owner to complete verification
+- [ ] Hosted database message/reaction doorbell delivery — not observed; safe polling works

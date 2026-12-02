@@ -16,7 +16,10 @@ export type RateLimitAction = (typeof RATE_LIMIT_ACTIONS)[number];
 
 export const rateLimitLabels: Record<RateLimitAction, { label: string; help: string }> = {
   message: { label: "Messages per sender", help: "Per registered user or guest." },
-  guest_session_ip: { label: "Guest sessions per IP", help: "New guest sign-ins from one network." },
+  guest_session_ip: {
+    label: "Guest sessions per IP",
+    help: "New guest sign-ins from one network.",
+  },
   room_create: { label: "Room creation per user", help: "New rooms one user can create." },
   private_room_join: { label: "Private room join attempts", help: "Password attempts per user." },
   dm_create: { label: "New DMs per user", help: "New conversations a user can start." },
@@ -55,7 +58,10 @@ export type ChatRoomGuestAccess = z.infer<typeof chatRoomGuestSchema>;
 export const chatAdminSettingsSchema = z.object({
   settings: chatBehaviourSchema,
   rate_limits: z.object(
-    Object.fromEntries(RATE_LIMIT_ACTIONS.map((a) => [a, rateLimitSchema])) as Record<RateLimitAction, typeof rateLimitSchema>,
+    Object.fromEntries(RATE_LIMIT_ACTIONS.map((a) => [a, rateLimitSchema])) as Record<
+      RateLimitAction,
+      typeof rateLimitSchema
+    >,
   ),
   rooms: z.array(chatRoomGuestSchema),
 });
@@ -69,10 +75,9 @@ export const chatSettingsUpdateSchema = z
     settings: chatBehaviourSchema.partial().strict().optional(),
     rate_limits: z
       .object(
-        Object.fromEntries(RATE_LIMIT_ACTIONS.map((a) => [a, rateLimitPatchSchema.optional()])) as Record<
-          RateLimitAction,
-          z.ZodOptional<typeof rateLimitPatchSchema>
-        >,
+        Object.fromEntries(
+          RATE_LIMIT_ACTIONS.map((a) => [a, rateLimitPatchSchema.optional()]),
+        ) as Record<RateLimitAction, z.ZodOptional<typeof rateLimitPatchSchema>>,
       )
       .strict()
       .optional(),
@@ -94,4 +99,8 @@ export type ChatSettingsAuditEntry = z.infer<typeof chatSettingsAuditSchema>[num
 
 export type AdminResult<T> =
   | { ok: true; data: T }
-  | { ok: false; reason: "not_installed" | "forbidden" | "invalid" | "unavailable"; message: string };
+  | {
+      ok: false;
+      reason: "not_installed" | "forbidden" | "invalid" | "unavailable";
+      message: string;
+    };

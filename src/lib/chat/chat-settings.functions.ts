@@ -13,7 +13,9 @@ import { callAdminRpc } from "./chat-settings.server";
 export const getChatAdminSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) =>
-    callAdminRpc(context.supabase, "chat_admin_get_settings", undefined, (d) => chatAdminSettingsSchema.parse(d)),
+    callAdminRpc(context.supabase, "chat_admin_get_settings", undefined, (d) =>
+      chatAdminSettingsSchema.parse(d),
+    ),
   );
 
 export const updateChatAdminSettings = createServerFn({ method: "POST" })
@@ -27,7 +29,9 @@ export const updateChatAdminSettings = createServerFn({ method: "POST" })
 
 export const setChatRoomGuestAccess = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid(), allowed: z.boolean() }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ roomId: z.string().uuid(), allowed: z.boolean() }).parse(d),
+  )
   .handler(async ({ context, data }) =>
     callAdminRpc(
       context.supabase,

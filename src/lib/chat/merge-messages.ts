@@ -6,7 +6,8 @@ export function mergeMessages<T extends Mergeable>(current: T[], incoming: T[]):
   for (const m of current) byId.set(m.id, m);
   for (const m of incoming) {
     // A server copy replaces the optimistic copy that shares its client id.
-    for (const [k, v] of byId) if (v.clientMessageId === m.clientMessageId && k !== m.id) byId.delete(k);
+    for (const [k, v] of byId)
+      if (v.clientMessageId === m.clientMessageId && k !== m.id) byId.delete(k);
     byId.set(m.id, m);
   }
   return [...byId.values()].sort((a, b) => a.seq - b.seq);

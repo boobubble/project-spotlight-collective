@@ -1,6 +1,11 @@
 // Server-only: works out who is calling (verified Supabase session or guest cookie)
 // and calls the V5 service-role chat functions with that verified identity.
-import { getCookie, getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
+import {
+  getCookie,
+  getRequestHeader,
+  getRequestIP,
+  setResponseHeader,
+} from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -35,23 +40,48 @@ async function verifyBearer(): Promise<string | null> {
   const url = process.env["SUPABASE_URL"];
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
   if (!url || !key) return null;
-  const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const client = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input, init) => {
+        const headers = new Headers(init?.headers);
+        if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`)
+          headers.delete("Authorization");
+        headers.set("apikey", key);
+        return fetch(input, { ...init, headers });
+      },
+    },
+  });
   const { data, error } = await client.auth.getClaims(token);
   if (error || !data?.claims?.sub) return null;
   return data.claims.sub;
 }
 
 export async function resolveActor(): Promise<Actor> {
+  setResponseHeader("Cache-Control", "private, no-store");
   const userId = await verifyBearer();
   if (userId) {
-    const { data } = await supabaseAdmin.from("profiles").select("display_name").eq("id", userId).maybeSingle();
+    const { data } = await supabaseAdmin
+      .from("profiles")
+      .select("display_name")
+      .eq("id", userId)
+      .maybeSingle();
     return { kind: "user", userId, guestId: null, name: data?.display_name ?? "Yaarzo user" };
   }
   const token = getCookie(GUEST_COOKIE);
   if (token && /^[0-9a-f]{64}$/.test(token)) {
-    const { data } = await supabaseAdmin.rpc("chat_resolve_guest_session", { _token_hash: await sha256Hex(token) });
+    const { data } = await supabaseAdmin.rpc("chat_resolve_guest_session", {
+      _token_hash: await sha256Hex(token),
+    });
     const row = Array.isArray(data) ? data[0] : null;
-    if (row) return { kind: "guest", userId: null, guestId: row.id, name: row.nickname, gender: row.gender ?? null };
+    if (row)
+      return {
+        kind: "guest",
+        userId: null,
+        guestId: row.id,
+        name: row.nickname,
+        gender: row.gender ?? null,
+      };
   }
   return { kind: "none", userId: null, guestId: null };
 }
@@ -65,11 +95,20 @@ export function fail(message: string): { ok: false; error: string } {
 // Untyped RPC helper: the generated types cover these functions, but optional
 // arguments are easier to pass through one loose signature.
 export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<Result<T>> {
-  const { data, error } = await (supabaseAdmin as unknown as {
-    rpc: (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-  }).rpc(fn, args);
+  const { data, error } = await (
+    supabaseAdmin as unknown as {
+      rpc: (
+        f: string,
+        a: Record<string, unknown>,
+      ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+    }
+  ).rpc(fn, args);
   if (error) {
-    if (!/rate_limited|forbidden|restricted|muted|nickname|guest|dms_|blocked|unavailable|not_found|empty|too_long|owner/.test(error.message)) {
+    if (
+      !/rate_limited|forbidden|restricted|muted|nickname|guest|dms_|blocked|unavailable|not_found|empty|too_long|owner/.test(
+        error.message,
+      )
+    ) {
       console.error(`[chat] ${fn} failed`, error.message);
     }
     return fail(error.message);

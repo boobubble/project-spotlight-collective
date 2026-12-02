@@ -21,13 +21,20 @@ const messages: Record<string, string> = {
   not_signed_in: "Sign in or join as a guest first.",
   already_reported: "You already reported this message.",
   invalid_target: "That action isn't possible here.",
+  invalid_password: "Room passwords must have at least four characters.",
+  invalid_reply: "That message cannot be replied to here.",
+  editing_disabled: "Message editing is disabled.",
+  edit_window_passed: "The time allowed to edit that message has passed.",
+  target_protected: "You cannot moderate that person.",
+  cannot_moderate_self: "You cannot moderate yourself.",
+  option_disabled: "That setting is disabled by the administrators.",
   guests_cannot: "Create a free account to do that.",
 };
 
 export function chatErrorMessage(raw: string | undefined | null): string {
   const text = raw ?? "";
   const code = Object.keys(messages).find((k) => new RegExp(`\\b${k}\\b`).test(text));
-  return code ? messages[code]! : "Something went wrong. Please try again.";
+  return (code ? messages[code] : null) ?? "Something went wrong. Please try again.";
 }
 
 export function chatErrorCode(raw: string | undefined | null): string {

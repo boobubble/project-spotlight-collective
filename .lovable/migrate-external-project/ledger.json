@@ -7,8 +7,8 @@
       "capability": "code",
       "source": "Uploaded TanStack Start/React 19 archive",
       "outcome": "Restored original UI and all supplied routes",
-      "status": "restored",
-      "next_action": "Finish application-side QA"
+      "status": "verified",
+      "next_action": "None for supplied routes; social modules were previews in source"
     },
     {
       "capability": "schema",
@@ -28,15 +28,15 @@
       "capability": "auth identities",
       "source": "Target Supabase",
       "outcome": "Use existing identities in place; no password migration",
-      "status": "preserved",
-      "next_action": "Verify login"
+      "status": "tested",
+      "next_action": "Real inbox signup confirmation remains pending"
     },
     {
       "capability": "authorization",
       "source": "V5 RLS and scoped profile policy",
       "outcome": "Unchanged; derive callers server-side",
-      "status": "verified",
-      "next_action": "Run application authorization tests"
+      "status": "tested",
+      "next_action": "Staff/admin execution requires an authorized staff account"
     },
     {
       "capability": "uploaded file bytes",
@@ -49,8 +49,8 @@
       "capability": "external providers",
       "source": "Supabase only in active source",
       "outcome": "Use same project; no CodyChat adapter",
-      "status": "preserved",
-      "next_action": "Verify hosted Realtime"
+      "status": "partially_verified",
+      "next_action": "Hosted typing verified; DB message/reaction doorbells not observed; polling works"
     },
     {
       "capability": "public endpoints",
@@ -90,9 +90,9 @@
     {
       "capability": "verification",
       "source": "Restored preview and V5 database",
-      "outcome": "In progress",
-      "status": "pending",
-      "next_action": "End-to-end chat and route QA"
+      "outcome": "10 tests passed; 22 live checks passed; 12 route checks passed; automatic typecheck/build OK",
+      "status": "partially_verified",
+      "next_action": "Email confirmation, admin write/audit and DB doorbells remain unverified; full-project imported lint formatting errors remain"
     }
   ]
 }

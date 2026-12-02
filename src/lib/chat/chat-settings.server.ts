@@ -3,7 +3,10 @@
 import type { AdminResult } from "./chat-settings";
 
 type RpcClient = {
-  rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<{
+  rpc: (
+    fn: string,
+    args?: Record<string, unknown>,
+  ) => PromiseLike<{
     data: unknown;
     error: { message: string; code?: string } | null;
   }>;
@@ -17,13 +20,28 @@ const settingLabels: Record<string, string> = {
   allow_guests: "Room guest access",
 };
 
-function mapError(error: { message: string; code?: string }): Exclude<AdminResult<never>, { ok: true }> {
+function mapError(error: {
+  message: string;
+  code?: string;
+}): Exclude<AdminResult<never>, { ok: true }> {
   const msg = error.message ?? "";
-  if (error.code === "PGRST202" || error.code === "42883" || /could not find the function|does not exist/i.test(msg)) {
-    return { ok: false, reason: "not_installed", message: "Chat settings aren't installed in the database yet." };
+  if (
+    error.code === "PGRST202" ||
+    error.code === "42883" ||
+    /could not find the function|does not exist/i.test(msg)
+  ) {
+    return {
+      ok: false,
+      reason: "not_installed",
+      message: "Chat settings aren't installed in the database yet.",
+    };
   }
   if (/forbidden|permission denied/i.test(msg)) {
-    return { ok: false, reason: "forbidden", message: "Only admins can view or change chat settings." };
+    return {
+      ok: false,
+      reason: "forbidden",
+      message: "Only admins can view or change chat settings.",
+    };
   }
   const invalid = /invalid_setting:([\w.]+)/.exec(msg);
   if (invalid) {
@@ -32,7 +50,11 @@ function mapError(error: { message: string; code?: string }): Exclude<AdminResul
     return { ok: false, reason: "invalid", message: `That value isn't allowed for "${name}".` };
   }
   console.error("[chat-settings] database error", error.code, msg);
-  return { ok: false, reason: "unavailable", message: "Chat settings are unavailable right now. Try again shortly." };
+  return {
+    ok: false,
+    reason: "unavailable",
+    message: "Chat settings are unavailable right now. Try again shortly.",
+  };
 }
 
 export async function callAdminRpc<T>(
@@ -47,6 +69,10 @@ export async function callAdminRpc<T>(
     return { ok: true, data: parse(data) };
   } catch (e) {
     console.error("[chat-settings] unexpected response shape", e);
-    return { ok: false, reason: "unavailable", message: "Chat settings returned an unexpected response." };
+    return {
+      ok: false,
+      reason: "unavailable",
+      message: "Chat settings returned an unexpected response.",
+    };
   }
 }

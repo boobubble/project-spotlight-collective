@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import { chatErrorMessage } from "@/lib/chat/chat-errors";
+import { isChatDoorbell } from "@/lib/chat/realtime-events";
 import { mergeMessages, nextPollDelay } from "@/lib/chat/merge-messages";
 
 const m = (id: string, seq: number, clientMessageId: string) => ({ id, seq, clientMessageId });
 
 describe("chat message merging", () => {
   it("replaces the pending copy with the server copy instead of duplicating it", () => {
-    const merged = mergeMessages([m("local-a", Number.MAX_SAFE_INTEGER, "a")], [m("srv-1", 10, "a")]);
+    const merged = mergeMessages(
+      [m("local-a", Number.MAX_SAFE_INTEGER, "a")],
+      [m("srv-1", 10, "a")],
+    );
     expect(merged.map((x) => x.id)).toEqual(["srv-1"]);
   });
 
@@ -36,6 +40,28 @@ describe("polling cadence", () => {
 describe("chat error messages", () => {
   it("explains rate limits and hides raw database text", () => {
     expect(chatErrorMessage("rate_limited")).toMatch(/too fast|bit fast/);
-    expect(chatErrorMessage("some internal sql error")).toBe("Something went wrong. Please try again.");
+    expect(chatErrorMessage("some internal sql error")).toBe(
+      "Something went wrong. Please try again.",
+    );
+  });
+});
+
+// Approved events contain only identifiers and sequence numbers; reject data-shaped broadcasts.
+describe("V5 doorbells", () => {
+  it("accepts the approved message event and rejects content-only payloads", () => {
+    expect(
+      isChatDoorbell("message", {
+        id: "11111111-1111-4111-8111-111111111111",
+        seq: 3,
+        op: "insert",
+      }),
+    ).toBe(true);
+    expect(isChatDoorbell("message", { body: "untrusted message" })).toBe(false);
+  });
+  it("accepts reactions only with a valid message identifier", () => {
+    expect(isChatDoorbell("reaction", { message_id: "11111111-1111-4111-8111-111111111111" })).toBe(
+      true,
+    );
+    expect(isChatDoorbell("reaction", { message_id: "invalid" })).toBe(false);
   });
 });

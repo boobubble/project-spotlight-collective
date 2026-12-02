@@ -35,6 +35,7 @@ use the editor.
 - Chat limits and rules live only in `chat_settings` / `chat_rate_limit_settings`, changed through admin-checked `chat_admin_*` functions; never hardcode or enforce them in app code.
 - Chat reads/writes go through server functions in `src/lib/chat/chat.functions.ts`, which derive the caller from a verified Supabase token or a hashed guest cookie and only then call the service-role `chat_*` functions; never accept user or guest IDs from the browser.
 - Guests get no Realtime access and receive updates by server polling, because guests hold no token Realtime policies can verify.
-- Chat updates use polling (2.5 s visible, 15 s hidden, backoff to 30 s) until hosted Realtime is verified end to end, so the app never depends on unverified Realtime.
+- Treat private Realtime events as doorbells and fetch authorized data from the server; retain polling (2.5 s visible, 15 s hidden, backoff to 30 s) so hosted event loss never loses messages.
+- Keep the shared chat screen under components, not exported from a route module, because route splitting can break sibling route imports.
 - Never run a chat migration from the app side; schema changes are separate, reviewed single-transaction SQL.
 

@@ -24,9 +24,14 @@
 - [ ] Hosted database message/reaction doorbell delivery — not observed; safe polling works
 
 ## Final closure (task9709)
-- [ ] Verify confirmation and unconfirmed sessions; finish password recovery compatibility (real inbox test awaits user's address)
-- [ ] Verify admin rejection and inspect role checks; authorized admin/moderator tests require approved roles
-- [ ] Recheck hosted message/reaction delivery, authorization, duplicates and cleanup without changing Realtime settings
-- [ ] Inspect attachment contracts; uploads await approval for missing private storage
-- [ ] Fix editable lint failures; preserve generated files and report remaining lint failures
-- [ ] Run regressions, inspect automatic build/typecheck, and record exact results and continuation checkpoint
+- [x] Finish recovery form and callback isolation; verified real unconfirmed rejection and confirmed login; 18 tests pass
+- [ ] Email delivery, clicked confirmation callback and real password recovery — awaits inbox owner's address and link completion; admin-generated sign-in links refused and not used
+- [x] Verify anonymous and normal-user direct admin requests are rejected; normal-user controls remain read-only
+- [ ] Authorized admin/moderator settings and audit tests — no role rows exist; role assignment requires approval
+- [x] Retest hosted typing, private chats, duplicates, reconnect/polling and cleanup — 22 live regressions pass
+- [ ] Hosted database message/reaction broadcasts — joined subscriptions but no events observed; infrastructure investigation/change awaits approval
+- [x] Inspect attachment contracts and storage — no buckets or storage policies exist; exact requirements in closure checkpoint
+- [ ] Attachment upload/association/retrieval — private storage and policy setup need approval first
+- [x] Fix all editable lint errors; editable-source check returns 0 errors, 8 existing warnings
+- [ ] Full lint — 1,215 generated-integration formatting errors; cannot edit generated files or suppress rules
+- [x] Record regressions, automatic build result and exact continuation checkpoint in yaarzo-closure-checkpoint.md

@@ -29,6 +29,14 @@ const messages: Record<string, string> = {
   cannot_moderate_self: "You cannot moderate yourself.",
   option_disabled: "That setting is disabled by the administrators.",
   guests_cannot: "Create a free account to do that.",
+  guests_cannot_attach: "Sign in to attach images.",
+  attachment_storage_unavailable:
+    "Image attachments are unavailable until private storage is configured.",
+  invalid_attachment: "Choose a valid image up to 5 MB.",
+  invalid_attachment_path: "That image cannot be attached.",
+  attachment_not_uploaded: "Upload the image again before sending.",
+  attachment_already_used: "That image is already attached to a message.",
+  too_many_attachments: "Attach up to four images per message.",
 };
 
 export function chatErrorMessage(raw: string | undefined | null): string {

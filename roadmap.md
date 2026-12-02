@@ -41,3 +41,9 @@
 - [x] Check supplied inbox account state — no account exists for the supplied address; existing profiles untouched
 - [ ] Complete real email confirmation — inbox owner must create an account with their own password through My profile → Sign up, then click the received confirmation link; no account or credentials created on their behalf
 - [x] Check reported main/pages errors — these paths do not exist in this TanStack project; no source change justified
+
+## Autonomous completion (query2319 / request2255)
+- [ ] Complete independent attachment application code: validation, upload, association, authorized retrieval and cleanup; keep missing storage as a blocker
+- [ ] Audit session/realtime races and failure handling; preserve polling and server-derived identity
+- [ ] Verify confirmed account state without repeating signup; test normal/admin/moderator paths only with existing permissions
+- [ ] Run full tests, live regressions, lint and automatic preview verification; consolidate final audit and remaining infrastructure dependencies

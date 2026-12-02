@@ -25,6 +25,7 @@ import {
 import { mergeMessages, nextPollDelay } from "@/lib/chat/merge-messages";
 import { isChatDoorbell } from "@/lib/chat/realtime-events";
 import { useChatAuthState } from "@/components/chat/auth-state";
+import type { UploadedAttachment } from "@/lib/chat/attachments";
 
 export type ChatTarget = { roomId: string | null; conversationId: string | null; title: string };
 export type UiMessage = ChatMessage & { state?: "pending" | "failed" };
@@ -71,26 +72,32 @@ export function useYaarzoChat() {
     ? `${target.roomId ?? target.conversationId}:${me.kind === "none" ? "none" : me.id}`
     : "";
   const activeKey = useRef(key);
+  const identityRequest = useRef(0);
   activeKey.current = key;
 
   const refreshMe = useCallback(async () => {
+    const request = ++identityRequest.current;
     try {
       const next = await fetchMe();
+      if (request !== identityRequest.current) return next;
       setMe(next);
       if (next.kind === "user") {
         const settings = await fetchUserSettings();
+        if (request !== identityRequest.current) return next;
         setBlockedIds(settings.blockedIds);
       } else setBlockedIds([]);
       const [r, c] = await Promise.all([fetchRooms(), fetchConvs()]);
+      if (request !== identityRequest.current) return next;
       if (r.ok) setRooms(r.data);
       else setError(r.error);
       if (c.ok) setConversations(c.data);
       return next;
     } catch {
-      setError("Yaarzo couldn't connect. Please try again.");
+      if (request === identityRequest.current)
+        setError("Yaarzo couldn't connect. Please try again.");
       return { kind: "none" } as ChatMe;
     } finally {
-      setMeLoaded(true);
+      if (request === identityRequest.current) setMeLoaded(true);
     }
   }, [fetchMe, fetchRooms, fetchConvs, fetchUserSettings]);
 
@@ -254,13 +261,17 @@ export function useYaarzoChat() {
       personal
         .on("broadcast", { event: "dm_unread" }, ({ payload }) => {
           if (isChatDoorbell("dm_unread", payload))
-            void fetchConvs().then((r) => {
-              if (!cancelled && r.ok) setConversations(r.data);
-            });
+            void fetchConvs()
+              .then((r) => {
+                if (!cancelled && r.ok) setConversations(r.data);
+              })
+              .catch(() => undefined);
         })
         .subscribe();
     };
-    void start().catch(() => setRealtime(false));
+    void start().catch(() => {
+      if (!cancelled) setRealtime(false);
+    });
     const typingTimer = setInterval(() => {
       if (Date.now() > typingUntil.current) setTyping(false);
     }, 500);
@@ -271,7 +282,7 @@ export function useYaarzoChat() {
       if (channel) void supabase.removeChannel(channel);
       if (personal) void supabase.removeChannel(personal);
     };
-  }, [key, target, me, refreshMessages, fetchConvs]);
+  }, [key, target, me.kind, me.kind === "user" ? me.id : null, refreshMessages, fetchConvs]);
 
   // Poll DM summaries as a fallback if the personal doorbell cannot connect.
   useEffect(() => {
@@ -301,7 +312,7 @@ export function useYaarzoChat() {
   }, [realtime]);
 
   const sendMessage = useCallback(
-    async (body: string, retryOf?: UiMessage) => {
+    async (body: string, retryOf?: UiMessage, uploads: UploadedAttachment[] = []) => {
       if (!target || me.kind === "none") return;
       const requestKey = key;
       const clientMessageId = retryOf?.clientMessageId ?? crypto.randomUUID();
@@ -322,6 +333,7 @@ export function useYaarzoChat() {
             deletedAt: null,
             clientMessageId,
             reactions: [],
+            attachments: uploads.map((file) => ({ id: file.path, ...file })),
             state: "pending",
           };
       setReply(null);
@@ -332,6 +344,7 @@ export function useYaarzoChat() {
           clientMessageId,
           body: optimistic.body ?? "",
           replyToId: optimistic.replyToId,
+          attachmentPaths: (optimistic.attachments ?? []).map((file) => file.path),
         },
       }).catch(() => null);
       if (activeKey.current !== requestKey) return;

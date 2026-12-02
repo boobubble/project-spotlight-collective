@@ -1,5 +1,11 @@
 // Client-safe: merges fetched/sent messages into the visible list without duplicates.
-export type Mergeable = { id: string; seq: number; clientMessageId: string };
+export type Mergeable = {
+  id: string;
+  seq: number;
+  clientMessageId: string;
+  senderUserId?: string | null;
+  senderGuestId?: string | null;
+};
 
 export function mergeMessages<T extends Mergeable>(current: T[], incoming: T[]): T[] {
   const byId = new Map<string, T>();
@@ -7,7 +13,13 @@ export function mergeMessages<T extends Mergeable>(current: T[], incoming: T[]):
   for (const m of incoming) {
     // A server copy replaces the optimistic copy that shares its client id.
     for (const [k, v] of byId)
-      if (v.clientMessageId === m.clientMessageId && k !== m.id) byId.delete(k);
+      if (
+        v.clientMessageId === m.clientMessageId &&
+        v.senderUserId === m.senderUserId &&
+        v.senderGuestId === m.senderGuestId &&
+        k !== m.id
+      )
+        byId.delete(k);
     byId.set(m.id, m);
   }
   return [...byId.values()].sort((a, b) => a.seq - b.seq);

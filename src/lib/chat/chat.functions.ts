@@ -5,6 +5,16 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chatErrorMessage } from "./chat-errors";
 import {
+  ATTACHMENT_BUCKET,
+  ATTACHMENT_MAX_COUNT,
+  attachmentPath,
+  imageSignatureMatches,
+  ownsAttachmentPath,
+  validateAttachment,
+  type ChatAttachment,
+  type AttachmentMime,
+} from "./attachments";
+import {
   GUEST_COOKIE,
   fail,
   ipHash,
@@ -49,6 +59,7 @@ export type ChatMessage = {
   deletedAt: string | null;
   clientMessageId: string;
   reactions: ChatReaction[];
+  attachments?: ChatAttachment[];
 };
 
 export type ChatPresence = {
@@ -97,7 +108,23 @@ const friendly = <T>(r: Result<T>): Result<T> => (r.ok ? r : fail(chatErrorMessa
 async function withReactions(rows: DbMessage[], userId: string | null): Promise<ChatMessage[]> {
   const ids = rows.map((r) => r.id);
   const counts = new Map<string, Map<string, { count: number; mine: boolean }>>();
+  const attachments = new Map<string, ChatAttachment[]>();
   if (ids.length) {
+    const { data: files, error: filesError } = await supabaseAdmin
+      .from("chat_attachments")
+      .select("id,message_id,storage_path,mime_type,size_bytes")
+      .in("message_id", ids);
+    if (filesError) throw new Error("Message attachments could not be loaded");
+    for (const file of files ?? []) {
+      const list = attachments.get(file.message_id) ?? [];
+      list.push({
+        id: file.id,
+        path: file.storage_path,
+        mime: file.mime_type,
+        size: file.size_bytes,
+      });
+      attachments.set(file.message_id, list);
+    }
     const { data } = await supabaseAdmin
       .from("chat_message_reactions")
       .select("message_id,user_id,emoji")
@@ -125,6 +152,7 @@ async function withReactions(rows: DbMessage[], userId: string | null): Promise<
     editedAt: r.edited_at,
     deletedAt: r.deleted_at,
     clientMessageId: r.client_message_id,
+    attachments: r.deleted_at ? [] : (attachments.get(r.id) ?? []),
     reactions: [...(counts.get(r.id) ?? new Map()).entries()].map(([emoji, v]) => ({
       emoji,
       ...v,
@@ -138,6 +166,81 @@ export const getChatMe = createServerFn({ method: "GET" }).handler(async (): Pro
   if (a.kind === "guest") return { kind: "guest", id: a.guestId, name: a.name };
   return { kind: "none" };
 });
+
+export const getChatAttachmentAvailability = createServerFn({ method: "GET" }).handler(async () => {
+  const actor = await resolveActor();
+  if (actor.kind !== "user") return { available: false };
+  const { attachmentStorageReady } = await import("./attachment-access.server");
+  return { available: await attachmentStorageReady() };
+});
+
+export const uploadChatAttachment = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => {
+    if (!(input instanceof FormData)) throw new Error("Choose an image to upload");
+    return input;
+  })
+  .handler(
+    async ({ data }): Promise<Result<{ path: string; mime: AttachmentMime; size: number }>> => {
+      const actor = await resolveActor();
+      if (actor.kind !== "user") return fail(chatErrorMessage("guests_cannot_attach"));
+      const file = data.get("file");
+      if (!(file instanceof File)) return fail("Choose an image to upload.");
+      const invalid = validateAttachment(file.type, file.size);
+      if (invalid) return fail(invalid);
+      const parsed = target.safeParse({
+        roomId: data.get("roomId") || null,
+        conversationId: data.get("conversationId") || null,
+      });
+      if (!parsed.success) return fail(chatErrorMessage("invalid_target"));
+      const allowed = await rpc<DbMessage[]>("chat_list_messages", {
+        _room_id: parsed.data.roomId,
+        _conversation_id: parsed.data.conversationId,
+        _user_id: actor.userId,
+        _guest_id: null,
+        _limit: 1,
+      });
+      if (!allowed.ok) return fail(chatErrorMessage("forbidden"));
+      const { attachmentStorageReady } = await import("./attachment-access.server");
+      if (!(await attachmentStorageReady()))
+        return fail(chatErrorMessage("attachment_storage_unavailable"));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!imageSignatureMatches(bytes, file.type))
+        return fail("The file does not match its image type.");
+      const path = attachmentPath(actor.userId, crypto.randomUUID(), file.type);
+      const { error } = await supabaseAdmin.storage
+        .from(ATTACHMENT_BUCKET)
+        .upload(path, bytes, { contentType: file.type, upsert: false });
+      if (error) return fail("Image upload failed. Please try again.");
+      return { ok: true, data: { path, mime: file.type as AttachmentMime, size: file.size } };
+    },
+  );
+
+export const discardChatAttachment = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({ path: z.string().max(200) }).parse(input))
+  .handler(async ({ data }) => {
+    const actor = await resolveActor();
+    const { removeUnassociatedUpload } = await import("./attachment-access.server");
+    return { removed: await removeUnassociatedUpload(actor, data.path) };
+  });
+
+export const getChatAttachmentUrl = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ path: z.string().max(200) }).parse(input))
+  .handler(async ({ data }): Promise<Result<{ url: string }>> => {
+    const actor = await resolveActor();
+    const { canReadAttachment, attachmentStorageReady } =
+      await import("./attachment-access.server");
+    if (!(await canReadAttachment(actor, data.path))) return fail(chatErrorMessage("forbidden"));
+    if (!(await attachmentStorageReady()))
+      return fail(chatErrorMessage("attachment_storage_unavailable"));
+    const signed = await supabaseAdmin.storage
+      .from(ATTACHMENT_BUCKET)
+      .createSignedUrl(data.path, 30);
+    const browserBase = import.meta.env.VITE_SUPABASE_URL;
+    if (signed.error || !signed.data?.signedUrl || !browserBase)
+      return fail("Image unavailable. Please try again.");
+    const url = new URL(signed.data.signedUrl);
+    return { ok: true, data: { url: new URL(url.pathname + url.search, browserBase).href } };
+  });
 
 export const guestJoin = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
@@ -256,12 +359,19 @@ export const sendChatMessage = createServerFn({ method: "POST" })
         clientMessageId: z.string().uuid(),
         body: z.string().max(2000),
         replyToId: z.string().uuid().nullable(),
+        attachmentPaths: z.array(z.string().max(200)).max(ATTACHMENT_MAX_COUNT).default([]),
       })
       .parse(d),
   )
   .handler(async ({ data }): Promise<Result<ChatMessage>> => {
     const a = await resolveActor();
     if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
+    if (
+      data.attachmentPaths.length &&
+      (a.kind !== "user" ||
+        data.attachmentPaths.some((path) => !ownsAttachmentPath(path, a.userId)))
+    )
+      return fail(chatErrorMessage("forbidden"));
     const r = await rpc<DbMessage>("chat_send_message", {
       _room_id: data.target.roomId,
       _conversation_id: data.target.conversationId,
@@ -270,7 +380,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       _client_message_id: data.clientMessageId,
       _body: data.body,
       _reply_to_id: data.replyToId,
-      _attachments: [],
+      _attachments: data.attachmentPaths.map((storage_path) => ({ storage_path })),
     });
     if (!r.ok) return friendly(r);
     const [msg] = await withReactions([r.data], a.userId);

@@ -7,6 +7,18 @@ import { mergeMessages, nextPollDelay } from "@/lib/chat/merge-messages";
 const m = (id: string, seq: number, clientMessageId: string) => ({ id, seq, clientMessageId });
 
 describe("chat message merging", () => {
+  it("does not merge different senders who use the same retry identifier", () => {
+    const alice = {
+      ...m("alice-message", 1, "same-key"),
+      senderUserId: "alice",
+      senderGuestId: null,
+    };
+    const bob = { ...m("bob-message", 2, "same-key"), senderUserId: "bob", senderGuestId: null };
+    expect(mergeMessages([alice], [bob]).map((message) => message.id)).toEqual([
+      "alice-message",
+      "bob-message",
+    ]);
+  });
   it("replaces the pending copy with the server copy instead of duplicating it", () => {
     const merged = mergeMessages(
       [m("local-a", Number.MAX_SAFE_INTEGER, "a")],

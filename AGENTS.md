@@ -40,4 +40,5 @@ use the editor.
 - Never run a chat migration from the app side; schema changes are separate, reviewed single-transaction SQL.
 - Keep one Auth identity listener in the root-mounted ChatAuthState provider; chat consumes its revision and recovery consumes its callback state to avoid competing subscriptions and refresh storms.
 - Password recovery uses the public reset page, requires a recovery callback plus a verified Auth user, and omits current_password because recovery sessions use different password-change rules.
+- Attachment bytes pass through verified server uploads to private Storage; message association remains in the V5 send RPC, retrieval checks chat_can_view_attachment before a short-lived signed URL, and cleanup only removes the current owner's unassociated uploads.
 

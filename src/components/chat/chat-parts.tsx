@@ -24,6 +24,18 @@ import { supabase } from "@/integrations/supabase/client";
 import type { UiMessage } from "@/hooks/use-yaarzo-chat";
 import { useChat } from "./chat-context";
 import { MessageActions, ProfileSettings } from "./chat-tools";
+import { MessageAttachment } from "./message-attachment";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  discardChatAttachment,
+  getChatAttachmentAvailability,
+  uploadChatAttachment,
+} from "@/lib/chat/chat.functions";
+import {
+  ATTACHMENT_MAX_COUNT,
+  validateAttachment,
+  type UploadedAttachment,
+} from "@/lib/chat/attachments";
 
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase() || "YZ";
 
@@ -442,6 +454,11 @@ function MessageRow({ m }: { m: UiMessage }) {
         {m.editedAt && !m.deletedAt ? (
           <p className="text-[9px] text-muted-foreground">Edited</p>
         ) : null}
+        {!m.deletedAt && !m.state
+          ? (m.attachments ?? []).map((file) => (
+              <MessageAttachment key={file.id} attachment={file} />
+            ))
+          : null}
         {mine && !m.state && receipts.some((p) => p.last_read_seq >= m.seq) ? (
           <span className="inline-flex items-center gap-1 text-[9px] text-cyan">
             <CheckCheck className="size-3" /> Read
@@ -545,16 +562,134 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
 export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
   const { me, target, sendMessage, error, notifyTyping, typing, reply, setReply } = useChat();
   const [text, setText] = useState("");
+  const [files, setFiles] = useState<UploadedAttachment[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [available, setAvailable] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const draft = useRef<UploadedAttachment[]>([]);
+  const generation = useRef(0);
+  const checkStorage = useServerFn(getChatAttachmentAvailability);
+  const upload = useServerFn(uploadChatAttachment);
+  const discard = useServerFn(discardChatAttachment);
+  const targetKey = `${me.kind === "none" ? "none" : me.id}:${target?.roomId ?? target?.conversationId ?? "none"}`;
+  useEffect(() => {
+    let cancelled = false;
+    generation.current++;
+    setFiles([]);
+    setText("");
+    setFileError(null);
+    setAvailable(false);
+    const old = draft.current;
+    draft.current = [];
+    for (const file of old) void discard({ data: { path: file.path } }).catch(() => undefined);
+    if (me.kind === "user")
+      void checkStorage()
+        .then((result) => {
+          if (!cancelled) setAvailable(result.available);
+        })
+        .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      generation.current++;
+      for (const file of draft.current)
+        void discard({ data: { path: file.path } }).catch(() => undefined);
+      draft.current = [];
+    };
+  }, [targetKey, me.kind, checkStorage, discard]);
+  async function selectFiles(selected: FileList | null) {
+    if (!selected || !target || uploading || me.kind !== "user") return;
+    const request = generation.current;
+    const chosen = Array.from(selected);
+    if (chosen.length + draft.current.length > ATTACHMENT_MAX_COUNT)
+      return setFileError("Attach up to four images per message.");
+    const invalid = chosen.map((file) => validateAttachment(file.type, file.size)).find(Boolean);
+    if (invalid) return setFileError(invalid);
+    setUploading(true);
+    setFileError(null);
+    try {
+      for (const file of chosen) {
+        if (request !== generation.current) break;
+        const data = new FormData();
+        data.set("file", file);
+        if (target.roomId) data.set("roomId", target.roomId);
+        if (target.conversationId) data.set("conversationId", target.conversationId);
+        const result = await upload({ data });
+        if (!result.ok) {
+          if (request === generation.current) setFileError(result.error);
+          break;
+        }
+        if (request !== generation.current) {
+          await discard({ data: { path: result.data.path } });
+          break;
+        }
+        draft.current = [...draft.current, result.data];
+        setFiles(draft.current);
+      }
+    } catch {
+      if (request === generation.current) setFileError("Image upload failed. Please try again.");
+    } finally {
+      setUploading(false);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  }
+  function removeFile(path: string) {
+    draft.current = draft.current.filter((file) => file.path !== path);
+    setFiles(draft.current);
+    void discard({ data: { path } })
+      .then((result) => {
+        if (!result.removed)
+          setFileError("Image could not be removed from storage. Please try again.");
+      })
+      .catch(() => setFileError("Image cleanup failed. Please try again."));
+  }
   const disabled =
     !enabled || me.kind === "none" || !target || (!!target.conversationId && me.kind !== "user");
   const submit = () => {
     const body = text.trim();
-    if (!body || disabled) return;
+    if ((!body && !files.length) || disabled || uploading) return;
+    const uploads = draft.current;
+    draft.current = [];
+    setFiles([]);
     setText("");
-    void sendMessage(body);
+    void sendMessage(body, undefined, uploads);
   };
   return (
     <>
+      {files.length ? (
+        <div className="mx-auto mb-2 flex max-w-4xl flex-wrap gap-2">
+          {files.map((file, index) => (
+            <div key={file.path} className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Paperclip className="size-3" />
+              <span>
+                Image {index + 1} · {Math.ceil(file.size / 1024)} KB
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-6"
+                title="Remove image"
+                aria-label={`Remove image ${index + 1}`}
+                disabled={uploading}
+                onClick={() => removeFile(file.path)}
+              >
+                <X />
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {uploading ? (
+        <p role="status" className="mx-auto mb-1 max-w-4xl text-xs text-muted-foreground">
+          Uploading image…
+        </p>
+      ) : null}
+      {fileError ? (
+        <p role="alert" className="mx-auto mb-1 max-w-4xl text-xs text-alert">
+          {fileError}
+        </p>
+      ) : null}
       {reply ? (
         <div className="mx-auto mb-1 flex max-w-4xl items-center gap-2 border-l-2 border-primary px-2">
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
@@ -595,13 +730,28 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
           type="button"
           variant="ghost"
           size="icon"
-          disabled
+          disabled={
+            disabled ||
+            me.kind !== "user" ||
+            !available ||
+            uploading ||
+            files.length >= ATTACHMENT_MAX_COUNT
+          }
           aria-label="Attach a file"
-          title="Attachments are not available yet"
+          title={available ? "Attach an image" : "Private image storage is unavailable"}
+          onClick={() => fileInput.current?.click()}
           className="shrink-0 text-muted-foreground"
         >
           <Paperclip />
         </Button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          multiple
+          hidden
+          onChange={(event) => void selectFiles(event.target.files)}
+        />
         <textarea
           disabled={disabled}
           aria-label="Message"
@@ -630,7 +780,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         <Button
           type="submit"
           size="icon"
-          disabled={disabled || !text.trim()}
+          disabled={disabled || uploading || (!text.trim() && !files.length)}
           aria-label="Send message"
           className="accent-button shrink-0"
         >

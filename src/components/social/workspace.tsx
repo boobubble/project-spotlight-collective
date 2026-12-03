@@ -73,6 +73,15 @@ import {
 import { CommunityDetail } from "./community-detail";
 import { FeatureSettings } from "./feature-settings";
 import { saveChatProfile } from "@/lib/chat/chat.functions";
+import { ConfirmAction } from "./confirm-action";
+import { ProfilePicker } from "./profile-picker";
+import {
+  isoDateTime,
+  localDateTime,
+  shareEntry,
+  sortEntries,
+  type EntrySort,
+} from "@/lib/social/workflows";
 
 const kinds: Record<string, EntryKind> = {
   feed: "post",
@@ -218,6 +227,8 @@ function WorkspaceData({
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState<EntrySort>("newest");
+  const [notificationFilter, setNotificationFilter] = useState("all");
   const [period, setPeriod] = useState<"all" | "week" | "month">("all");
   const [editing, setEditing] = useState<SocialEntry | null>(null);
   const [compose, setCompose] = useState(false);
@@ -242,7 +253,7 @@ function WorkspaceData({
   });
   const mutation = useMutation({
     mutationFn: (value: SocialAction) => change({ data: actionSchema.parse(value) }),
-    onSuccess: (r) => {
+    onSuccess: (r, value) => {
       if (alive.current.userId !== userId || alive.current.revision !== revision) return;
       if (!r.ok) {
         setError(r.error);
@@ -250,8 +261,10 @@ function WorkspaceData({
       }
       setNotice("Saved.");
       setError(null);
-      setCompose(false);
-      setEditing(null);
+      if (["create", "edit", "announce"].includes(value.action)) {
+        setCompose(false);
+        setEditing(null);
+      }
       void client.invalidateQueries({ queryKey: ["social", userId, revision] });
     },
     onError: (e) => {
@@ -262,6 +275,15 @@ function WorkspaceData({
   const retryKeys = useRef(new Map<string, string>());
   const run = async (value: Omit<SocialAction, "requestId">): Promise<boolean> => {
     if (mutation.isPending) return false;
+    if (!data.ready) {
+      setError(data.message ?? "Saving is currently unavailable.");
+      return false;
+    }
+    const checked = actionSchema.safeParse({ ...value, requestId: crypto.randomUUID() });
+    if (!checked.success) {
+      setError(checked.error.issues[0]?.message ?? "Check your entry.");
+      return false;
+    }
     setError(null);
     setNotice(null);
     const signature = JSON.stringify(value);
@@ -411,6 +433,23 @@ function WorkspaceData({
           </Select>
         ) : null}
       </div>
+      {data.entries.length > 1 && section !== "trending" ? (
+        <Select
+          value={sort}
+          onValueChange={(value) => {
+            if (value === "newest" || value === "oldest" || value === "activity") setSort(value);
+          }}
+        >
+          <SelectTrigger className="w-48" aria-label="Sort this page">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="newest">Newest on this page</SelectItem>
+            <SelectItem value="oldest">Oldest on this page</SelectItem>
+            <SelectItem value="activity">Most active on this page</SelectItem>
+          </SelectContent>
+        </Select>
+      ) : null}
       {data.message ? (
         <div
           role="status"
@@ -476,32 +515,58 @@ function WorkspaceData({
       ) : null}
       {section === "notifications" ? (
         <div className="divide-y divide-border">
-          {data.notifications.map((n) => (
-            <article key={n.id} className="flex items-start gap-3 py-4">
-              <div className="min-w-0 flex-1">
-                <h2 className="font-semibold">{n.title}</h2>
-                <p className="mt-1 break-words text-sm text-muted-foreground">{n.body}</p>
-                <time className="text-xs text-muted-foreground">
-                  {new Date(n.createdAt).toLocaleString()}
-                </time>
-                {safeInternalLink(n.link) ? (
-                  <Button variant="link" asChild>
-                    <a href={safeInternalLink(n.link) ?? "/"}>Open</a>
-                  </Button>
-                ) : null}
-              </div>
-              <Button
-                size="icon"
-                variant="ghost"
-                title="Mark read"
-                aria-label="Mark read"
-                disabled={!!n.readAt || mutation.isPending}
-                onClick={() => run({ action: "mark-read", id: n.id })}
-              >
-                <Check />
-              </Button>
-            </article>
-          ))}
+          <Select value={notificationFilter} onValueChange={setNotificationFilter}>
+            <SelectTrigger className="w-40" aria-label="Notification filter">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All on this page</SelectItem>
+              <SelectItem value="unread">Unread</SelectItem>
+              <SelectItem value="read">Read</SelectItem>
+            </SelectContent>
+          </Select>
+          {data.ready &&
+          !data.notifications.some(
+            (n) =>
+              notificationFilter === "all" ||
+              (notificationFilter === "read" ? !!n.readAt : !n.readAt),
+          ) ? (
+            <p className="py-4 text-sm text-muted-foreground">
+              No matching notifications on this page.
+            </p>
+          ) : null}
+          {data.notifications
+            .filter(
+              (n) =>
+                notificationFilter === "all" ||
+                (notificationFilter === "read" ? !!n.readAt : !n.readAt),
+            )
+            .map((n) => (
+              <article key={n.id} className="flex items-start gap-3 py-4">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold">{n.title}</h2>
+                  <p className="mt-1 break-words text-sm text-muted-foreground">{n.body}</p>
+                  <time className="text-xs text-muted-foreground">
+                    {new Date(n.createdAt).toLocaleString()}
+                  </time>
+                  {safeInternalLink(n.link) ? (
+                    <Button variant="link" asChild>
+                      <a href={safeInternalLink(n.link) ?? "/"}>Open</a>
+                    </Button>
+                  ) : null}
+                </div>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  title="Mark read"
+                  aria-label="Mark read"
+                  disabled={!data.ready || !!n.readAt || mutation.isPending}
+                  onClick={() => run({ action: "mark-read", id: n.id })}
+                >
+                  <Check />
+                </Button>
+              </article>
+            ))}
           <NotificationPreferences data={data} run={run} busy={mutation.isPending} />
         </div>
       ) : null}
@@ -511,7 +576,7 @@ function WorkspaceData({
         </p>
       ) : null}
       <div className="divide-y divide-border">
-        {data.entries.map((entry) => (
+        {(section === "trending" ? data.entries : sortEntries(data.entries, sort)).map((entry) => (
           <EntryRow
             key={entry.id}
             entry={entry}
@@ -554,9 +619,10 @@ function WorkspaceData({
         open={compose}
         onOpenChange={setCompose}
         entry={editing}
-        kind={kind ?? "post"}
+        kind={editing?.kind ?? kind ?? "post"}
         available={data.ready}
         busy={mutation.isPending}
+        error={error}
         run={run}
       />
       <Dialog
@@ -582,12 +648,14 @@ function WorkspaceData({
           {detail ? (
             <Suspense fallback={<LoadingWorkspace />}>
               <EntryConversation
+                key={detail}
                 id={detail}
                 section={section}
                 userId={userId}
                 revision={revision}
                 admin={admin}
                 busy={mutation.isPending}
+                error={error}
                 run={run}
               />
             </Suspense>
@@ -637,6 +705,7 @@ function ProfileRow({
   busy: boolean;
   run: (d: Omit<SocialAction, "requestId">) => Promise<boolean>;
 }) {
+  const [profileOpen, setProfileOpen] = useState(false);
   return (
     <article className="flex flex-wrap items-center gap-3 py-4">
       {rank ? <span className="w-7 text-center font-extrabold text-primary">{rank}</span> : null}
@@ -644,7 +713,28 @@ function ProfileRow({
         {p.name.slice(0, 2).toUpperCase()}
       </div>
       <div className="min-w-0 flex-1 basis-32">
-        <h2 className="break-words font-semibold">{p.name}</h2>
+        <Button
+          variant="link"
+          className="h-auto max-w-full justify-start p-0 text-left whitespace-normal break-words"
+          onClick={() => setProfileOpen(true)}
+        >
+          {p.name}
+        </Button>
+        <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{p.name}</DialogTitle>
+              <DialogDescription>
+                {p.username ? `@${p.username}` : "Yaarzo member"}
+              </DialogDescription>
+            </DialogHeader>
+            <p className="whitespace-pre-wrap break-words text-sm">{p.bio || "No bio yet."}</p>
+            <p className="text-sm text-primary">{p.xp.toLocaleString()} XP</p>
+            <p className="text-xs capitalize text-muted-foreground">
+              {current ? "Your profile" : p.friendship === "none" ? "Not connected" : p.friendship}
+            </p>
+          </DialogContent>
+        </Dialog>
         <p className="break-words text-xs text-muted-foreground">
           {p.username ? `@${p.username}` : p.bio}
         </p>
@@ -676,13 +766,14 @@ function ProfileRow({
               </Button>
             </>
           ) : p.friendship === "friends" ? (
-            <Button
-              variant="outline"
+            <ConfirmAction
+              title="Remove friend?"
+              description={`Remove your connection with ${p.name}.`}
               disabled={!available || busy}
-              onClick={() => run({ action: "friend-remove", id: p.id })}
+              onConfirm={() => run({ action: "friend-remove", id: p.id })}
             >
               Remove friend
-            </Button>
+            </ConfirmAction>
           ) : p.friendship === "outgoing" ? (
             <Button
               variant="outline"
@@ -726,7 +817,12 @@ function EntryRow({
   edit: () => void;
 }) {
   const [report, setReport] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
+  const [shareResult, setShareResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [shareUrl, setShareUrl] = useState("");
   const [reason, setReason] = useState("");
+  const [reportError, setReportError] = useState(false);
   const owned = e.owned || e.authorId === userId;
   const safe = available && !busy;
   return (
@@ -771,7 +867,10 @@ function EntryRow({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={!safe}
-                  onSelect={() => run({ action: "delete", id: e.id })}
+                  onSelect={() => {
+                    setDeleteError(false);
+                    setDeleting(true);
+                  }}
                 >
                   <Trash2 />
                   Delete
@@ -841,30 +940,49 @@ function EntryRow({
           variant="ghost"
           title="Share"
           aria-label="Share"
-          onClick={() => {
+          onClick={async () => {
+            setShareResult(null);
             const url = new URL(
               `/social/${{ post: "feed", poem: "poetry", confession: "confessions", competition: "competitions", community: "communities", live: "live-arena", announcement: "home" }[e.kind]}`,
               window.location.origin,
             );
             url.searchParams.set("entry", e.id);
-            if (navigator.share)
-              void navigator.share({ url: url.href, title: e.title }).catch(() => undefined);
-            else if (navigator.clipboard)
-              void navigator.clipboard.writeText(url.href).catch(() => undefined);
+            setShareUrl(url.href);
+            const result = await shareEntry(url.href, e.title, {
+              ...(navigator.share
+                ? { share: (value: { url: string; title: string }) => navigator.share(value) }
+                : {}),
+              ...(navigator.clipboard
+                ? { copy: (value: string) => navigator.clipboard.writeText(value) }
+                : {}),
+            });
+            setShareResult(result);
           }}
         >
           <Share2 />
         </Button>
         {e.kind === "community" ? (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!safe}
-            onClick={() => run({ action: e.member ? "leave" : "join", id: e.id })}
-          >
-            <Users />
-            {e.member ? "Leave" : "Join"}
-          </Button>
+          e.member ? (
+            <ConfirmAction
+              title="Leave community?"
+              description={`Leave ${e.title || "this community"}. You can request to join again later.`}
+              disabled={!safe}
+              onConfirm={() => run({ action: "leave", id: e.id })}
+            >
+              <Users />
+              Leave
+            </ConfirmAction>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!safe}
+              onClick={() => run({ action: "join", id: e.id })}
+            >
+              <Users />
+              Join
+            </Button>
+          )
         ) : null}
         {e.kind === "competition" && e.status === "published" ? (
           <Button variant="outline" size="sm" disabled={!safe} onClick={detail}>
@@ -884,6 +1002,56 @@ function EntryRow({
           </Button>
         ) : null}
       </div>
+      {shareResult ? (
+        <div className="mt-2 space-y-2">
+          <p
+            role={shareResult.ok ? "status" : "alert"}
+            className={shareResult.ok ? "text-sm text-success" : "text-sm text-alert"}
+          >
+            {shareResult.message}
+          </p>
+          {!shareResult.ok ? (
+            <Input
+              aria-label="Share link"
+              readOnly
+              value={shareUrl}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      <Dialog
+        open={deleting}
+        onOpenChange={(value) => {
+          if (!busy) setDeleting(value);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete this content?</DialogTitle>
+            <DialogDescription>This cannot be undone.</DialogDescription>
+          </DialogHeader>
+          {deleteError ? (
+            <p role="alert" className="text-sm text-alert">
+              The content was not deleted. Please retry.
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" disabled={busy} onClick={() => setDeleting(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!safe}
+              onClick={async () => {
+                if (await run({ action: "delete", id: e.id })) setDeleting(false);
+                else setDeleteError(true);
+              }}
+            >
+              Delete
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={report} onOpenChange={setReport}>
         <DialogContent>
           <DialogHeader>
@@ -897,10 +1065,19 @@ function EntryRow({
             value={reason}
             onChange={(v) => setReason(v.target.value)}
           />
+          {reportError ? (
+            <p role="alert" className="text-sm text-alert">
+              The report was not submitted. Please retry.
+            </p>
+          ) : null}
           <Button
             disabled={!safe || reason.trim().length < 3}
             onClick={async () => {
-              if (await run({ action: "report", id: e.id, reason })) setReport(false);
+              setReportError(false);
+              if (await run({ action: "report", id: e.id, reason })) {
+                setReport(false);
+                setReason("");
+              } else setReportError(true);
             }}
           >
             Submit report
@@ -917,10 +1094,12 @@ function ContentComposer({
   kind,
   available,
   busy,
+  error,
   run,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  error: string | null;
   entry: SocialEntry | null;
   kind: EntryKind;
   available: boolean;
@@ -928,7 +1107,12 @@ function ContentComposer({
   run: (v: Omit<SocialAction, "requestId">) => Promise<boolean>;
 }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!busy) onOpenChange(value);
+      }}
+    >
       <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
@@ -950,6 +1134,7 @@ function ContentComposer({
           kind={kind}
           available={available}
           busy={busy}
+          actionError={error}
           run={run}
         />
       </DialogContent>
@@ -961,28 +1146,33 @@ function ComposeForm({
   kind,
   available,
   busy,
+  actionError,
   run,
 }: {
   entry: SocialEntry | null;
   kind: EntryKind;
   available: boolean;
   busy: boolean;
+  actionError: string | null;
   run: (v: Omit<SocialAction, "requestId">) => Promise<boolean>;
 }) {
   const [title, setTitle] = useState(entry?.title ?? "");
   const [body, setBody] = useState(entry?.body ?? "");
   const [category, setCategory] = useState(entry?.category ?? "");
   const [language, setLanguage] = useState(entry?.language ?? "");
-  const localTime = (value: string | null | undefined) => {
-    if (!value) return "";
-    const date = new Date(value);
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  };
-  const [start, setStart] = useState(localTime(entry?.startsAt));
-  const [end, setEnd] = useState(localTime(entry?.endsAt));
+
+  const [start, setStart] = useState(localDateTime(entry?.startsAt));
+  const [end, setEnd] = useState(localDateTime(entry?.endsAt));
   const [error, setError] = useState<string | null>(null);
   function submit(e: FormEvent) {
     e.preventDefault();
+    setError(null);
+    const startsAt = start ? isoDateTime(start) : null;
+    const endsAt = end ? isoDateTime(end) : null;
+    if ((start && !startsAt) || (end && !endsAt)) {
+      setError("Enter valid opening and closing times.");
+      return;
+    }
     const value = {
       action: entry ? ("edit" as const) : ("create" as const),
       kind,
@@ -991,8 +1181,8 @@ function ComposeForm({
       category,
       language,
       ...(entry ? { id: entry.id } : {}),
-      ...(start ? { startsAt: new Date(start).toISOString() } : {}),
-      ...(end ? { endsAt: new Date(end).toISOString() } : {}),
+      ...(startsAt ? { startsAt } : {}),
+      ...(endsAt ? { endsAt } : {}),
     };
     const checked = actionSchema.safeParse({ ...value, requestId: crypto.randomUUID() });
     if (!checked.success) {
@@ -1064,9 +1254,9 @@ function ComposeForm({
           Saving is unavailable until this service is enabled.
         </p>
       ) : null}
-      {error ? (
+      {error || actionError ? (
         <p role="alert" className="text-sm text-alert">
-          {error}
+          {error || actionError}
         </p>
       ) : null}
       <Button type="submit" disabled={!available || busy}>
@@ -1082,6 +1272,7 @@ function EntryConversation({
   revision,
   admin,
   busy,
+  error,
   run,
 }: {
   id: string;
@@ -1090,6 +1281,7 @@ function EntryConversation({
   revision: number;
   admin: boolean;
   busy: boolean;
+  error: string | null;
   run: (v: Omit<SocialAction, "requestId">) => Promise<boolean>;
 }) {
   const load = useServerFn(getSocialPage);
@@ -1121,22 +1313,52 @@ function EntryConversation({
       {entry?.kind === "community" ? (
         <CommunityDetail entry={entry} data={data} userId={userId} busy={busy} run={run} />
       ) : null}
+      {error ? (
+        <p role="alert" className="text-sm text-alert">
+          {error}
+        </p>
+      ) : null}
+      {data.ready && !entry ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          This content is no longer available or you do not have access.
+        </p>
+      ) : null}
+      {data.ready &&
+      entry &&
+      !data.comments.length &&
+      entry.kind !== "competition" &&
+      entry.kind !== "community" ? (
+        <p className="text-sm text-muted-foreground">No comments yet.</p>
+      ) : null}
       {data.comments.map((c) => (
         <article key={c.id} className={`border-l-2 border-border pl-3 ${c.parentId ? "ml-4" : ""}`}>
+          {c.parentId ? (
+            <p className="text-xs text-muted-foreground">
+              Reply to{" "}
+              {data.comments.find((parent) => parent.id === c.parentId)?.authorName ??
+                "an earlier comment"}
+            </p>
+          ) : null}
           <h3 className="text-sm font-semibold">{c.authorName}</h3>
           <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>
           <div className="flex gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setReply(c.id)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!data.ready || busy || entry?.status !== "published"}
+              onClick={() => setReply(c.id)}
+            >
               Reply
             </Button>
             {c.authorId === userId ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => run({ action: "delete-comment", id: c.id })}
+              <ConfirmAction
+                title="Delete comment?"
+                description="This cannot be undone."
+                disabled={busy || !data.ready}
+                onConfirm={() => run({ action: "delete-comment", id: c.id })}
               >
                 Delete
-              </Button>
+              </ConfirmAction>
             ) : null}
           </div>
         </article>
@@ -1194,9 +1416,10 @@ function EntryConversation({
           className="space-y-2"
         >
           {reply ? (
-            <Button size="sm" variant="ghost" onClick={() => setReply(null)}>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setReply(null)}>
               <X />
-              Cancel reply
+              Cancel reply to{" "}
+              {data.comments.find((comment) => comment.id === reply)?.authorName ?? "comment"}
             </Button>
           ) : null}
           <Label htmlFor="comment-body">
@@ -1254,16 +1477,26 @@ function ProfileEditor({
       key={profile.id}
       onSubmit={async (e) => {
         e.preventDefault();
+        if (busy) return;
+        const form = new FormData(e.currentTarget);
+        const displayName = String(form.get("name") ?? "").trim();
+        const username = String(form.get("username") ?? "").trim();
+        if (!displayName || (username && !/^[A-Za-z0-9_]{3,20}$/.test(username))) {
+          setError(
+            "Enter a display name and a valid username (3–20 letters, numbers or underscores).",
+          );
+          setSaved(false);
+          return;
+        }
         setBusy(true);
         setError(null);
         setSaved(false);
-        const form = new FormData(e.currentTarget);
         try {
           const gender = form.get("gender");
           const r = await save({
             data: {
-              displayName: String(form.get("name")),
-              username: String(form.get("username")) || null,
+              displayName,
+              username: username || null,
               bio: String(form.get("bio")),
               gender:
                 gender === "male" || gender === "female" || gender === "other" ? gender : null,
@@ -1359,6 +1592,7 @@ function XpView({
   const [target, setTarget] = useState("");
   const [amount, setAmount] = useState(0);
   const [reason, setReason] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
   return (
     <div className="space-y-5">
       {data.ready ? (
@@ -1401,19 +1635,26 @@ function XpView({
       {admin ? (
         <form
           className="max-w-lg space-y-3"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            run({
-              action: "adjust-xp",
-              targetUserId: target,
-              amount,
-              reason,
-            });
+            setFormError(null);
+            const draft = { action: "adjust-xp" as const, targetUserId: target, amount, reason };
+            const checked = actionSchema.safeParse({ ...draft, requestId: crypto.randomUUID() });
+            if (!checked.success) {
+              setFormError(
+                checked.error.issues[0]?.message ?? "Choose a user and enter a valid adjustment.",
+              );
+              return;
+            }
+            if (await run(draft)) {
+              setAmount(0);
+              setReason("");
+            } else setFormError("The XP adjustment was not recorded. Please retry.");
           }}
         >
           <h2 className="font-semibold">Audited XP adjustment</h2>
           <Label htmlFor="xp-user">User ID</Label>
-          <Input id="xp-user" required value={target} onChange={(e) => setTarget(e.target.value)} />
+          <ProfilePicker value={target} onChange={setTarget} />
           <Label htmlFor="xp-amount">Amount</Label>
           <Input
             id="xp-amount"
@@ -1433,7 +1674,14 @@ function XpView({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
-          <Button disabled={!data.ready || busy || amount === 0}>Record adjustment</Button>
+          {formError ? (
+            <p role="alert" className="text-sm text-alert">
+              {formError}
+            </p>
+          ) : null}
+          <Button disabled={!data.ready || busy || amount === 0 || !target}>
+            Record adjustment
+          </Button>
         </form>
       ) : null}
     </div>

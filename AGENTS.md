@@ -48,3 +48,4 @@ use the editor.
 - Validate infrastructure proposals only through a disposable Unix-socket database fixture; local SQL results do not establish hosted authorization or provider compatibility.
 - Keep live-media adapters provider-independent and unavailable until a real authorized transport is supplied; never mint client rewards or simulated connections.
 - Coins are out of scope: no coin action, currency, balance or reward exists in contracts, UI or proposals; XP is the only ledger currency.
+- Keep social workflow helpers client-safe and sort/filter only explicitly labeled loaded-page results; pending service adapters remain the authority for persistence and access.

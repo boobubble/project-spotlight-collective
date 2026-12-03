@@ -73,4 +73,49 @@ describe("attachment draft queue", () => {
     expect(result.current.images).toHaveLength(0);
     expect(upload).not.toHaveBeenCalled();
   });
+  it("retries all failed uploads without uploading ready images again", async () => {
+    const upload = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: "Offline" })
+      .mockResolvedValueOnce({ ok: true, data: uploaded("ready") })
+      .mockResolvedValueOnce({ ok: true, data: uploaded("retried") });
+    const { result } = renderHook(() =>
+      useAttachmentQueue({
+        scope: "A:room",
+        upload,
+        discard: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
+    act(() => result.current.add([image("one.png"), image("two.png")]));
+    await waitFor(() =>
+      expect(result.current.images.map((item) => item.state)).toEqual(["failed", "ready"]),
+    );
+    act(() => result.current.retryAll());
+    await waitFor(() =>
+      expect(result.current.images.map((item) => item.state)).toEqual(["ready", "ready"]),
+    );
+    expect(upload).toHaveBeenCalledTimes(3);
+  });
+  it("clearing a queue fences late upload completion and permits a fresh queue", async () => {
+    let finish: ((value: { ok: true; data: ReturnType<typeof uploaded> }) => void) | undefined;
+    const upload = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValue({ ok: true, data: uploaded("fresh") });
+    const discard = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() => useAttachmentQueue({ scope: "A:room", upload, discard }));
+    act(() => result.current.add([image("old.png")]));
+    act(() => result.current.clear());
+    act(() => result.current.add([image("fresh.png")]));
+    await waitFor(() => expect(result.current.images[0]?.attachment?.path).toBe("fresh"));
+    await act(async () => finish?.({ ok: true, data: uploaded("old") }));
+    expect(result.current.images).toHaveLength(1);
+    expect(result.current.images[0]?.attachment?.path).toBe("fresh");
+    expect(discard).toHaveBeenCalledWith("old");
+  });
 });

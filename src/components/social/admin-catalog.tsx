@@ -9,6 +9,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -31,7 +38,9 @@ export function AdminCatalog({ section, title }: { section: string; title: strin
         <p className="text-xs text-muted-foreground">Yaarzo Control Center</p>
         <h1 className="text-2xl font-bold">{title}</h1>
       </header>
-      {!id ? (
+      {id === undefined ? (
+        <p role="status">Checking account…</p>
+      ) : !id ? (
         <div className="py-8">
           <h2 className="font-bold">Administrator sign-in required</h2>
           <Button asChild className="mt-4">
@@ -67,6 +76,7 @@ function CatalogData({ section, id, revision }: { section: string; id: string; r
     [error, setError] = useState<string | null>(null),
     [notice, setNotice] = useState<string | null>(null);
   const keys = useRef(new Map<string, string>());
+  const [filter, setFilter] = useState("all");
   const { data, refetch } = useSuspenseQuery({
     queryKey: ["admin-catalog", id, revision, section, query, page],
     queryFn: () =>
@@ -106,7 +116,7 @@ function CatalogData({ section, id, revision }: { section: string; id: string; r
           variant="outline"
           size="icon"
           aria-label="Refresh"
-          onClick={() => void refetch()}
+          onClick={() => void refetch().catch(() => setError("Records could not be refreshed."))}
         >
           <RefreshCw />
         </Button>
@@ -122,6 +132,23 @@ function CatalogData({ section, id, revision }: { section: string; id: string; r
           Add record
         </Button>
       </form>
+      {data.ready ? (
+        <Select value={filter} onValueChange={setFilter}>
+          <SelectTrigger className="w-48" aria-label="Catalog filter">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All on this page</SelectItem>
+            <SelectItem value="enabled">Enabled</SelectItem>
+            <SelectItem value="disabled">Disabled</SelectItem>
+          </SelectContent>
+        </Select>
+      ) : null}
+      {error && !open ? (
+        <p role="alert" className="text-sm text-alert">
+          {error}
+        </p>
+      ) : null}
       {data.message ? (
         <p role="status" className="border-y border-border py-4 text-sm text-muted-foreground">
           {data.message}
@@ -133,33 +160,38 @@ function CatalogData({ section, id, revision }: { section: string; id: string; r
         </p>
       ) : null}
       <div className="divide-y divide-border">
-        {data.rows.map((row) => (
-          <article key={row.id} className="flex items-start gap-3 py-4">
-            <div className="min-w-0 flex-1">
-              <h2 className="break-words font-semibold">{row.name}</h2>
-              <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                {row.value}
-              </p>
-              <p className="mt-2 text-xs text-primary">
-                {row.enabled ? "Enabled" : "Disabled"} · Version {row.version}
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Edit ${row.name}`}
-              onClick={() => {
-                setEditing(row);
-                setOpen(true);
-                setError(null);
-              }}
-            >
-              <Pencil />
-            </Button>
-          </article>
-        ))}
+        {data.rows
+          .filter((row) => filter === "all" || (filter === "enabled" ? row.enabled : !row.enabled))
+          .map((row) => (
+            <article key={row.id} className="flex items-start gap-3 py-4">
+              <div className="min-w-0 flex-1">
+                <h2 className="break-words font-semibold">{row.name}</h2>
+                <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">
+                  {row.value}
+                </p>
+                <p className="mt-2 text-xs text-primary">
+                  {row.enabled ? "Enabled" : "Disabled"} · Version {row.version}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Edit ${row.name}`}
+                onClick={() => {
+                  setEditing(row);
+                  setOpen(true);
+                  setError(null);
+                }}
+              >
+                <Pencil />
+              </Button>
+            </article>
+          ))}
       </div>
-      {data.ready && !data.rows.length ? (
+      {data.ready &&
+      !data.rows.some(
+        (row) => filter === "all" || (filter === "enabled" ? row.enabled : !row.enabled),
+      ) ? (
         <p className="py-6 text-sm text-muted-foreground">No records found.</p>
       ) : null}
       <div className="flex justify-between">
@@ -173,7 +205,12 @@ function CatalogData({ section, id, revision }: { section: string; id: string; r
           <ArrowRight />
         </Button>
       </div>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(value) => {
+          if (!busy) setOpen(value);
+        }}
+      >
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit record" : "Add record"}</DialogTitle>

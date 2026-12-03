@@ -1,7 +1,7 @@
 import { Suspense, useRef, useState } from "react";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ArrowRight, Check, Pencil, RefreshCw, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Pencil, RefreshCw, Search, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -63,6 +63,8 @@ function RoomManagerData({
 }) {
   const load = useServerFn(getRoomDetails),
     change = useServerFn(manageRoom);
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const [page, setPage] = useState(0),
     [editing, setEditing] = useState(false),
     [error, setError] = useState<string | null>(null),
@@ -79,9 +81,9 @@ function RoomManagerData({
   const client = useQueryClient();
   const keys = useRef(new Map<string, string>());
   const { data, refetch } = useSuspenseQuery({
-    queryKey: ["room-details", id, revision, roomId, page],
+    queryKey: ["room-details", id, revision, roomId, page, query],
     queryFn: () =>
-      load({ data: { roomId, page, search: "" } })
+      load({ data: { roomId, page, search: query } })
         .then((room) => ({ room, error: null }))
         .catch(() => ({
           room: null,
@@ -92,6 +94,11 @@ function RoomManagerData({
   const room = data.room;
   async function run(value: RoomActionDraft) {
     if (busy) return;
+    const checked = roomActionSchema.safeParse({ ...value, requestId: crypto.randomUUID() });
+    if (!checked.success) {
+      setError(checked.error.issues[0]?.message ?? "Check the room details.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -121,7 +128,31 @@ function RoomManagerData({
   return (
     <div className="space-y-4">
       {data.error ? <p role="alert">{data.error}</p> : null}
-      <Button variant="outline" size="sm" onClick={() => void refetch()}>
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setQuery(search.trim());
+          setPage(0);
+          setConfirm(null);
+        }}
+      >
+        <Input
+          aria-label="Search room members"
+          placeholder="Search members…"
+          maxLength={100}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <Button variant="outline" size="icon" aria-label="Search members">
+          <Search />
+        </Button>
+      </form>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => void refetch().catch(() => setError("Room details could not be refreshed."))}
+      >
         <RefreshCw />
         Refresh
       </Button>
@@ -182,6 +213,9 @@ function RoomManagerData({
               </Button>
             </form>
           ) : null}
+          {!room.members.length ? (
+            <p className="text-sm text-muted-foreground">No members match this search.</p>
+          ) : null}
           <div className="divide-y divide-border">
             {room.members.map((member) => (
               <article key={member.userId} className="flex flex-wrap items-center gap-2 py-3">
@@ -194,6 +228,7 @@ function RoomManagerData({
                     <Button
                       variant="outline"
                       size="sm"
+                      disabled={busy}
                       onClick={() =>
                         setConfirm({ action: "transfer", userId: member.userId, name: member.name })
                       }
@@ -203,6 +238,7 @@ function RoomManagerData({
                     <Button
                       variant="ghost"
                       size="sm"
+                      disabled={busy}
                       onClick={() =>
                         setConfirm({
                           action: "remove-member",

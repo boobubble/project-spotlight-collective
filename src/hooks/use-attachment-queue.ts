@@ -137,12 +137,33 @@ export function useAttachmentQueue({ scope, upload, discard }: Options) {
     publish();
     return attachments;
   }
+  function retryAll() {
+    for (const image of store.current) {
+      if (image.state === "failed") {
+        image.state = "queued";
+        image.error = null;
+      }
+    }
+    setError(null);
+    publish();
+    void pump();
+  }
+  function clear() {
+    generation.current++;
+    for (const image of store.current) release(image, true);
+    store.current = [];
+    setError(null);
+    publish();
+  }
   return {
     images,
     error,
     add,
     remove,
     retry,
+    retryAll,
+    clear,
+    dismissError: () => setError(null),
     take,
     pending: images.some((image) => image.state === "queued" || image.state === "uploading"),
     blocked: images.some((image) => image.state !== "ready"),

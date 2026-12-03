@@ -43,18 +43,26 @@
 - [x] Check reported main/pages errors — these paths do not exist in this TanStack project; no source change justified
 
 ## Autonomous completion (query2319 / request2255)
-- [ ] Complete independent attachment application code: validation, upload, association, authorized retrieval and cleanup; keep missing storage as a blocker
-- [ ] Audit session/realtime races and failure handling; preserve polling and server-derived identity
-- [ ] Verify confirmed account state without repeating signup; test normal/admin/moderator paths only with existing permissions
-- [ ] Run full tests, live regressions, lint and automatic preview verification; consolidate final audit and remaining infrastructure dependencies
+- [x] Independent attachment application code and queue completed; delivery requires private storage and approved policies, destructive cleanup requires atomic infrastructure.
+- [x] Session/realtime race and failure regressions pass in the current full suite; polling and server-derived identity preserved. Hosted event delivery remains a separate open dependency.
+- [ ] Current authorized signed-in/admin/moderator checks — no current session can be minted for the user-managed backend; no account/role or Auth changes authorized.
+- [x] Current full tests, changed-source lint and automatic preview checks completed; live signed-in checks are explicitly blocked, not claimed; see yaarzo-module-completion.md.
 
 ## Yaarzo 2.0 import (request2720)
 - [x] Import newer archive code (social modules, room management, chat safety fences, image queue); 81 tests pass, build OK
 - [ ] Apply reviewed proposals in db/proposals (01 social, 02 attachment policies, 03 room management, 04 admin catalog, 05 global roles) — needs your approval
 - [ ] Create private chat-attachments bucket — needs approval
-- [ ] Wallet/payments, Live Arena/Games providers — need approved data model / provider
+- [ ] Live Arena authorized transport — requires an external provider; games/coins are excluded, payments/subscriptions stay disabled
 
 ## Remove games + continue (prompt3857)
 - [x] Remove Ludo/Snakes & Ladders, Games section, nav link, game kind, multiplayer adapter (code and unapplied proposals)
 - [x] Coins removed from contracts, screens, admin menu, demo data and proposals; XP kept (request9180)
 - [ ] Social, admin catalog, room management, roles and attachments persistence — awaiting approval of db/proposals and storage bucket
+
+## Existing-module completion (task3377)
+- [x] Complete social form feedback, sharing, confirmations, comment/reply states, profile and XP workflows; pending persistence remains unavailable.
+- [x] Complete admin form validation, loaded-page staff/report search, unavailable/error states, member search and catalog feedback without infrastructure changes.
+- [x] Improve image queue error recovery and preview controls; preserve account/target isolation; private storage still required.
+- [x] Full suite: 100 tests pass; changed-source lint: zero errors/warnings; automatic build/typecheck OK; 15 signed-out browser route/viewport checks pass. Current-account sign-in unavailable on this user-managed backend, so signed-in workflows are not browser-verified.
+- [ ] Real social/admin writes and image delivery — blocked by unapplied proposals 01–05, private storage, and an authorized session.
+- [ ] Atomic draft-byte cleanup — blocked by separately approved infrastructure; no destructive cleanup enabled.

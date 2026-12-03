@@ -645,10 +645,27 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
   };
   return (
     <>
-      <DraftImages images={queue.images} remove={queue.remove} retry={queue.retry} />
+      <DraftImages
+        images={queue.images}
+        remove={queue.remove}
+        retry={queue.retry}
+        retryAll={queue.retryAll}
+        clear={queue.clear}
+      />
       {queue.error ? (
         <p role="alert" className="mx-auto mb-1 max-w-4xl text-xs text-alert">
           {queue.error}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="ml-2 size-6"
+            aria-label="Dismiss image error"
+            title="Dismiss"
+            onClick={queue.dismissError}
+          >
+            <X />
+          </Button>
         </p>
       ) : null}
       {reply ? (

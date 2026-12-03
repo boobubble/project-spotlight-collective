@@ -32,6 +32,7 @@ import { RoomManager } from "@/components/chat/room-manager";
 import { AdminCatalog } from "./admin-catalog";
 import { catalogSections } from "@/lib/social/admin-catalog";
 import { ProfilePicker } from "./profile-picker";
+import { adminDraftSchema } from "@/lib/social/admin-workflows";
 const socialSections = new Set([
   "feed",
   "poetry",
@@ -122,6 +123,8 @@ function AdminData({ section, id, revision }: { section: string; id: string; rev
   const [globalRole, setGlobalRole] = useState<"admin" | "moderator" | "user">("user");
   const [roleOperation, setRoleOperation] = useState<"grant" | "revoke">("grant");
   const roleRequests = useRef(new Map<string, string>());
+  const pageSearch = ["staff", "reports", "moderation", "activity-logs"].includes(section);
+  const summaryOnly = ["dashboard", "system", "live-activity"].includes(section);
   const { data, refetch } = useSuspenseQuery({
     queryKey: ["admin-workspace", id, revision, section, query, page, filter],
     queryFn: () =>
@@ -138,12 +141,29 @@ function AdminData({ section, id, revision }: { section: string; id: string; rev
     retry: false,
     staleTime: 10000,
   });
+  const visibleRows = pageSearch
+    ? data.rows.filter((row) =>
+        `${row.name} ${row.status} ${row.detail}`
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+      )
+    : data.rows;
   async function action(value: AdminActionInput) {
+    if (busy) return;
+    const checked = adminDraftSchema.safeParse(value);
+    if (!checked.success) {
+      setError(checked.error.issues[0]?.message ?? "Check your selection.");
+      return;
+    }
+    if (!data.ready) {
+      setError(data.message ?? "This service is unavailable.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setSaved(false);
     try {
-      const r = await act({ data: value });
+      const r = await act({ data: checked.data });
       if (ref.current.id !== id || ref.current.revision !== revision) return;
       if (!r.ok) {
         setError(r.error ?? "The change could not be saved.");
@@ -168,21 +188,25 @@ function AdminData({ section, id, revision }: { section: string; id: string; rev
         className="flex flex-wrap gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          setPage(0);
-          setQuery(search);
+          if (!pageSearch) setPage(0);
+          setQuery(search.trim());
         }}
       >
-        <Input
-          className="min-w-0 flex-1 basis-40"
-          aria-label="Search records"
-          placeholder="Search…"
-          maxLength={100}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <Button size="icon" variant="outline" aria-label="Search" title="Search">
-          <Search />
-        </Button>
+        {!summaryOnly ? (
+          <Input
+            className="min-w-0 flex-1 basis-40"
+            aria-label={pageSearch ? "Search records on this page" : "Search records"}
+            placeholder={pageSearch ? "Search this page…" : "Search…"}
+            maxLength={100}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        ) : null}
+        {!summaryOnly ? (
+          <Button size="icon" variant="outline" aria-label="Search" title="Search">
+            <Search />
+          </Button>
+        ) : null}
         <Button
           size="icon"
           variant="outline"
@@ -217,6 +241,7 @@ function AdminData({ section, id, revision }: { section: string; id: string; rev
       {section === "staff" ? (
         <Button
           variant="outline"
+          disabled={!data.ready || busy}
           onClick={() => {
             setRoleOpen(true);
             setUser("");
@@ -251,35 +276,46 @@ function AdminData({ section, id, revision }: { section: string; id: string; rev
         ))}
       </div>
       <div className="divide-y divide-border">
-        {data.rows.map((row) => (
+        {visibleRows.map((row) => (
           <AdminRecord
             key={row.id}
             row={row}
             section={section}
-            busy={busy}
+            busy={busy || !data.ready}
             resolve={(status) => void action({ action: "resolve-report", id: row.id, status })}
-            member={() => setMemberRoom(row.id)}
+            member={() => {
+              setUser("");
+              setError(null);
+              setMemberRoom(row.id);
+            }}
+            manageRole={() => {
+              setUser(row.userId ?? "");
+              setRoleOpen(true);
+              setError(null);
+            }}
           />
         ))}
       </div>
-      {!data.rows.length && data.ready && section !== "dashboard" ? (
+      {!visibleRows.length && data.ready && !summaryOnly ? (
         <p className="py-6 text-center text-sm text-muted-foreground">No records found.</p>
       ) : null}
-      <div className="flex justify-between gap-3">
-        <Button variant="outline" disabled={!page} onClick={() => setPage((p) => p - 1)}>
-          <ArrowLeft />
-          Previous
-        </Button>
-        <span className="py-2 text-xs text-muted-foreground">Page {page + 1}</span>
-        <Button variant="outline" disabled={!data.hasMore} onClick={() => setPage((p) => p + 1)}>
-          Next
-          <ArrowRight />
-        </Button>
-      </div>
+      {!summaryOnly ? (
+        <div className="flex justify-between gap-3">
+          <Button variant="outline" disabled={!page} onClick={() => setPage((p) => p - 1)}>
+            <ArrowLeft />
+            Previous
+          </Button>
+          <span className="py-2 text-xs text-muted-foreground">Page {page + 1}</span>
+          <Button variant="outline" disabled={!data.hasMore} onClick={() => setPage((p) => p + 1)}>
+            Next
+            <ArrowRight />
+          </Button>
+        </div>
+      ) : null}
       <Dialog
         open={memberRoom !== null}
         onOpenChange={(v) => {
-          if (!v) setMemberRoom(null);
+          if (!v && !busy) setMemberRoom(null);
         }}
       >
         <DialogContent>
@@ -308,11 +344,21 @@ function AdminData({ section, id, revision }: { section: string; id: string; rev
                 <SelectItem value="moderator">Moderator</SelectItem>
               </SelectContent>
             </Select>
-            <Button disabled={busy}>Add member</Button>
+            {error ? (
+              <p role="alert" className="text-sm text-alert">
+                {error}
+              </p>
+            ) : null}
+            <Button disabled={!data.ready || busy || !user}>Add member</Button>
           </form>
         </DialogContent>
       </Dialog>
-      <Dialog open={roleOpen} onOpenChange={setRoleOpen}>
+      <Dialog
+        open={roleOpen}
+        onOpenChange={(value) => {
+          if (!busy) setRoleOpen(value);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Manage global role</DialogTitle>
@@ -370,7 +416,11 @@ function AdminData({ section, id, revision }: { section: string; id: string; rev
                 {error}
               </p>
             ) : null}
-            <Button disabled={busy}>Confirm role change</Button>
+            <p className="text-xs text-muted-foreground">
+              Role changes require the approved role-management service. Existing access is
+              unchanged if saving is unavailable.
+            </p>
+            <Button disabled={!data.ready || busy || !user}>Confirm role change</Button>
           </form>
         </DialogContent>
       </Dialog>
@@ -383,12 +433,14 @@ function AdminRecord({
   busy,
   resolve,
   member,
+  manageRole,
 }: {
   row: AdminRow;
   section: string;
   busy: boolean;
   resolve: (s: "reviewing" | "resolved" | "dismissed") => void;
   member: () => void;
+  manageRole: () => void;
 }) {
   return (
     <article className="flex flex-wrap items-start gap-3 py-4">
@@ -429,10 +481,16 @@ function AdminRecord({
           </Button>
         </div>
       ) : null}
+      {row.userId ? (
+        <Button variant="outline" size="sm" disabled={busy} onClick={manageRole}>
+          <Shield />
+          Manage role
+        </Button>
+      ) : null}
       {row.roomId ? (
         <>
           <RoomManager roomId={row.roomId} />
-          <Button variant="outline" size="sm" onClick={member}>
+          <Button variant="outline" size="sm" disabled={busy} onClick={member}>
             <UserPlus />
             Add member
           </Button>

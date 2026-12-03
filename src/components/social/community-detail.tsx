@@ -27,6 +27,9 @@ export function CommunityDetail({
     name: string;
   } | null>(null);
   const owner = entry.authorId === userId || data.admin;
+  const matchingMembers = data.members.filter((member) =>
+    member.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
   const moderator =
     owner || data.members.some((m) => m.userId === userId && m.role === "moderator");
   return (
@@ -39,63 +42,66 @@ export function CommunityDetail({
         placeholder="Search members…"
       />
       <div className="divide-y divide-border">
-        {data.members
-          .filter((m) => m.name.toLowerCase().includes(search.toLowerCase()))
-          .map((member) => (
-            <article key={member.userId} className="flex flex-wrap items-center gap-2 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="break-words text-sm font-semibold">{member.name}</p>
-                <p className="text-xs text-muted-foreground">{member.role}</p>
-              </div>
-              {owner && member.role !== "owner" && member.userId !== userId ? (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() =>
-                      run({
-                        action: "member-role",
-                        id: entry.id,
-                        targetUserId: member.userId,
-                        role: member.role === "moderator" ? "member" : "moderator",
-                      })
-                    }
-                  >
-                    {member.role === "moderator" ? "Make member" : "Make moderator"}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      setConfirm({
-                        action: "transfer-community",
-                        userId: member.userId,
-                        name: member.name,
-                      })
-                    }
-                  >
-                    Transfer ownership
-                  </Button>
-                </>
-              ) : null}
-              {moderator && member.role === "member" && member.userId !== userId ? (
+        {data.ready && !matchingMembers.length ? (
+          <p className="py-3 text-sm text-muted-foreground">No matching members.</p>
+        ) : null}
+        {matchingMembers.map((member) => (
+          <article key={member.userId} className="flex flex-wrap items-center gap-2 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="break-words text-sm font-semibold">{member.name}</p>
+              <p className="text-xs text-muted-foreground">{member.role}</p>
+            </div>
+            {owner && member.role !== "owner" && member.userId !== userId ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || !data.ready}
+                  onClick={() =>
+                    run({
+                      action: "member-role",
+                      id: entry.id,
+                      targetUserId: member.userId,
+                      role: member.role === "moderator" ? "member" : "moderator",
+                    })
+                  }
+                >
+                  {member.role === "moderator" ? "Make member" : "Make moderator"}
+                </Button>
                 <Button
                   variant="ghost"
                   size="sm"
+                  disabled={busy || !data.ready}
                   onClick={() =>
                     setConfirm({
-                      action: "remove-member",
+                      action: "transfer-community",
                       userId: member.userId,
                       name: member.name,
                     })
                   }
                 >
-                  Remove
+                  Transfer ownership
                 </Button>
-              ) : null}
-            </article>
-          ))}
+              </>
+            ) : null}
+            {moderator && member.role === "member" && member.userId !== userId ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy || !data.ready}
+                onClick={() =>
+                  setConfirm({
+                    action: "remove-member",
+                    userId: member.userId,
+                    name: member.name,
+                  })
+                }
+              >
+                Remove
+              </Button>
+            ) : null}
+          </article>
+        ))}
       </div>
       {confirm ? (
         <div className="space-y-2">
@@ -104,7 +110,7 @@ export function CommunityDetail({
             {confirm.name}?
           </p>
           <Button
-            disabled={busy}
+            disabled={busy || !data.ready}
             onClick={async () => {
               if (await run({ action: confirm.action, id: entry.id, targetUserId: confirm.userId }))
                 setConfirm(null);

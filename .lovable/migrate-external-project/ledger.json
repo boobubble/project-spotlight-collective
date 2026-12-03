@@ -89,10 +89,17 @@
     },
     {
       "capability": "verification",
-      "source": "Restored preview and V5 database",
-      "outcome": "10 tests passed; 22 live checks passed; 12 route checks passed; automatic typecheck/build OK",
+      "source": "Current workspace, task3377, 2026-12-03",
+      "outcome": "100 tests pass across 23 files; changed-source lint clean; automatic build/typecheck OK; 15 signed-out browser checks across three viewports, no overflow or runtime errors",
       "status": "partially_verified",
-      "next_action": "Email confirmation, admin write/audit and DB doorbells remain unverified; full-project imported lint formatting errors remain"
+      "next_action": "Pending social/admin persistence and attachment infrastructure need separate approval; current signed-in checks unavailable on user-managed backend; email/admin writes and hosted DB doorbells not reverified"
+    },
+    {
+      "capability": "existing-module frontend workflows",
+      "source": "Current application, task3377",
+      "outcome": "Social validation and draft retention, confirmed deletion, share acknowledgment, profile detail, notification filters, audited XP form, admin role/member validation, catalog filters, room-member search, multi-image retry-all/clear/full preview",
+      "status": "unit_tested",
+      "next_action": "Verify real signed-in writes after approved proposals/private storage are available; no hosted infrastructure or publication changed"
     }
   ]
 }

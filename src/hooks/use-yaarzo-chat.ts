@@ -25,6 +25,7 @@ import {
 } from "@/lib/chat/chat.functions";
 import { mergeMessages } from "@/lib/chat/merge-messages";
 import { chatDoorbell, isChatDoorbell } from "@/lib/chat/realtime-events";
+import { publishPersistedHint } from "@/lib/chat/persisted-hint";
 import { useChatAuthState } from "@/components/chat/auth-state";
 import type { UploadedAttachment } from "@/lib/chat/attachments";
 import { readLoadedHistory, readNewMessages } from "@/lib/chat/sync-history";
@@ -78,7 +79,7 @@ export function useYaarzoChat() {
   const [reply, setReply] = useState<ChatMessage | null>(null);
   const [receipts, setReceipts] = useState<{ user_id: string; last_read_seq: number }[]>([]);
   const channelRef = useRef<RealtimeChannel | null>(null);
-  const wakeRef = useRef<(messageId?: string) => void>(() => undefined);
+  const wakeRef = useRef<(messageId?: string, deliveryId?: string) => void>(() => undefined);
   const fullRefreshRef = useRef(false);
   const lastDoorbell = useRef(0);
   const sending = useRef(new Set<string>());
@@ -209,6 +210,7 @@ export function useYaarzoChat() {
       lastSeq: number | null = null,
       lastReconciled = 0;
     const changedIds = new Set<string>();
+    const deliveryIds = new Set<string>();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let eventTimer: ReturnType<typeof setTimeout> | undefined;
     const t = { roomId: target.roomId, conversationId: target.conversationId };
@@ -227,6 +229,8 @@ export function useYaarzoChat() {
       fullRefreshRef.current = false;
       const ids = [...changedIds].slice(0, 100);
       for (const id of ids) changedIds.delete(id);
+      const observedIds = [...deliveryIds];
+      deliveryIds.clear();
       const oldestLoaded = messagesRef.current.find((message) => !message.state)?.seq ?? null;
       const cursor = lastSeq;
       const r = await (async () => {
@@ -263,6 +267,9 @@ export function useYaarzoChat() {
       if (cancelled || identity !== identityRequest.current) return;
       if (r.ok) {
         failures = 0;
+        // A client may publish a valid-looking hint. Reduce fallback traffic
+        // only after the authorized read actually returns its persisted row.
+        if (r.data.some((row) => observedIds.includes(row.id))) lastDoorbell.current = Date.now();
         setPollError(null);
         setConnection("live");
         if (cursor === null) setHasOlder(r.data.length === 50);
@@ -273,6 +280,7 @@ export function useYaarzoChat() {
         // A failed enrichment must not consume the forward cursor or event IDs.
         lastSeq = cursor;
         for (const id of ids) changedIds.add(id);
+        for (const id of observedIds) deliveryIds.add(id);
         failures++;
         setConnection("retrying");
         setPollError(r.error);
@@ -293,8 +301,9 @@ export function useYaarzoChat() {
           ),
         );
     };
-    wakeRef.current = (messageId) => {
+    wakeRef.current = (messageId, deliveryId) => {
       if (messageId) changedIds.add(messageId);
+      if (deliveryId && deliveryIds.size < 100) deliveryIds.add(deliveryId);
       if (eventTimer) return;
       eventTimer = setTimeout(() => {
         eventTimer = undefined;
@@ -429,8 +438,10 @@ export function useYaarzoChat() {
       channel.on("broadcast", { event: "message" }, ({ payload }) => {
         const event = chatDoorbell("message", payload);
         if (!cancelled && identity === identityRequest.current && event) {
-          lastDoorbell.current = Date.now();
-          wakeRef.current(event["op"] === "update" ? String(event["id"]) : undefined);
+          wakeRef.current(
+            event["op"] === "update" ? String(event["id"]) : undefined,
+            String(event["id"]),
+          );
         }
       });
       channel.on("broadcast", { event: "reaction" }, ({ payload }) => {
@@ -590,6 +601,9 @@ export function useYaarzoChat() {
       if (r?.ok) {
         setMessages((cur) => mergeMessages(cur, [r.data]));
         setError(null);
+        // Publish identifiers only, only after V5 persistence and while this
+        // identity/target is still current. Never wait on the socket to ack.
+        if (me.kind === "user") void publishPersistedHint(channelRef.current, r.data);
         wakeRef.current();
       } else {
         // A poll may already have proved persistence while the send response

@@ -1,5 +1,12 @@
 # Yaarzo restoration and Chat V5 — completion report
 
+## Current real-time continuation — 2026-12-03 (request5139)
+- Existing hosted message triggers are enabled, private Broadcast SELECT/INSERT policies are present, and the `supabase_realtime` Postgres Changes publication has no tables. These are read-only configuration observations, not evidence of hosted event delivery.
+- Authenticated sends now publish ID/sequence-only hints after a current-target V5 acknowledgment on an already joined private channel. Receiver rendering still requires an authorized V5 read. Hint failure cannot undo persistence; guests retain polling.
+- Polling slows only when an authorized read returns a hinted row, not when an untrusted payload merely passes shape validation. Existing reconnect/history/duplicate safeguards remain.
+- Current tests and limitations are recorded in `yaarzo-realtime-delivery-report.md`; prior sections below are historical checkpoints, not current verification.
+- Two-authenticated-user Lobby/DM testing remains unavailable: the session tool refuses to mint tokens for this user-managed backend. No Auth, RLS, schema, functions, Storage, secrets or deployment changes were made.
+
 ## Ready
 - The uploaded source had one root, React 19/TanStack Start, the public chat pages, 10 admin content routes plus the admin layout, 46 UI components, four themes, fonts and demo administration. All supplied pages remain active; 12 representative URL checks passed, including `/`, `/chatroom` and the dynamic admin section. Desktop and mobile profile screens render without horizontal overflow.
 - Feed, friendships, wallet/XP, games and other social modules were **navigation/demo previews in the ZIP**, not complete production implementations. They remain preserved; this task did not invent a replacement social system or remove those entries.

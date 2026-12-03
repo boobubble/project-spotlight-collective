@@ -1,5 +1,11 @@
 # Roadmap
 
+## Authenticated real-time delivery (request5139)
+- [x] Inspect existing V5 Broadcast subscriptions and hosted delivery configuration without changing infrastructure; private policies and enabled trigger confirmed, Postgres Changes publication empty.
+- [x] Implement safe post-acknowledgment private hints and authorized-read delivery evidence with room/DM regression tests; preserve social/admin modules.
+- [x] Record current test results and evidence in yaarzo-realtime-delivery-report.md; no new authenticated latency measurements claimed.
+- [ ] Two-authenticated-user Lobby/DM WebSocket delivery and p50/p95 verification — blocked because the user-managed backend cannot supply authorized test sessions; provider trigger-delivery diagnosis remains unverified.
+
 ## Chat performance (context6580 / hub_prompt1594)
 - [x] Optimize authorized event refreshes, adaptive fallback, receipts, channel lifecycle and sending without changing social/admin screens or protected infrastructure.
 - [x] Run focused/full tests and current preview checks; 118 tests pass, changed-source lint clean, automatic build OK; measured real two-guest latency and local merge/request counts.

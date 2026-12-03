@@ -52,3 +52,4 @@ use the editor.
 - Chat doorbells are batched hints for V5-authorized cursor/ID reads; only observed valid message events reduce polling, because a subscribed socket does not prove hosted trigger delivery.
 - Keep the personal chat channel identity-scoped and receipts off the message receive loop; room switches must not reconnect the personal channel or block delivery on read acknowledgments.
 - A text send acknowledges the authoritative V5 row without enrichment, and hot chat RPCs may omit display-name lookups; persistence and current access remain verified by existing V5 RPCs, never by profile caching or broadcast content.
+- Publish only persisted message identifiers on an already joined private V5 topic after a current-target send acknowledgment; reduce fallback polling only when the authorized receiver read returns a hinted row, because client hints are not persistence or delivery proof.

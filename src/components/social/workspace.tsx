@@ -745,7 +745,7 @@ function EntryRow({
           </div>
           {e.endsAt ? (
             <p className="mt-2 text-xs text-muted-foreground">
-              Closes {new Date(e.endsAt).toLocaleString()} · {e.reward} coins
+              Closes {new Date(e.endsAt).toLocaleString()}
             </p>
           ) : null}
           {e.winnerId ? (
@@ -981,7 +981,6 @@ function ComposeForm({
   };
   const [start, setStart] = useState(localTime(entry?.startsAt));
   const [end, setEnd] = useState(localTime(entry?.endsAt));
-  const [reward, setReward] = useState(entry?.reward ?? 0);
   const [error, setError] = useState<string | null>(null);
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -995,7 +994,6 @@ function ComposeForm({
       ...(entry ? { id: entry.id } : {}),
       ...(start ? { startsAt: new Date(start).toISOString() } : {}),
       ...(end ? { endsAt: new Date(end).toISOString() } : {}),
-      reward,
     };
     const checked = actionSchema.safeParse({ ...value, requestId: crypto.randomUUID() });
     if (!checked.success) {
@@ -1059,16 +1057,6 @@ function ComposeForm({
             required
             value={end}
             onChange={(e) => setEnd(e.target.value)}
-          />
-          <Label htmlFor="content-reward">Coin reward</Label>
-          <Input
-            id="content-reward"
-            type="number"
-            min={0}
-            max={1000000}
-            step={1}
-            value={reward}
-            onChange={(e) => setReward(Number(e.target.value))}
           />
         </>
       ) : null}
@@ -1370,24 +1358,28 @@ function WalletView({
   busy: boolean;
 }) {
   const [target, setTarget] = useState("");
-  const [currency, setCurrency] = useState<"coins" | "xp">("coins");
   const [amount, setAmount] = useState(0);
   const [reason, setReason] = useState("");
   return (
     <div className="space-y-5">
       {data.ready ? (
-        <div className="grid grid-cols-2 gap-4">
-          <div className="border-l-2 border-amber pl-4">
-            <Wallet className="mb-2 text-amber" />
-            <p className="text-3xl font-extrabold">{data.balance.toLocaleString()}</p>
-            <p className="text-xs text-muted-foreground">Coins</p>
-          </div>
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="border-l-2 border-primary pl-4">
             <Trophy className="mb-2 text-primary" />
             <p className="text-3xl font-extrabold">{data.xp.toLocaleString()}</p>
             <p className="text-xs text-muted-foreground">XP</p>
           </div>
+          <div className="border-l-2 border-amber pl-4">
+            <Wallet className="mb-2 text-amber" />
+            <p className="text-sm font-semibold">Coins are turned off</p>
+            <p className="text-xs text-muted-foreground">
+              No coin balances or transactions are shown or recorded.
+            </p>
+          </div>
         </div>
+      ) : null}
+      {data.ready && !data.transactions.some((t) => t.currency === "xp") ? (
+        <p className="text-sm text-muted-foreground">No XP activity yet.</p>
       ) : null}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
@@ -1399,18 +1391,20 @@ function WalletView({
             </tr>
           </thead>
           <tbody>
-            {data.transactions.map((t) => (
-              <tr key={t.id} className="border-b border-border">
-                <td className="py-3 pr-3 whitespace-nowrap">
-                  {new Date(t.createdAt).toLocaleDateString()}
-                </td>
-                <td className="min-w-32 break-words">{t.reason}</td>
-                <td className="whitespace-nowrap text-right">
-                  {t.amount > 0 ? "+" : ""}
-                  {t.amount} {t.currency}
-                </td>
-              </tr>
-            ))}
+            {data.transactions
+              .filter((t) => t.currency === "xp")
+              .map((t) => (
+                <tr key={t.id} className="border-b border-border">
+                  <td className="py-3 pr-3 whitespace-nowrap">
+                    {new Date(t.createdAt).toLocaleDateString()}
+                  </td>
+                  <td className="min-w-32 break-words">{t.reason}</td>
+                  <td className="whitespace-nowrap text-right">
+                    {t.amount > 0 ? "+" : ""}
+                    {t.amount} {t.currency}
+                  </td>
+                </tr>
+              ))}
           </tbody>
         </table>
       </div>
@@ -1420,14 +1414,14 @@ function WalletView({
           onSubmit={(e) => {
             e.preventDefault();
             run({
-              action: currency === "xp" ? "adjust-xp" : "adjust-wallet",
+              action: "adjust-xp",
               targetUserId: target,
               amount,
               reason,
             });
           }}
         >
-          <h2 className="font-semibold">Audited adjustment</h2>
+          <h2 className="font-semibold">Audited XP adjustment</h2>
           <Label htmlFor="wallet-user">User ID</Label>
           <Input
             id="wallet-user"
@@ -1435,20 +1429,6 @@ function WalletView({
             value={target}
             onChange={(e) => setTarget(e.target.value)}
           />
-          <Select
-            value={currency}
-            onValueChange={(value) => {
-              if (value === "coins" || value === "xp") setCurrency(value);
-            }}
-          >
-            <SelectTrigger aria-label="Adjustment currency">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="coins">Coins</SelectItem>
-              <SelectItem value="xp">XP</SelectItem>
-            </SelectContent>
-          </Select>
           <Label htmlFor="wallet-amount">Amount</Label>
           <Input
             id="wallet-amount"

@@ -97,3 +97,28 @@ describe("asynchronous chat boundaries", () => {
       ),
     ).toBeNull());
 });
+
+describe("coin transactions are disabled", () => {
+  const requestId = "00000000-0000-4000-8000-000000000001";
+  const user = "00000000-0000-4000-8000-000000000002";
+  it("rejects coin adjustments but keeps XP adjustments", async () => {
+    const { actionSchema } = await import("@/lib/social/contracts");
+    const base = { targetUserId: user, amount: 10, reason: "Helpful", requestId };
+    expect(actionSchema.safeParse({ action: "adjust-wallet", ...base }).success).toBe(false);
+    expect(actionSchema.safeParse({ action: "adjust-xp", ...base }).success).toBe(true);
+  });
+  it("rejects coin rewards on competitions", async () => {
+    const { actionSchema } = await import("@/lib/social/contracts");
+    const c = {
+      action: "create",
+      kind: "competition",
+      title: "Poem",
+      body: "Write",
+      startsAt: "2027-01-01T00:00:00.000Z",
+      endsAt: "2027-01-02T00:00:00.000Z",
+      requestId,
+    };
+    expect(actionSchema.safeParse({ ...c, reward: 50 }).success).toBe(false);
+    expect(actionSchema.safeParse(c).success).toBe(true);
+  });
+});

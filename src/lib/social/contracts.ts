@@ -246,6 +246,9 @@ export const actionSchema = z
       issue("Choose a user.");
     if (["adjust-wallet", "adjust-xp"].includes(d.action) && (!d.amount || !d.reason))
       issue("A nonzero adjustment and reason are required.");
+    // Coin transactions stay disabled until a financial data model is approved.
+    if (d.action === "adjust-wallet" || (d.reward ?? 0) > 0)
+      issue("Coin transactions are disabled.");
     if (d.action === "report" && !d.reason) issue("Enter a reason for the report.");
     if (
       ["member-role", "remove-member", "transfer-community"].includes(d.action) &&

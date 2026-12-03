@@ -26,6 +26,8 @@ import { mergeMessages, nextPollDelay } from "@/lib/chat/merge-messages";
 import { isChatDoorbell } from "@/lib/chat/realtime-events";
 import { useChatAuthState } from "@/components/chat/auth-state";
 import type { UploadedAttachment } from "@/lib/chat/attachments";
+import { readLoadedHistory } from "@/lib/chat/sync-history";
+import { useOperationFence } from "@/lib/chat/operation-fence";
 
 export type ChatTarget = { roomId: string | null; conversationId: string | null; title: string };
 export type UiMessage = ChatMessage & { state?: "pending" | "failed" };
@@ -46,11 +48,14 @@ export function useYaarzoChat() {
   const fetchReceipts = useServerFn(getChatReceipts);
   const fetchUserSettings = useServerFn(getChatUserSettings);
   const [me, setMe] = useState<ChatMe>({ kind: "none" });
+  const userId = me.kind === "user" ? me.id : null;
   const [meLoaded, setMeLoaded] = useState(false);
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [target, setTarget] = useState<ChatTarget | null>(null);
   const [messages, setMessages] = useState<UiMessage[]>([]);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   const [presence, setPresence] = useState<ChatPresence[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pollError, setPollError] = useState<string | null>(null);
@@ -59,6 +64,7 @@ export function useYaarzoChat() {
   const [realtime, setRealtime] = useState(false);
   const [typing, setTyping] = useState(false);
   const [canModerate, setCanModerate] = useState(false);
+  const [canSend, setCanSend] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [reply, setReply] = useState<ChatMessage | null>(null);
@@ -69,18 +75,34 @@ export function useYaarzoChat() {
   const typingUntil = useRef(0);
   const lastTypingSent = useRef(0);
   const key = target
-    ? `${target.roomId ?? target.conversationId}:${me.kind === "none" ? "none" : me.id}`
+    ? `${revision}:${target.roomId ?? target.conversationId}:${me.kind === "none" ? "none" : me.id}`
     : "";
+  const actionFence = useOperationFence(key);
   const activeKey = useRef(key);
   const identityRequest = useRef(0);
+  const collectionRequest = useRef(0);
   activeKey.current = key;
 
   const refreshMe = useCallback(async () => {
     const request = ++identityRequest.current;
+    activeKey.current = "";
+    setMeLoaded(false);
+    setMe({ kind: "none" });
+    setTarget(null);
+    setRooms([]);
+    setConversations([]);
+    setMessages([]);
+    setPresence([]);
+    setBlockedIds([]);
+    setReply(null);
+    setReceipts([]);
+    setCanModerate(false);
+    setLoadingOlder(false);
+    setError(null);
+    setPollError(null);
     try {
       const next = await fetchMe();
       if (request !== identityRequest.current) return next;
-      setMe(next);
       if (next.kind === "user") {
         const settings = await fetchUserSettings();
         if (request !== identityRequest.current) return next;
@@ -88,18 +110,59 @@ export function useYaarzoChat() {
       } else setBlockedIds([]);
       const [r, c] = await Promise.all([fetchRooms(), fetchConvs()]);
       if (request !== identityRequest.current) return next;
+      setMe(next);
       if (r.ok) setRooms(r.data);
       else setError(r.error);
       if (c.ok) setConversations(c.data);
+      else setError(c.error);
       return next;
     } catch {
-      if (request === identityRequest.current)
+      if (request === identityRequest.current) {
+        setMe({ kind: "none" });
+        setConversations([]);
+        setMessages([]);
+        setTarget(null);
         setError("Yaarzo couldn't connect. Please try again.");
+      }
       return { kind: "none" } as ChatMe;
     } finally {
       if (request === identityRequest.current) setMeLoaded(true);
     }
   }, [fetchMe, fetchRooms, fetchConvs, fetchUserSettings]);
+
+  // Refresh membership/profile summaries without tearing down the selected room
+  // or DM. Only a real identity transition belongs in refreshMe.
+  const refreshChatData = useCallback(async () => {
+    const identity = identityRequest.current;
+    const request = ++collectionRequest.current;
+    const current = me;
+    try {
+      const next = await fetchMe();
+      if (identity !== identityRequest.current || request !== collectionRequest.current) return;
+      if (
+        next.kind !== current.kind ||
+        (next.kind !== "none" && current.kind !== "none" && next.id !== current.id)
+      ) {
+        await refreshMe();
+        return;
+      }
+      const [r, c, settings] = await Promise.all([
+        fetchRooms(),
+        fetchConvs(),
+        next.kind === "user" ? fetchUserSettings() : null,
+      ]);
+      if (identity !== identityRequest.current || request !== collectionRequest.current) return;
+      setMe(next);
+      if (r.ok) setRooms(r.data);
+      else setError(r.error);
+      if (c.ok) setConversations(c.data);
+      else setError(c.error);
+      if (settings) setBlockedIds(settings.blockedIds);
+    } catch {
+      if (identity === identityRequest.current && request === collectionRequest.current)
+        setError("Chat details couldn't be refreshed. Please try again.");
+    }
+  }, [me, fetchMe, fetchRooms, fetchConvs, fetchUserSettings, refreshMe]);
 
   useEffect(() => {
     void refreshMe();
@@ -125,6 +188,7 @@ export function useYaarzoChat() {
     setConnection("idle");
     setHasOlder(false);
     if (!target || me.kind === "none" || (target.conversationId && me.kind !== "user")) return;
+    const identity = identityRequest.current;
     let cancelled = false,
       inFlight = false,
       queued = false;
@@ -135,7 +199,7 @@ export function useYaarzoChat() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const t = { roomId: target.roomId, conversationId: target.conversationId };
     const tick = async () => {
-      if (cancelled) return;
+      if (cancelled || identity !== identityRequest.current) return;
       if (inFlight) {
         queued = true;
         return;
@@ -144,10 +208,19 @@ export function useYaarzoChat() {
       inFlight = true;
       const snapshot = fullRefreshRef.current || iteration % 4 === 0;
       fullRefreshRef.current = false;
-      const r = await fetchMessages({
-        data: { target: t, afterSeq: snapshot ? null : lastSeq, beforeSeq: null },
-      }).catch(() => null);
-      if (cancelled) return;
+      const oldestLoaded = messagesRef.current.find((message) => !message.state)?.seq ?? null;
+      const r = snapshot
+        ? await readLoadedHistory(async (beforeSeq) => {
+            const page = await fetchMessages({ data: { target: t, afterSeq: null, beforeSeq } });
+            if (!page.ok) throw new Error(page.error);
+            return page.data;
+          }, oldestLoaded)
+            .then((data) => ({ ok: true as const, data }))
+            .catch(() => null)
+        : await fetchMessages({
+            data: { target: t, afterSeq: lastSeq, beforeSeq: null },
+          }).catch(() => null);
+      if (cancelled || identity !== identityRequest.current) return;
       if (r?.ok) {
         failures = 0;
         setPollError(null);
@@ -163,7 +236,7 @@ export function useYaarzoChat() {
             if (marked?.ok) lastRead = lastSeq;
           }
           const read = await fetchReceipts({ data: { target: t } }).catch(() => []);
-          if (!cancelled) setReceipts(read);
+          if (!cancelled && identity === identityRequest.current) setReceipts(read);
         }
       } else {
         failures++;
@@ -199,19 +272,31 @@ export function useYaarzoChat() {
   useEffect(() => {
     setPresence([]);
     setCanModerate(false);
+    setCanSend(!target?.conversationId);
     const roomId = target?.roomId;
     if (me.kind === "none") return;
+    const identity = identityRequest.current;
     let cancelled = false;
     if (me.kind === "user")
-      void permissions({ data: { roomId: roomId ?? null } })
+      void permissions({
+        data: { roomId: roomId ?? null, conversationId: target?.conversationId ?? null },
+      })
         .then((p) => {
-          if (!cancelled) setCanModerate(p.canModerate);
+          if (!cancelled && identity === identityRequest.current) {
+            setCanModerate(p.canModerate);
+            setCanSend(p.canSend === true);
+          }
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (!cancelled && identity === identityRequest.current) {
+            setCanSend(false);
+            setError("Chat permissions could not be checked. Please retry.");
+          }
+        });
     const run = async () => {
       if (!roomId) return;
       const r = await beat({ data: { roomId } }).catch(() => null);
-      if (!cancelled && r?.ok) setPresence(r.data);
+      if (!cancelled && identity === identityRequest.current && r?.ok) setPresence(r.data);
     };
     void run();
     const id = setInterval(run, 25000);
@@ -219,33 +304,55 @@ export function useYaarzoChat() {
       cancelled = true;
       clearInterval(id);
     };
-  }, [key, target?.roomId, me.kind, beat, permissions]);
+  }, [key, target?.roomId, target?.conversationId, me.kind, beat, permissions]);
 
   // Private, authorized V5 topics. Guests deliberately never subscribe.
   useEffect(() => {
     setRealtime(false);
     setTyping(false);
     typingUntil.current = 0;
-    if (me.kind !== "user" || !target) return;
+    if (!userId || !target) return;
+    const identity = identityRequest.current;
     let cancelled = false;
     let channel: RealtimeChannel | null = null;
     let personal: RealtimeChannel | null = null;
     const topic = target.roomId ? `room:${target.roomId}` : `dm:${target.conversationId}`;
     const start = async () => {
       const { data } = await supabase.auth.getSession();
-      if (cancelled || !data.session) return;
+      if (
+        cancelled ||
+        identity !== identityRequest.current ||
+        !data.session ||
+        data.session.user.id !== userId
+      )
+        return;
       await supabase.realtime.setAuth(data.session.access_token);
-      if (cancelled) return;
+      if (cancelled || identity !== identityRequest.current) return;
       channel = supabase.channel(topic, { config: { private: true, broadcast: { self: false } } });
       channel.on("broadcast", { event: "message" }, ({ payload }) => {
-        if (isChatDoorbell("message", payload)) refreshMessages();
+        if (
+          !cancelled &&
+          identity === identityRequest.current &&
+          isChatDoorbell("message", payload)
+        )
+          refreshMessages();
       });
       channel.on("broadcast", { event: "reaction" }, ({ payload }) => {
-        if (isChatDoorbell("reaction", payload)) refreshMessages();
+        if (
+          !cancelled &&
+          identity === identityRequest.current &&
+          isChatDoorbell("reaction", payload)
+        )
+          refreshMessages();
       });
       // Typing contains no identity, profile or content; it is only ephemeral indication.
       channel.on("broadcast", { event: "typing" }, ({ payload }) => {
-        if (payload && payload.typing === true) {
+        if (
+          !cancelled &&
+          identity === identityRequest.current &&
+          payload &&
+          payload.typing === true
+        ) {
           typingUntil.current = Date.now() + 5000;
           setTyping(true);
         }
@@ -257,13 +364,14 @@ export function useYaarzoChat() {
         if (live) refreshMessages();
       });
       channelRef.current = channel;
-      personal = supabase.channel(`user:${me.id}`, { config: { private: true } });
+      personal = supabase.channel(`user:${userId}`, { config: { private: true } });
       personal
         .on("broadcast", { event: "dm_unread" }, ({ payload }) => {
           if (isChatDoorbell("dm_unread", payload))
             void fetchConvs()
               .then((r) => {
-                if (!cancelled && r.ok) setConversations(r.data);
+                if (!cancelled && identity === identityRequest.current && r.ok)
+                  setConversations(r.data);
               })
               .catch(() => undefined);
         })
@@ -282,16 +390,17 @@ export function useYaarzoChat() {
       if (channel) void supabase.removeChannel(channel);
       if (personal) void supabase.removeChannel(personal);
     };
-  }, [key, target, me.kind, me.kind === "user" ? me.id : null, refreshMessages, fetchConvs]);
+  }, [key, target, userId, refreshMessages, fetchConvs]);
 
   // Poll DM summaries as a fallback if the personal doorbell cannot connect.
   useEffect(() => {
-    if (me.kind !== "user") return;
+    if (!userId) return;
+    const request = identityRequest.current;
     let cancelled = false;
     const id = setInterval(() => {
       void fetchConvs()
         .then((r) => {
-          if (!cancelled && r.ok) setConversations(r.data);
+          if (!cancelled && request === identityRequest.current && r.ok) setConversations(r.data);
         })
         .catch(() => undefined);
     }, 15000);
@@ -299,7 +408,7 @@ export function useYaarzoChat() {
       cancelled = true;
       clearInterval(id);
     };
-  }, [me.kind, fetchConvs]);
+  }, [userId, fetchConvs]);
 
   const notifyTyping = useCallback(() => {
     if (!realtime || Date.now() - lastTypingSent.current < 1500) return;
@@ -314,7 +423,12 @@ export function useYaarzoChat() {
   const sendMessage = useCallback(
     async (body: string, retryOf?: UiMessage, uploads: UploadedAttachment[] = []) => {
       if (!target || me.kind === "none") return;
+      if (target.conversationId && !canSend) {
+        setError("Messaging is unavailable in this conversation. You can still read its history.");
+        return;
+      }
       const requestKey = key;
+      const current = actionFence.capture();
       const clientMessageId = retryOf?.clientMessageId ?? crypto.randomUUID();
       const optimistic: UiMessage = retryOf
         ? { ...retryOf, state: "pending" }
@@ -347,7 +461,7 @@ export function useYaarzoChat() {
           attachmentPaths: (optimistic.attachments ?? []).map((file) => file.path),
         },
       }).catch(() => null);
-      if (activeKey.current !== requestKey) return;
+      if (!current() || activeKey.current !== requestKey) return;
       if (r?.ok) {
         setMessages((cur) => mergeMessages(cur, [r.data]));
         setError(null);
@@ -359,16 +473,24 @@ export function useYaarzoChat() {
         setError(r && !r.ok ? r.error : "Message not sent. Check your connection.");
       }
     },
-    [target, me, key, reply, send, refreshMessages],
+    [target, me, key, reply, send, refreshMessages, canSend, actionFence],
   );
 
   const toggleReaction = useCallback(
     async (messageId: string, emoji: string) => {
-      const r = await react({ data: { messageId, emoji } });
+      const current = actionFence.capture();
+      let r;
+      try {
+        r = await react({ data: { messageId, emoji } });
+      } catch {
+        if (current()) setError("The reaction could not be saved. Please retry.");
+        return;
+      }
+      if (!current()) return;
       if (!r.ok) return setError(r.error);
       refreshMessages();
     },
-    [react, refreshMessages],
+    [react, refreshMessages, actionFence],
   );
 
   const loadOlder = useCallback(async () => {
@@ -377,6 +499,7 @@ export function useYaarzoChat() {
     if (!oldest) return;
     setLoadingOlder(true);
     const requestKey = key;
+    const current = actionFence.capture();
     try {
       const r = await fetchMessages({
         data: {
@@ -385,15 +508,18 @@ export function useYaarzoChat() {
           beforeSeq: oldest.seq,
         },
       });
-      if (activeKey.current !== requestKey) return;
+      if (!current() || activeKey.current !== requestKey) return;
       if (r.ok) {
         setMessages((cur) => mergeMessages(cur, r.data));
         setHasOlder(r.data.length === 50);
       } else setError(r.error);
+    } catch {
+      if (current() && activeKey.current === requestKey)
+        setError("Older messages are unavailable. Please try again.");
     } finally {
-      setLoadingOlder(false);
+      if (current() && activeKey.current === requestKey) setLoadingOlder(false);
     }
-  }, [target, messages, key, loadingOlder, fetchMessages]);
+  }, [target, messages, key, loadingOlder, fetchMessages, actionFence]);
 
   const joinAsGuest = useCallback(
     async (nickname: string, gender: "male" | "female" | "other") => {
@@ -406,10 +532,25 @@ export function useYaarzoChat() {
   );
 
   const signOut = useCallback(async () => {
-    if (me.kind === "guest") await leave();
-    else await supabase.auth.signOut();
-    setTarget(null);
-    await refreshMe();
+    try {
+      if (me.kind === "guest") {
+        const result = await leave();
+        if (result?.ok === false) {
+          setError("Sign-out failed. Please retry.");
+          return;
+        }
+      } else {
+        const { error: logoutError } = await supabase.auth.signOut();
+        if (logoutError) {
+          setError("Sign-out failed. Please retry.");
+          return;
+        }
+      }
+      setTarget(null);
+      await refreshMe();
+    } catch {
+      setError("Sign-out failed. Please retry.");
+    }
   }, [me.kind, leave, refreshMe]);
 
   return {
@@ -429,11 +570,13 @@ export function useYaarzoChat() {
     joinAsGuest,
     signOut,
     refreshMe,
+    refreshChatData,
     refreshMessages,
     realtime,
     typing,
     notifyTyping,
     canModerate,
+    canSend,
     reply,
     setReply,
     hasOlder,

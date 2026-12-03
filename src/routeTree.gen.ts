@@ -23,6 +23,7 @@ import { Route as AdminStaffRouteImport } from './routes/admin/staff'
 import { Route as AdminStickersRouteImport } from './routes/admin/stickers'
 import { Route as AdminSystemRouteImport } from './routes/admin/system'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
+import { Route as SocialSectionRouteImport } from './routes/social.$section'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -94,6 +95,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AdminRoute,
 } as any)
+const SocialSectionRoute = SocialSectionRouteImport.update({
+  id: '/social/$section',
+  path: '/social/$section',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -109,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/admin/stickers': typeof AdminStickersRoute
   '/admin/system': typeof AdminSystemRoute
   '/admin/users': typeof AdminUsersRoute
+  '/social/$section': typeof SocialSectionRoute
   '/admin/': typeof AdminIndexRoute
 }
 export interface FileRoutesByTo {
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/admin/stickers': typeof AdminStickersRoute
   '/admin/system': typeof AdminSystemRoute
   '/admin/users': typeof AdminUsersRoute
+  '/social/$section': typeof SocialSectionRoute
   '/admin': typeof AdminIndexRoute
 }
 export interface FileRoutesById {
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/admin/stickers': typeof AdminStickersRoute
   '/admin/system': typeof AdminSystemRoute
   '/admin/users': typeof AdminUsersRoute
+  '/social/$section': typeof SocialSectionRoute
   '/admin/': typeof AdminIndexRoute
 }
 export interface FileRouteTypes {
@@ -159,6 +168,7 @@ export interface FileRouteTypes {
     | '/admin/stickers'
     | '/admin/system'
     | '/admin/users'
+    | '/social/$section'
     | '/admin/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -174,6 +184,7 @@ export interface FileRouteTypes {
     | '/admin/stickers'
     | '/admin/system'
     | '/admin/users'
+    | '/social/$section'
     | '/admin'
   id:
     | '__root__'
@@ -190,6 +201,7 @@ export interface FileRouteTypes {
     | '/admin/stickers'
     | '/admin/system'
     | '/admin/users'
+    | '/social/$section'
     | '/admin/'
   fileRoutesById: FileRoutesById
 }
@@ -198,6 +210,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   ChatroomRoute: typeof ChatroomRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SocialSectionRoute: typeof SocialSectionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -300,6 +313,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/social/$section': {
+      id: '/social/$section'
+      path: '/social/$section'
+      fullPath: '/social/$section'
+      preLoaderRoute: typeof SocialSectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -336,6 +356,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   ChatroomRoute: ChatroomRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SocialSectionRoute: SocialSectionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useChatAuthState } from "@/components/chat/auth-state";
 
 import { AdminPageHeader, AdminSection, AdminStatus } from "@/components/admin/admin-ui";
 import { Button } from "@/components/ui/button";
@@ -91,19 +92,30 @@ function describeWindow(seconds: number) {
 
 function ChatSettingsPage() {
   const queryClient = useQueryClient();
+  const { revision } = useChatAuthState();
+  const currentRevision = useRef(revision);
+  currentRevision.current = revision;
+  const settingsKey = useMemo(() => ["admin", "chat-settings", revision] as const, [revision]);
+  const auditKey = useMemo(() => [...settingsKey, "audit"] as const, [settingsKey]);
+  useEffect(() => {
+    queryClient.removeQueries({
+      queryKey: ["admin", "chat-settings"],
+      predicate: (query) => query.queryKey[2] !== revision,
+    });
+  }, [queryClient, revision]);
   const fetchSettings = useServerFn(getChatAdminSettings);
   const fetchAudit = useServerFn(listChatSettingsAudit);
   const saveSettings = useServerFn(updateChatAdminSettings);
   const saveRoomGuests = useServerFn(setChatRoomGuestAccess);
 
   const settingsQuery = useQuery({
-    queryKey: ["admin", "chat-settings"],
+    queryKey: settingsKey,
     queryFn: () => fetchSettings(),
     retry: false,
   });
   const live = settingsQuery.data?.ok === true;
   const auditQuery = useQuery({
-    queryKey: ["admin", "chat-settings", "audit"],
+    queryKey: auditKey,
     queryFn: () => fetchAudit(),
     enabled: live,
     retry: false,
@@ -137,6 +149,7 @@ function ChatSettingsPage() {
   const [draft, setDraft] = useState<ChatAdminSettings>(source);
   const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   useEffect(() => setDraft(source), [source]);
+  useEffect(() => setNotice(null), [revision]);
 
   const changes = useMemo(() => diffSettings(source, draft), [source, draft]);
   const changeCount =
@@ -144,11 +157,15 @@ function ChatSettingsPage() {
   const draftValid = useMemo(() => chatAdminSettingsSchema.safeParse(draft).success, [draft]);
 
   const save = useMutation({
-    mutationFn: (data: ChatSettingsUpdate) => saveSettings({ data }),
-    onSuccess: (result: AdminResult<ChatAdminSettings>) => {
+    mutationFn: async (data: ChatSettingsUpdate) => ({
+      revision,
+      result: await saveSettings({ data }),
+    }),
+    onSuccess: ({ revision: actorRevision, result }) => {
+      if (actorRevision !== currentRevision.current) return;
       if (result.ok) {
-        queryClient.setQueryData(["admin", "chat-settings"], result);
-        void queryClient.invalidateQueries({ queryKey: ["admin", "chat-settings", "audit"] });
+        queryClient.setQueryData(settingsKey, result);
+        void queryClient.invalidateQueries({ queryKey: auditKey });
         setNotice({ tone: "success", text: "Saved. New limits apply to the next chat request." });
       } else {
         setNotice({ tone: "danger", text: result.message });
@@ -162,11 +179,17 @@ function ChatSettingsPage() {
   });
 
   const roomGuests = useMutation({
-    mutationFn: (data: { roomId: string; allowed: boolean }) => saveRoomGuests({ data }),
-    onSuccess: (result) => {
+    mutationFn: async (data: { roomId: string; allowed: boolean }) => ({
+      revision,
+      result: await saveRoomGuests({ data }),
+    }),
+    onSuccess: ({ revision: actorRevision, result }) => {
+      if (actorRevision !== currentRevision.current) return;
       if (!result.ok) setNotice({ tone: "danger", text: result.message });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "chat-settings"] });
+      void queryClient.invalidateQueries({ queryKey: settingsKey });
     },
+    onError: () =>
+      setNotice({ tone: "danger", text: "Couldn't update room guest access. Please try again." }),
   });
 
   const editable = state.kind === "live" && !save.isPending;
@@ -426,6 +449,14 @@ function ChatSettingsPage() {
         >
           {!live ? (
             <p className="p-4 text-sm text-muted-foreground">Available once live settings load.</p>
+          ) : auditQuery.isPending ? (
+            <p role="status" className="p-4 text-sm text-muted-foreground">
+              Loading change history…
+            </p>
+          ) : auditQuery.isError || (auditQuery.data && !auditQuery.data.ok) ? (
+            <p role="alert" className="p-4 text-sm text-alert">
+              Change history couldn't be loaded. Please try again.
+            </p>
           ) : auditQuery.data?.ok && auditQuery.data.data.length > 0 ? (
             <ul className="divide-y">
               {auditQuery.data.data.map((entry, i) => (

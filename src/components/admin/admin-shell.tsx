@@ -186,6 +186,7 @@ function SidebarContent({
                     key={item.label}
                     to="/admin/$section"
                     params={{ section: item.slug }}
+                    aria-label={item.label}
                     onClick={closeMobile}
                     title={collapsed ? item.label : undefined}
                     className={cn(
@@ -200,6 +201,7 @@ function SidebarContent({
                   <Link
                     key={item.label}
                     to="/admin"
+                    aria-label={item.label}
                     onClick={closeMobile}
                     title={collapsed ? item.label : undefined}
                     activeOptions={{ exact: true }}
@@ -244,7 +246,12 @@ export function AdminShell() {
     if (!mobileOpen) return;
     const prior = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
     return () => {
+      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prior;
     };
   }, [mobileOpen]);
@@ -283,6 +290,7 @@ export function AdminShell() {
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
         aria-hidden={!mobileOpen}
+        inert={!mobileOpen}
       >
         <SidebarContent collapsed={false} closeMobile={() => setMobileOpen(false)} />
         <Button
@@ -319,13 +327,20 @@ export function AdminShell() {
           </div>
           <div className="relative ml-auto hidden w-full max-w-sm md:block">
             <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-            <Input aria-label="Search admin" placeholder="Search admin…" className="bg-card pl-9" />
+            <Input
+              aria-label="Search admin"
+              placeholder="Search admin…"
+              disabled
+              title="Not connected — preview only"
+              className="bg-card pl-9"
+            />
           </div>
           <Button
             variant="ghost"
             size="icon"
             aria-label="Notifications"
-            title="Notifications"
+            disabled
+            title="Not connected — preview only"
             className="relative"
           >
             <Bell />

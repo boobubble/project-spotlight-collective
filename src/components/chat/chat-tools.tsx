@@ -59,9 +59,12 @@ import {
 } from "@/lib/chat/chat.functions";
 import type { UiMessage } from "@/hooks/use-yaarzo-chat";
 import { useChat } from "./chat-context";
+import { useOperationFence } from "@/lib/chat/operation-fence";
+import { useChatAuthState } from "./auth-state";
+import { ProfilePicker } from "@/components/social/profile-picker";
 
 export function RoomTools() {
-  const { me, rooms, target, refreshMe, setTarget, canModerate } = useChat();
+  const { me, rooms, target, refreshChatData, setTarget, canModerate } = useChat();
   const create = useServerFn(createChatRoom),
     join = useServerFn(joinChatRoom),
     leave = useServerFn(leaveChatRoom),
@@ -78,6 +81,16 @@ export function RoomTools() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null);
   const room = rooms.find((r) => r.id === target?.roomId);
+  const { revision } = useChatAuthState();
+  const actorKey = me.kind === "none" ? "none" : `${me.kind}:${me.id}`;
+  const fence = useOperationFence(
+    `${revision}:${actorKey}:${target?.roomId}:${target?.conversationId}:${mode}`,
+  );
+  useEffect(() => {
+    setMode(null);
+    setBusy(false);
+    setError(null);
+  }, [revision, actorKey, target?.roomId, target?.conversationId]);
   if (me.kind !== "user") return null;
   const choose = (next: typeof mode) => {
     setMode(next);
@@ -89,38 +102,46 @@ export function RoomTools() {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    const current = fence.capture();
     try {
       if (mode === "create") {
         const r = await create({
           data: { name, slug, description, private: privateRoom, password: password || null },
         });
+        if (!current()) return;
         if (!r.ok) return setError(r.error);
-        await refreshMe();
+        await refreshChatData();
+        if (!current()) return;
         setTarget({ roomId: r.data, conversationId: null, title: name });
       } else if (mode === "join") {
         const r = await join({ data: { roomId, password: password || null } });
+        if (!current()) return;
         if (!r.ok) return setError(r.error);
         if (r.data === "denied")
           return setError(
             "Room access denied. Check the password or ask the owner for an invitation.",
           );
-        await refreshMe();
+        await refreshChatData();
       } else if (mode === "leave" && target?.roomId) {
         const r = await leave({ data: { roomId: target.roomId } });
+        if (!current()) return;
         if (!r.ok) return setError(r.error);
         setTarget(null);
-        await refreshMe();
+        await refreshChatData();
       } else if (mode === "invite" && target?.roomId) {
         const r = await invite({
           data: { roomId: target.roomId, userId, role: moderator ? "moderator" : "member" },
         });
+        if (!current()) return;
         if (!r.ok) return setError(r.error);
+        await refreshChatData();
       }
-      setMode(null);
+      if (current()) setMode(null);
     } catch {
-      setError("That action couldn't be completed. Check the details and try again.");
+      if (current())
+        setError("That action couldn't be completed. Check the details and try again.");
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   };
   return (
@@ -254,12 +275,7 @@ export function RoomTools() {
             {mode === "invite" ? (
               <>
                 <Label htmlFor="invite-user-id">User ID</Label>
-                <Input
-                  id="invite-user-id"
-                  required
-                  value={userId}
-                  onChange={(e) => setUserId(e.target.value)}
-                />
+                <ProfilePicker value={userId} onChange={setUserId} />
                 <div className="flex items-center justify-between">
                   <Label htmlFor="invite-mod">Moderator</Label>
                   <Switch id="invite-mod" checked={moderator} onCheckedChange={setModerator} />
@@ -291,7 +307,8 @@ export function RoomTools() {
 }
 
 export function ProfileSettings() {
-  const { me, refreshMe } = useChat();
+  const { me, refreshChatData } = useChat();
+  const accountId = me.kind === "user" ? me.id : null;
   const getProfile = useServerFn(getChatProfile),
     saveProfile = useServerFn(saveChatProfile),
     getSettings = useServerFn(getChatUserSettings),
@@ -308,6 +325,14 @@ export function ProfileSettings() {
   const [blockedIds, setBlockedIds] = useState<string[]>([]),
     [allowNobody, setAllowNobody] = useState(false),
     [error, setError] = useState<string | null>(null);
+  const { revision } = useChatAuthState();
+  const fence = useOperationFence(`${revision}:${accountId}:${open}`);
+  useEffect(() => {
+    setOpen(false);
+    setBusy(false);
+    setError(null);
+    setBlockedIds([]);
+  }, [revision, accountId]);
   useEffect(() => {
     if (!open || me.kind !== "user") return;
     let cancelled = false;
@@ -337,25 +362,29 @@ export function ProfileSettings() {
     return () => {
       cancelled = true;
     };
-  }, [open, me.kind, getProfile, getSettings]);
+  }, [open, me.kind, accountId, getProfile, getSettings]);
   if (me.kind !== "user") return null;
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    const current = fence.capture();
     try {
       const p = await saveProfile({
         data: { displayName: name, username: username || null, bio, gender },
       });
+      if (!current()) return;
       if (!p.ok) return setError(p.error);
       const s = await setPrivacy({ data: { value: privacy } });
+      if (!current()) return;
       if (!s.ok) return setError(s.error);
-      await refreshMe();
+      await refreshChatData();
+      if (!current()) return;
       setOpen(false);
     } catch {
-      setError("Settings couldn't be saved.");
+      if (current()) setError("Settings couldn't be saved.");
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   };
   return (
@@ -444,10 +473,20 @@ export function ProfileSettings() {
                         type="button"
                         size="sm"
                         variant="outline"
+                        disabled={busy}
                         onClick={async () => {
-                          const r = await block({ data: { userId: id, blocked: false } });
-                          if (r.ok) setBlockedIds((ids) => ids.filter((x) => x !== id));
-                          else setError(r.error);
+                          const current = fence.capture();
+                          setBusy(true);
+                          try {
+                            const r = await block({ data: { userId: id, blocked: false } });
+                            if (!current()) return;
+                            if (r.ok) setBlockedIds((ids) => ids.filter((x) => x !== id));
+                            else setError(r.error);
+                          } catch {
+                            if (current()) setError("The user could not be unblocked.");
+                          } finally {
+                            if (current()) setBusy(false);
+                          }
                         }}
                       >
                         Unblock
@@ -480,7 +519,7 @@ export function MessageActions({ message: m }: { message: UiMessage }) {
     setReply,
     toggleReaction,
     refreshMessages,
-    refreshMe,
+    refreshChatData,
     setError,
   } = useChat();
   const edit = useServerFn(editChatMessage),
@@ -499,6 +538,16 @@ export function MessageActions({ message: m }: { message: UiMessage }) {
     >("warn"),
     [busy, setBusy] = useState(false),
     [error, setLocalError] = useState<string | null>(null);
+  const { revision } = useChatAuthState();
+  const actorKey = me.kind === "none" ? "none" : `${me.kind}:${me.id}`;
+  const fence = useOperationFence(
+    `${revision}:${actorKey}:${target?.roomId}:${target?.conversationId}:${m.id}:${mode}`,
+  );
+  useEffect(() => {
+    setMode(null);
+    setBusy(false);
+    setLocalError(null);
+  }, [revision, actorKey, target?.roomId, target?.conversationId]);
   const mine =
     me.kind === "user"
       ? m.senderUserId === me.id
@@ -516,6 +565,7 @@ export function MessageActions({ message: m }: { message: UiMessage }) {
     e.preventDefault();
     setBusy(true);
     setLocalError(null);
+    const current = fence.capture();
     try {
       const r =
         mode === "edit"
@@ -537,15 +587,18 @@ export function MessageActions({ message: m }: { message: UiMessage }) {
                       },
                     })
                   : null;
-      if (r && !r.ok) return setLocalError(r.error);
-      if (mode === "block") await refreshMe();
+      if (!current()) return;
+      if (!r) return setLocalError("Choose an action before continuing.");
+      if (!r.ok) return setLocalError(r.error);
+      if (mode === "block") await refreshChatData();
+      if (!current()) return;
       setMode(null);
       setError(null);
       refreshMessages();
     } catch {
-      setLocalError("That action couldn't be completed.");
+      if (current()) setLocalError("That action couldn't be completed.");
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   };
   return (

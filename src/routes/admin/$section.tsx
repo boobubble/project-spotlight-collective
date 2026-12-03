@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AdminPageHeader, AdminSection, EmptyAdminState } from "@/components/admin/admin-ui";
+import { AdminWorkbench } from "@/components/social/admin-workspace";
 
 export const Route = createFileRoute("/admin/$section")({
   head: ({ params }) => {
@@ -38,21 +38,5 @@ function AdminSectionShell() {
   const { section } = Route.useParams();
   const title = titleFor(section);
 
-  return (
-    <>
-      <AdminPageHeader
-        title={title}
-        description={`${title} management will be built on top of this console once its data source is approved.`}
-      />
-      <AdminSection
-        title={`${title} workspace`}
-        description="Reserved area — intentionally empty in Phase 1."
-      >
-        <EmptyAdminState
-          title="Nothing connected yet"
-          description={`No ${title.toLowerCase()} data source is wired to the admin console. This page holds the layout so navigation stays complete.`}
-        />
-      </AdminSection>
-    </>
-  );
+  return <AdminWorkbench section={section} title={title} />;
 }

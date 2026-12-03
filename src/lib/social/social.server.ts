@@ -1,0 +1,105 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { z } from "zod";
+import {
+  actionSchema,
+  canPerformAction,
+  emptyPage,
+  isMissingContract,
+  pageSchema,
+  type PageInput,
+  type SocialAction,
+  type SocialPage,
+} from "./contracts";
+
+type Client = SupabaseClient<Database>;
+type RpcClient = {
+  rpc: (
+    name: string,
+    args: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
+};
+// Sole boundary for unapplied, documented social RPC contracts. Never cast row data without validation.
+async function socialRpc(client: Client, name: string, args: Record<string, unknown>) {
+  return (client as unknown as RpcClient).rpc(name, args);
+}
+export async function requirePlatformAdmin(client: Client) {
+  const { data, error } = await client.rpc("current_user_has_role", { _role: "admin" });
+  if (error || data !== true) throw new Error("Administrator access is required.");
+}
+export async function loadSocialPage(
+  client: Client,
+  userId: string,
+  input: PageInput,
+): Promise<SocialPage> {
+  if (input.admin) await requirePlatformAdmin(client);
+  const { data, error } = await socialRpc(client, "social_page", {
+    _section: input.section,
+    _search: input.search,
+    _page: input.page,
+    _filter: input.filter,
+    _entry_id: input.entryId ?? null,
+    _period: input.period,
+    _admin: input.admin,
+  });
+  if (!error) return pageSchema.parse(data);
+  if (!isMissingContract(error)) throw new Error("This section could not be loaded. Please retry.");
+  const result = emptyPage(
+    "This service is not available yet. Your existing data has not been changed.",
+  );
+  if (["profile", "find-friends", "home"].includes(input.section)) {
+    let query = client
+      .from("profiles")
+      .select("id,display_name,username,bio,avatar_url,gender")
+      .order("display_name")
+      .order("id")
+      .range(input.page * 30, input.page * 30 + 30);
+    if (input.section === "profile" || input.section === "home") query = query.eq("id", userId);
+    else if (input.search)
+      query = query.ilike("display_name", `%${input.search.replace(/[%_\\]/g, "")}%`);
+    const profileResult = await query;
+    if (profileResult.error) throw new Error("Profiles could not be loaded. Please retry.");
+    result.profiles = (profileResult.data ?? []).slice(0, 30).map((p) => ({
+      id: p.id,
+      name: p.display_name,
+      username: p.username,
+      bio: p.bio,
+      avatarUrl: p.avatar_url,
+      gender: p.gender,
+      friendship: "none",
+      xp: 0,
+      trendingScore: 0,
+    }));
+    result.hasMore = (profileResult.data?.length ?? 0) > 30;
+    if (input.section === "profile") {
+      result.ready = true;
+      result.message = null;
+    }
+  }
+  return result;
+}
+export async function executeSocialAction(client: Client, action: SocialAction) {
+  const checked = actionSchema.parse(action);
+  if (
+    !canPerformAction(checked.action, false) ||
+    (checked.action === "create" &&
+      ["competition", "announcement", "live", "game"].includes(checked.kind ?? ""))
+  )
+    await requirePlatformAdmin(client);
+  const { data, error } = await socialRpc(client, "social_execute", {
+    _action: checked.action,
+    _payload: checked,
+  });
+  if (error) {
+    if (isMissingContract(error))
+      return {
+        ok: false as const,
+        error: "This service needs the reviewed infrastructure before changes can be saved.",
+      };
+    throw new Error("The change could not be saved. Please retry.");
+  }
+  return {
+    ok: true as const,
+    data: z.object({ id: z.string().uuid().nullable(), saved: z.literal(true) }).parse(data),
+  };
+}

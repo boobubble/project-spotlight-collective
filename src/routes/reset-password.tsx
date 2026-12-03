@@ -22,7 +22,7 @@ export const Route = createFileRoute("/reset-password")({
 });
 
 function ResetPassword() {
-  const { recovery, revision, callbackError } = useChatAuthState();
+  const { recovery, recoveryUserId, revision, callbackError } = useChatAuthState();
   const [verified, setVerified] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -37,7 +37,7 @@ function ResetPassword() {
       void supabase.auth
         .getUser()
         .then(({ data, error }) => {
-          if (!cancelled) setVerified(!error && !!data.user);
+          if (!cancelled) setVerified(!error && !!data.user && data.user.id === recoveryUserId);
         })
         .catch(() => {
           if (!cancelled) setVerified(false);
@@ -46,7 +46,7 @@ function ResetPassword() {
     return () => {
       cancelled = true;
     };
-  }, [recovery, revision, callbackError]);
+  }, [recovery, recoveryUserId, revision, callbackError]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -55,6 +55,15 @@ function ResetPassword() {
     setBusy(true);
     setNote(null);
     try {
+      const verifiedUser = await supabase.auth.getUser();
+      if (
+        verifiedUser.error ||
+        !verifiedUser.data.user ||
+        verifiedUser.data.user.id !== recoveryUserId
+      ) {
+        setVerified(false);
+        return setNote("Open a new password reset link to continue.");
+      }
       // Recovery sessions are exempt from current_password; never send it here.
       const { error } = await supabase.auth.updateUser({ password });
       if (error) setNote(error.message);

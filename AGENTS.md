@@ -29,16 +29,21 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-## Yaarzo (restored from the original project archive)
-- Keep the `/admin` console isolated with UI-only demo states, except Admin → Chat Settings, so unverified admin actions never reach live services.
-- Every `/admin` route declares `noindex, nofollow` and stays out of the sitemap; management screens must never be publicly discoverable.
-- Chat limits and rules live only in `chat_settings` / `chat_rate_limit_settings`, changed through admin-checked `chat_admin_*` functions; never hardcode or enforce them in app code.
-- Chat reads/writes go through server functions in `src/lib/chat/chat.functions.ts`, which derive the caller from a verified Supabase token or a hashed guest cookie and only then call the service-role `chat_*` functions; never accept user or guest IDs from the browser.
-- Guests get no Realtime access and receive updates by server polling, because guests hold no token Realtime policies can verify.
-- Treat private Realtime events as doorbells and fetch authorized data from the server; retain polling (2.5 s visible, 15 s hidden, backoff to 30 s) so hosted event loss never loses messages.
-- Keep the shared chat screen under components, not exported from a route module, because route splitting can break sibling route imports.
-- Never run a chat migration from the app side; schema changes are separate, reviewed single-transaction SQL.
-- Keep one Auth identity listener in the root-mounted ChatAuthState provider; chat consumes its revision and recovery consumes its callback state to avoid competing subscriptions and refresh storms.
-- Password recovery uses the public reset page, requires a recovery callback plus a verified Auth user, and omits current_password because recovery sessions use different password-change rules.
-- Attachment bytes pass through verified server uploads to private Storage; message association remains in the V5 send RPC, retrieval checks chat_can_view_attachment before a short-lived signed URL, and cleanup only removes the current owner's unassociated uploads.
+- Restore the uploaded TanStack application in place, preserving target dependency versions and generated integration files; this keeps the connected environment intact.
+- Attach the current session bearer through the application-owned function middleware in `src/lib/auth-attacher.ts`; authenticated server calls need verified session context without editing generated clients.
+- Track restoration capabilities and current verification in the migration ledger and roadmap; historical source checkpoints are evidence to retest, not proof of current success.
+- Recovery authorization comes only from a provider recovery event bound to the verified current user; user-controlled URL markers are not authorization.
+- Reconcile every loaded history page and acknowledge persisted writes independently of enrichment; limited latest-page reads must not preserve stale content or mislabel successful sends.
+- Never destructively clean draft uploads with a separate association check; cross-instance races require atomic infrastructure before byte deletion is enabled.
+- Refresh chat collections after same-account operations without resetting identity or the selected conversation; only verified identity transitions clear private state.
+- Translate signed attachment paths onto the browser-accessible configuration origin; the server request origin may be inaccessible from the browser.
+- Scope administrative query caches and asynchronous mutation acknowledgments to the auth revision; a previous account's settings and audit history must not remain visible after an identity transition.
 
+- Keep unapplied infrastructure proposals in db/proposals, never managed migration directories or startup code; protected infrastructure requires separate approval.
+- Validate proposed social RPC responses at the server boundary and return serializable DTOs; generated database types stay untouched until approved regeneration.
+- Derive platform administration from caller-scoped current_user_has_role before privileged reads; admin summaries never return private message bodies or credential-bearing rows.
+- Fence asynchronous chat actions by auth revision, identity and selected target; late completions must not select a previous account's conversation.
+- Keep draft image bytes and object URLs local and scope their upload queue to auth revision and selected target; only acknowledged uploads enter a message.
+- Use optimistic record versions and actor-scoped retry keys for administrative catalogs; an old edit must never overwrite a newer acknowledged record.
+- Validate infrastructure proposals only through a disposable Unix-socket database fixture; local SQL results do not establish hosted authorization or provider compatibility.
+- Keep live-media and multiplayer adapters provider-independent and unavailable until a real authorized transport is supplied; never mint client rewards or simulated connections.

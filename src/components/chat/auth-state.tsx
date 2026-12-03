@@ -1,30 +1,54 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { hasAuthCallbackError, isRecoveryCallback } from "@/lib/auth-recovery";
+import { hasAuthCallbackError } from "@/lib/auth-recovery";
 
-const AuthState = createContext({ revision: 0, recovery: false, callbackError: false });
+const AuthState = createContext({
+  revision: 0,
+  recovery: false,
+  recoveryUserId: null as string | null,
+  callbackError: false,
+});
 
 export function ChatAuthState({ children }: { children: ReactNode }) {
   const [revision, setRevision] = useState(0);
-  const [recovery, setRecovery] = useState(false);
+  const [recoveryUserId, setRecoveryUserId] = useState<string | null>(null);
   const [callbackError, setCallbackError] = useState(false);
 
   useEffect(() => {
-    setRecovery(isRecoveryCallback(window.location.hash));
     setCallbackError(hasAuthCallbackError(window.location.hash, window.location.search));
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setRecovery(true);
-      if (event === "SIGNED_OUT") setRecovery(false);
-      if (["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED", "PASSWORD_RECOVERY"].includes(event)) {
+    let identity: string | null | undefined;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextIdentity = session?.user.id ?? null;
+      const changedIdentity = identity !== nextIdentity;
+      identity = nextIdentity;
+      // Only a provider-processed recovery event authorizes this page; a URL
+      // fragment is user-controlled and never establishes recovery ownership.
+      if (event === "PASSWORD_RECOVERY") setRecoveryUserId(session?.user.id ?? null);
+      else if (event === "SIGNED_OUT") setRecoveryUserId(null);
+      else setRecoveryUserId((current) => (current === session?.user.id ? current : null));
+      if (
+        (["SIGNED_IN", "SIGNED_OUT"].includes(event) && changedIdentity) ||
+        ["USER_UPDATED", "PASSWORD_RECOVERY"].includes(event)
+      ) {
         // Avoid calling Auth again while Supabase holds its auth callback lock.
-        setTimeout(() => setRevision((current) => current + 1), 0);
+        const timer = setTimeout(() => {
+          timers.delete(timer);
+          setRevision((current) => current + 1);
+        }, 0);
+        timers.add(timer);
       }
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      data.subscription.unsubscribe();
+      for (const timer of timers) clearTimeout(timer);
+    };
   }, []);
 
   return (
-    <AuthState.Provider value={{ revision, recovery, callbackError }}>
+    <AuthState.Provider
+      value={{ revision, recovery: recoveryUserId !== null, recoveryUserId, callbackError }}
+    >
       {callbackError ? (
         <p
           role="alert"

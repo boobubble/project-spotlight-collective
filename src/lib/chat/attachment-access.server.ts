@@ -19,12 +19,8 @@ export async function canReadAttachment(actor: Actor, path: string): Promise<boo
 
 export async function removeUnassociatedUpload(actor: Actor, path: string): Promise<boolean> {
   if (actor.kind !== "user" || !ownsAttachmentPath(path, actor.userId)) return false;
-  const { data, error } = await supabaseAdmin
-    .from("chat_attachments")
-    .select("id")
-    .eq("storage_path", path)
-    .limit(1);
-  if (error || data?.length) return false;
-  const removed = await supabaseAdmin.storage.from(ATTACHMENT_BUCKET).remove([path]);
-  return !removed.error;
+  // A separate metadata check and Storage delete race with message association.
+  // Keep orphan bytes rather than deleting a possibly sent image. Atomic cleanup
+  // requires separately authorized shared infrastructure, not a local mutex.
+  return false;
 }

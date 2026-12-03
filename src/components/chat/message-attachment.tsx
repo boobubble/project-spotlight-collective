@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Image as ImageIcon, RotateCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,22 +10,35 @@ export function MessageAttachment({ attachment }: { attachment: ChatAttachment }
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+  useEffect(() => {
+    const lifecycle = generation;
+    lifecycle.current++;
+    setUrl(null);
+    setError(null);
+    setBusy(false);
+    return () => {
+      lifecycle.current++;
+    };
+  }, [attachment.path]);
   useEffect(() => {
     if (!url) return;
     const timer = setTimeout(() => setUrl(null), 25_000);
     return () => clearTimeout(timer);
   }, [url]);
   async function open() {
+    const request = generation.current;
     setBusy(true);
     setError(null);
     try {
       const result = await getUrl({ data: { path: attachment.path } });
+      if (request !== generation.current) return;
       if (result.ok) setUrl(result.data.url);
       else setError(result.error);
     } catch {
-      setError("Image could not be loaded. Try again.");
+      if (request === generation.current) setError("Image could not be loaded. Try again.");
     } finally {
-      setBusy(false);
+      if (request === generation.current) setBusy(false);
     }
   }
   return (

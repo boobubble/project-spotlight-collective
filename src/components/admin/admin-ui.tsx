@@ -132,7 +132,13 @@ export function AdminFilterBar({ children }: { children?: ReactNode }) {
     <div className="flex flex-col gap-2 border-b bg-muted/20 p-3 sm:flex-row">
       <div className="relative min-w-0 flex-1">
         <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-        <Input placeholder="Search…" className="bg-background pl-9" />
+        <Input
+          aria-label="Search preview records"
+          placeholder="Search…"
+          disabled
+          title="Not connected — preview only"
+          className="bg-background pl-9"
+        />
       </div>
       {children}
     </div>

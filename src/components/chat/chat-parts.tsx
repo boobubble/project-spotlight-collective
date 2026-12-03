@@ -25,17 +25,17 @@ import type { UiMessage } from "@/hooks/use-yaarzo-chat";
 import { useChat } from "./chat-context";
 import { MessageActions, ProfileSettings } from "./chat-tools";
 import { MessageAttachment } from "./message-attachment";
+import { useAttachmentQueue } from "@/hooks/use-attachment-queue";
+import { DraftImages } from "./draft-images";
+import { useChatAuthState } from "./auth-state";
+import { nextScrollPosition, type ScrollSnapshot } from "@/lib/chat/scroll-anchor";
 import { useServerFn } from "@tanstack/react-start";
 import {
   discardChatAttachment,
   getChatAttachmentAvailability,
   uploadChatAttachment,
 } from "@/lib/chat/chat.functions";
-import {
-  ATTACHMENT_MAX_COUNT,
-  validateAttachment,
-  type UploadedAttachment,
-} from "@/lib/chat/attachments";
+import { ATTACHMENT_MAX_COUNT } from "@/lib/chat/attachments";
 
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase() || "YZ";
 
@@ -502,11 +502,41 @@ function MessageRow({ m }: { m: UiMessage }) {
 export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
   const { messages, me, meLoaded, target, hasOlder, loadingOlder, loadOlder } = useChat();
   const end = useRef<HTMLDivElement>(null);
+  const scroll = useRef<ScrollSnapshot>({
+    firstId: null,
+    lastId: null,
+    height: 0,
+    top: 0,
+    nearBottom: true,
+  });
   useEffect(() => {
-    // Modern browsers may return a Promise from scrollIntoView. It is not
-    // an effect cleanup function, so do not return that value to React.
-    end.current?.scrollIntoView({ block: "end" });
-  }, [messages.length]);
+    const main = end.current?.closest("main");
+    if (!main) {
+      end.current?.scrollIntoView({ block: "end" });
+      return;
+    }
+    const last = messages.at(-1);
+    const position = nextScrollPosition(scroll.current, {
+      firstId: messages[0]?.id ?? null,
+      lastId: last?.id ?? null,
+      height: main.scrollHeight,
+      ownPending:
+        last?.state === "pending" && last.senderUserId === (me.kind === "user" ? me.id : null),
+    });
+    if (position !== null) main.scrollTop = position;
+    const update = () => {
+      scroll.current = {
+        firstId: messages[0]?.id ?? null,
+        lastId: last?.id ?? null,
+        height: main.scrollHeight,
+        top: main.scrollTop,
+        nearBottom: main.scrollHeight - main.scrollTop - main.clientHeight < 80,
+      };
+    };
+    update();
+    main.addEventListener("scroll", update);
+    return () => main.removeEventListener("scroll", update);
+  }, [messages, me]);
 
   if (showDms && !target?.conversationId)
     return <p className="m-auto text-sm text-muted-foreground">Choose a conversation.</p>;
@@ -560,29 +590,31 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
 
 /* ---------- Composer ---------- */
 export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
-  const { me, target, sendMessage, error, notifyTyping, typing, reply, setReply } = useChat();
+  const { me, target, sendMessage, error, notifyTyping, typing, reply, setReply, canSend } =
+    useChat();
   const [text, setText] = useState("");
-  const [files, setFiles] = useState<UploadedAttachment[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [fileError, setFileError] = useState<string | null>(null);
   const [available, setAvailable] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const draft = useRef<UploadedAttachment[]>([]);
-  const generation = useRef(0);
+  const { revision } = useChatAuthState();
   const checkStorage = useServerFn(getChatAttachmentAvailability);
   const upload = useServerFn(uploadChatAttachment);
   const discard = useServerFn(discardChatAttachment);
-  const targetKey = `${me.kind === "none" ? "none" : me.id}:${target?.roomId ?? target?.conversationId ?? "none"}`;
+  const targetKey = `${revision}:${me.kind === "none" ? "none" : me.id}:${target?.roomId ?? target?.conversationId ?? "none"}`;
+  const queue = useAttachmentQueue({
+    scope: targetKey,
+    upload: async (file) => {
+      const data = new FormData();
+      data.set("file", file);
+      if (target?.roomId) data.set("roomId", target.roomId);
+      if (target?.conversationId) data.set("conversationId", target.conversationId);
+      return upload({ data });
+    },
+    discard: (path) => discard({ data: { path } }),
+  });
   useEffect(() => {
     let cancelled = false;
-    generation.current++;
-    setFiles([]);
     setText("");
-    setFileError(null);
     setAvailable(false);
-    const old = draft.current;
-    draft.current = [];
-    for (const file of old) void discard({ data: { path: file.path } }).catch(() => undefined);
     if (me.kind === "user")
       void checkStorage()
         .then((result) => {
@@ -591,103 +623,32 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         .catch(() => undefined);
     return () => {
       cancelled = true;
-      generation.current++;
-      for (const file of draft.current)
-        void discard({ data: { path: file.path } }).catch(() => undefined);
-      draft.current = [];
     };
-  }, [targetKey, me.kind, checkStorage, discard]);
-  async function selectFiles(selected: FileList | null) {
-    if (!selected || !target || uploading || me.kind !== "user") return;
-    const request = generation.current;
-    const chosen = Array.from(selected);
-    if (chosen.length + draft.current.length > ATTACHMENT_MAX_COUNT)
-      return setFileError("Attach up to four images per message.");
-    const invalid = chosen.map((file) => validateAttachment(file.type, file.size)).find(Boolean);
-    if (invalid) return setFileError(invalid);
-    setUploading(true);
-    setFileError(null);
-    try {
-      for (const file of chosen) {
-        if (request !== generation.current) break;
-        const data = new FormData();
-        data.set("file", file);
-        if (target.roomId) data.set("roomId", target.roomId);
-        if (target.conversationId) data.set("conversationId", target.conversationId);
-        const result = await upload({ data });
-        if (!result.ok) {
-          if (request === generation.current) setFileError(result.error);
-          break;
-        }
-        if (request !== generation.current) {
-          await discard({ data: { path: result.data.path } });
-          break;
-        }
-        draft.current = [...draft.current, result.data];
-        setFiles(draft.current);
-      }
-    } catch {
-      if (request === generation.current) setFileError("Image upload failed. Please try again.");
-    } finally {
-      setUploading(false);
-      if (fileInput.current) fileInput.current.value = "";
-    }
-  }
-  function removeFile(path: string) {
-    draft.current = draft.current.filter((file) => file.path !== path);
-    setFiles(draft.current);
-    void discard({ data: { path } })
-      .then((result) => {
-        if (!result.removed)
-          setFileError("Image could not be removed from storage. Please try again.");
-      })
-      .catch(() => setFileError("Image cleanup failed. Please try again."));
+  }, [targetKey, me.kind, checkStorage]);
+  function selectFiles(selected: FileList | null) {
+    if (!selected || !target || me.kind !== "user" || !available) return;
+    queue.add(Array.from(selected));
+    if (fileInput.current) fileInput.current.value = "";
   }
   const disabled =
-    !enabled || me.kind === "none" || !target || (!!target.conversationId && me.kind !== "user");
+    !enabled ||
+    me.kind === "none" ||
+    !target ||
+    (!!target.conversationId && (me.kind !== "user" || canSend === false));
   const submit = () => {
     const body = text.trim();
-    if ((!body && !files.length) || disabled || uploading) return;
-    const uploads = draft.current;
-    draft.current = [];
-    setFiles([]);
+    if ((!body && !queue.images.length) || disabled || queue.blocked) return;
+    const uploads = queue.take();
+    if (!uploads) return;
     setText("");
     void sendMessage(body, undefined, uploads);
   };
   return (
     <>
-      {files.length ? (
-        <div className="mx-auto mb-2 flex max-w-4xl flex-wrap gap-2">
-          {files.map((file, index) => (
-            <div key={file.path} className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Paperclip className="size-3" />
-              <span>
-                Image {index + 1} · {Math.ceil(file.size / 1024)} KB
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-6"
-                title="Remove image"
-                aria-label={`Remove image ${index + 1}`}
-                disabled={uploading}
-                onClick={() => removeFile(file.path)}
-              >
-                <X />
-              </Button>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {uploading ? (
-        <p role="status" className="mx-auto mb-1 max-w-4xl text-xs text-muted-foreground">
-          Uploading image…
-        </p>
-      ) : null}
-      {fileError ? (
+      <DraftImages images={queue.images} remove={queue.remove} retry={queue.retry} />
+      {queue.error ? (
         <p role="alert" className="mx-auto mb-1 max-w-4xl text-xs text-alert">
-          {fileError}
+          {queue.error}
         </p>
       ) : null}
       {reply ? (
@@ -734,8 +695,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
             disabled ||
             me.kind !== "user" ||
             !available ||
-            uploading ||
-            files.length >= ATTACHMENT_MAX_COUNT
+            queue.images.length >= ATTACHMENT_MAX_COUNT
           }
           aria-label="Attach a file"
           title={available ? "Attach an image" : "Private image storage is unavailable"}
@@ -780,7 +740,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         <Button
           type="submit"
           size="icon"
-          disabled={disabled || uploading || (!text.trim() && !files.length)}
+          disabled={disabled || queue.blocked || (!text.trim() && !queue.images.length)}
           aria-label="Send message"
           className="accent-button shrink-0"
         >

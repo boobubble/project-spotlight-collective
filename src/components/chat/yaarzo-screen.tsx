@@ -47,7 +47,13 @@ import {
 import { openChatDm } from "@/lib/chat/chat.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { RoomTools } from "@/components/chat/chat-tools";
+import { RoomManager } from "@/components/chat/room-manager";
 import { ChatSafety } from "@/components/chat/chat-safety";
+import { useNavigate } from "@tanstack/react-router";
+import { CommunityWorkspace } from "@/components/social/workspace";
+import { sectionLabels, type SocialSection } from "@/lib/social/contracts";
+import { useOperationFence } from "@/lib/chat/operation-fence";
+import { useChatAuthState } from "./auth-state";
 
 type NavItem = {
   label: string;
@@ -141,6 +147,10 @@ const primaryNavigation: NavItem[] = [
 ];
 
 const personalNavigation: NavItem[] = [
+  { label: "My Profile", icon: CircleUser, tone: "violet" },
+  { label: "Wallet & Rewards", icon: Trophy, tone: "amber" },
+  { label: "Communities", icon: Users, tone: "green" },
+  { label: "Games", icon: Compass, tone: "cyan" },
   { label: "Friend Requests", icon: Users, tone: "cyan" },
   { label: "Notifications", icon: Bell, tone: "pink" },
   { label: "Direct Messages", icon: Send, tone: "violet" },
@@ -254,6 +264,8 @@ function LeftSidebar({
           />
           <Input
             aria-label="Search Yaarzo"
+            disabled
+            title="Search is not connected yet"
             placeholder="Search rooms, users, posts…"
             className="h-8 border-sidebar-border bg-background/55 pl-8 text-[10px]"
           />
@@ -353,14 +365,16 @@ function EmptyChat({
   active,
   controls,
   openingDm,
+  entryId,
 }: {
   active: string;
   controls: PanelControls;
   openingDm: boolean;
+  entryId?: string | undefined;
 }) {
   const { target, connection, me, realtime } = useChat();
   const isDm = active === "Direct Messages";
-  const isChat = active === "Chatrooms" || active === "Home" || isDm;
+  const isChat = active === "Chatrooms" || isDm;
   const iconBtn =
     "size-8 text-muted-foreground data-[on=true]:bg-secondary data-[on=true]:text-primary";
   return (
@@ -381,7 +395,15 @@ function EmptyChat({
           <div className="flex items-center gap-2">
             <span className="size-2 shrink-0 rounded-full bg-success shadow-brand" />
             <h1 className="truncate text-[13px] font-extrabold text-foreground">
-              {isChat ? (target?.title ?? (isDm ? "Direct Messages" : "Community Chat")) : active}
+              {isChat
+                ? isDm
+                  ? target?.conversationId
+                    ? target.title
+                    : "Direct Messages"
+                  : target?.roomId
+                    ? target.title
+                    : "Community Chat"
+                : active}
             </h1>
           </div>
           <p className="mt-1 truncate text-[11px] text-muted-foreground lg:text-xs">
@@ -397,8 +419,13 @@ function EmptyChat({
           </p>
         </div>
         <div className="flex items-center gap-0.5">
-          <RoomTools />
-          <ChatSafety />
+          {isChat ? (
+            <>
+              <RoomTools />
+              {me.kind === "user" && target?.roomId ? <RoomManager roomId={target.roomId} /> : null}
+              <ChatSafety />
+            </>
+          ) : null}
           <Button
             variant="ghost"
             size="icon"
@@ -439,57 +466,78 @@ function EmptyChat({
         </div>
       </header>
 
-      <div className="flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-card/70 px-3 scrollbar-none">
-        <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-highlight">
-          {isDm ? <Send className="size-3.5" /> : <MessageCircle className="size-3.5" />}{" "}
-          {isDm ? "Chats" : "Rooms"}
-        </span>
-        <RoomChips showDms={isDm} />
-      </div>
+      {isChat ? (
+        <div className="flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-card/70 px-3 scrollbar-none">
+          <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-highlight">
+            {isDm ? <Send className="size-3.5" /> : <MessageCircle className="size-3.5" />}{" "}
+            {isDm ? "Chats" : "Rooms"}
+          </span>
+          <RoomChips showDms={isDm} />
+        </div>
+      ) : null}
 
       <main
-        className={`chat-canvas flex min-h-0 flex-1 overflow-y-auto ${isChat ? "px-2 py-3 sm:px-4" : "items-center justify-center px-6 py-10"}`}
+        className={`chat-canvas flex min-h-0 flex-1 overflow-y-auto ${isChat ? "px-2 py-3 sm:px-4" : ""}`}
       >
         {isChat ? (
           <ChatFeed showDms={isDm} />
         ) : (
-          <div className="empty-state max-w-xs text-center">
-            <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-xl border border-primary/45 bg-primary/10 text-primary shadow-brand">
-              <HeartHandshake className="size-6" />
-            </div>
-            <h2 className="text-base font-extrabold text-foreground">{`${active} is coming to Yaarzo`}</h2>
-            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
-              This is a navigation preview only. No data or activity is being created for this
-              section.
-            </p>
-          </div>
+          <CommunityWorkspace
+            section={
+              Object.entries(sectionLabels).find(([, label]) => label === active)?.[0] ?? "home"
+            }
+            entryId={entryId}
+          />
         )}
       </main>
 
-      <footer className="premium-panel shrink-0 border-t border-border bg-card/90 p-2.5">
-        <ChatComposer enabled={!openingDm && isChat && (!isDm || !!target?.conversationId)} />
-      </footer>
+      {isChat ? (
+        <footer className="premium-panel shrink-0 border-t border-border bg-card/90 p-2.5">
+          <ChatComposer enabled={!openingDm && isChat && (!isDm || !!target?.conversationId)} />
+        </footer>
+      ) : null}
     </div>
   );
 }
 
-export function YaarzoChat() {
+export function YaarzoChat({
+  initialSection,
+  entryId,
+}: { initialSection?: string | undefined; entryId?: string | undefined } = {}) {
   return (
     <ChatProvider>
-      <YaarzoChatScreen />
+      <YaarzoChatScreen initialSection={initialSection} entryId={entryId} />
     </ChatProvider>
   );
 }
 
-function YaarzoChatScreen() {
+function YaarzoChatScreen({
+  initialSection,
+  entryId,
+}: {
+  initialSection?: string | undefined;
+  entryId?: string | undefined;
+}) {
   const chat = useChat();
+  const navigate = useNavigate();
   const openDmFn = useServerFn(openChatDm);
   const [openingDm, setOpeningDm] = useState(false);
-  const [active, setActive] = useState("Chatrooms");
+  const [active, setActive] = useState(initialSection ?? "Chatrooms");
+  const { revision } = useChatAuthState();
+  const dmFence = useOperationFence(
+    `${revision}:${chat.me.kind === "none" ? "none" : chat.me.id}:${active}:${chat.target?.roomId}:${chat.target?.conversationId}`,
+  );
   useEffect(() => {
+    setOpeningDm(false);
+  }, [dmFence]);
+  useEffect(() => {
+    setActive(initialSection ?? "Chatrooms");
+  }, [initialSection]);
+  useEffect(() => {
+    if (initialSection) return;
     if (chat.target?.conversationId) setActive("Direct Messages");
     else if (chat.target?.roomId) setActive("Chatrooms");
-  }, [chat.target]);
+  }, [chat.target, initialSection]);
   const [leftOpen, setLeftOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [navDesktop, setNavDesktop] = useState(true);
@@ -630,24 +678,31 @@ function YaarzoChatScreen() {
 
   const openDm = async (userId: string, name: string) => {
     setOpeningDm(true);
+    const current = dmFence.capture();
     try {
       const r = await openDmFn({ data: { userId } });
+      if (!current()) return;
       if (!r.ok) return chat.setError(r.error);
       chat.setTarget({ roomId: null, conversationId: r.data.conversationId, title: name });
       setActive("Direct Messages");
       if (!isDesktop) closeDrawers();
-      await chat.refreshMe();
+      await chat.refreshChatData();
     } catch {
-      chat.setError("Conversation couldn't be opened. Please try again.");
+      if (current()) chat.setError("Conversation couldn't be opened. Please try again.");
     } finally {
-      setOpeningDm(false);
+      if (current()) setOpeningDm(false);
     }
   };
 
   const selectNavigationWithChat = (label: string) => {
     selectNavigation(label);
-    if ((label === "Chatrooms" || label === "Home") && chat.target?.conversationId)
-      chat.setTarget(null);
+    const socialSection = Object.entries(sectionLabels).find(
+      ([, value]) => value === label,
+    )?.[0] as SocialSection | undefined;
+    if (socialSection)
+      void navigate({ to: "/social/$section", params: { section: socialSection }, search: {} });
+    else if (initialSection) void navigate({ to: "/" });
+    if (label === "Chatrooms" && chat.target?.conversationId) chat.setTarget(null);
   };
 
   const sidebarProps = {
@@ -670,10 +725,10 @@ function YaarzoChatScreen() {
         ) : null}
 
         <section className="flex min-w-0 flex-1 flex-col bg-background">
-          <EmptyChat active={active} controls={controls} openingDm={openingDm} />
+          <EmptyChat active={active} controls={controls} openingDm={openingDm} entryId={entryId} />
         </section>
 
-        {showMembersInline ? (
+        {showMembersInline && !initialSection ? (
           <MembersPanel onClose={() => setMembersDesktop(false)} onOpenDm={openDm} />
         ) : null}
         {showProfileInline && profile ? <ProfilePanel onClose={() => setProfile(false)} /> : null}

@@ -1,0 +1,33 @@
+-- ONLY for a disposable local database, never a hosted project.
+DO $$BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN;END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN;END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS;END IF;
+END$$;
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+GRANT USAGE ON SCHEMA public,auth TO anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated,service_role;
+CREATE TABLE public.profiles(id uuid PRIMARY KEY,display_name text NOT NULL,username text,bio text,avatar_url text,gender text);
+CREATE TABLE public.fixture_roles(user_id uuid,role text);
+CREATE FUNCTION public.current_user_has_role(_role text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT EXISTS(SELECT 1 FROM fixture_roles WHERE user_id=auth.uid() AND role=_role) $$;
+CREATE FUNCTION public.chat_is_staff() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT public.current_user_has_role('admin') $$;
+CREATE TABLE public.chat_rooms(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),name text NOT NULL,description text,topic text,owner_id uuid REFERENCES public.profiles(id),visibility text NOT NULL DEFAULT 'public',archived_at timestamptz,is_lobby boolean NOT NULL DEFAULT false,updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TYPE public.app_role AS ENUM('admin','moderator','user');
+CREATE TABLE public.user_roles(user_id uuid,role public.app_role,UNIQUE(user_id,role));
+CREATE TABLE public.chat_room_members(room_id uuid,user_id uuid,role text NOT NULL DEFAULT 'member',joined_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.chat_conversation_members(conversation_id uuid,user_id uuid);
+CREATE FUNCTION public.chat_can_read_room(_room_id uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT EXISTS(SELECT 1 FROM public.chat_room_members WHERE room_id=_room_id AND user_id=auth.uid()) $$;
+CREATE FUNCTION public.chat_is_conversation_member(_conversation_id uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT EXISTS(SELECT 1 FROM public.chat_conversation_members WHERE conversation_id=_conversation_id AND user_id=auth.uid()) $$;
+CREATE SCHEMA chat_private;
+CREATE FUNCTION chat_private.is_restricted(text,uuid,uuid,uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
+GRANT SELECT ON public.profiles,public.chat_room_members,public.chat_conversation_members TO authenticated;
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+CREATE POLICY fixture_profile_visibility ON public.profiles FOR SELECT TO authenticated USING (id=auth.uid() OR public.current_user_has_role('admin') OR EXISTS(SELECT 1 FROM public.chat_room_members m WHERE m.user_id=profiles.id AND public.chat_can_read_room(m.room_id)));
+CREATE SCHEMA storage;
+CREATE TABLE storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),bucket_id text,name text);
+GRANT SELECT,INSERT ON storage.objects TO authenticated;
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+CREATE TABLE public.chat_messages(id uuid PRIMARY KEY,deleted_at timestamptz);
+CREATE TABLE public.chat_attachments(message_id uuid,storage_path text);
+GRANT SELECT ON public.chat_messages,public.chat_attachments TO authenticated;

@@ -47,3 +47,9 @@
 - [ ] Audit session/realtime races and failure handling; preserve polling and server-derived identity
 - [ ] Verify confirmed account state without repeating signup; test normal/admin/moderator paths only with existing permissions
 - [ ] Run full tests, live regressions, lint and automatic preview verification; consolidate final audit and remaining infrastructure dependencies
+
+## Yaarzo 2.0 import (request2720)
+- [x] Import newer archive code (social modules, room management, chat safety fences, image queue); 81 tests pass, build OK
+- [ ] Apply reviewed proposals in db/proposals (01 social, 02 attachment policies, 03 room management, 04 admin catalog, 05 global roles) — needs your approval
+- [ ] Create private chat-attachments bucket — needs approval
+- [ ] Wallet/payments, Live Arena/Games providers — need approved data model / provider

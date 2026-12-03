@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chatErrorMessage } from "./chat-errors";
+import { acknowledgeMutation } from "./mutation-ack";
+import { attachmentBrowserUrl } from "./attachment-url";
 import {
   ATTACHMENT_BUCKET,
   ATTACHMENT_MAX_COUNT,
@@ -238,8 +240,7 @@ export const getChatAttachmentUrl = createServerFn({ method: "GET" })
     const browserBase = import.meta.env["VITE_SUPABASE_URL"];
     if (signed.error || !signed.data?.signedUrl || !browserBase)
       return fail("Image unavailable. Please try again.");
-    const url = new URL(signed.data.signedUrl);
-    return { ok: true, data: { url: new URL(url.pathname + url.search, browserBase).href } };
+    return { ok: true, data: { url: attachmentBrowserUrl(signed.data.signedUrl, browserBase) } };
   });
 
 export const guestJoin = createServerFn({ method: "POST" })
@@ -282,8 +283,10 @@ export const guestJoin = createServerFn({ method: "POST" })
 export const guestLeave = createServerFn({ method: "POST" }).handler(async () => {
   const { getCookie } = await import("@tanstack/react-start/server");
   const token = getCookie(GUEST_COOKIE);
-  if (token && /^[0-9a-f]{64}$/.test(token))
-    await rpc("chat_revoke_guest_session", { _token_hash: await sha256Hex(token) });
+  if (token && /^[0-9a-f]{64}$/.test(token)) {
+    const result = await rpc("chat_revoke_guest_session", { _token_hash: await sha256Hex(token) });
+    if (!result.ok) return fail("Sign-out failed. Please retry.");
+  }
   deleteCookie(GUEST_COOKIE, { path: "/", secure: true, sameSite: "none" });
   return { ok: true as const };
 });
@@ -383,8 +386,28 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       _attachments: data.attachmentPaths.map((storage_path) => ({ storage_path })),
     });
     if (!r.ok) return friendly(r);
-    const [msg] = await withReactions([r.data], a.userId);
-    if (!msg) return fail(chatErrorMessage(null));
+    const row = r.data;
+    const persisted: ChatMessage = {
+      id: row.id,
+      seq: Number(row.seq),
+      senderUserId: row.sender_user_id,
+      senderGuestId: row.sender_guest_id,
+      senderName: row.sender_name,
+      senderAvatarUrl: row.sender_avatar_url,
+      body: row.deleted_at ? null : row.body,
+      kind: row.kind,
+      replyToId: row.reply_to_id,
+      createdAt: row.created_at,
+      editedAt: row.edited_at,
+      deletedAt: row.deleted_at,
+      clientMessageId: row.client_message_id,
+      reactions: [],
+      attachments: data.attachmentPaths.map((path) => ({ id: path, path, mime: "", size: 0 })),
+    };
+    const msg = await acknowledgeMutation(persisted, async () => {
+      const [enriched] = await withReactions([row], a.userId);
+      return enriched ?? persisted;
+    });
     return { ok: true, data: msg };
   });
 
@@ -527,46 +550,55 @@ export const listChatConversations = createServerFn({ method: "GET" }).handler(
   async (): Promise<Result<ChatConversation[]>> => {
     const a = await resolveActor();
     if (a.kind !== "user") return { ok: true, data: [] };
-    const { data: mine } = await supabaseAdmin
+    const { data: mine, error: membershipError } = await supabaseAdmin
       .from("chat_conversation_members")
       .select("conversation_id")
       .eq("user_id", a.userId)
       .is("hidden_at", null);
+    if (membershipError) return fail("Conversations are unavailable. Please try again.");
     const ids = (mine ?? []).map((m) => m.conversation_id);
     if (!ids.length) return { ok: true, data: [] };
-    const [{ data: others }, { data: convs }] = await Promise.all([
-      supabaseAdmin
-        .from("chat_conversation_members")
-        .select("conversation_id,user_id")
-        .in("conversation_id", ids)
-        .neq("user_id", a.userId),
-      supabaseAdmin.from("chat_conversations").select("id,last_message_at").in("id", ids),
-    ]);
+    const [{ data: others, error: othersError }, { data: convs, error: conversationsError }] =
+      await Promise.all([
+        supabaseAdmin
+          .from("chat_conversation_members")
+          .select("conversation_id,user_id")
+          .in("conversation_id", ids)
+          .neq("user_id", a.userId),
+        supabaseAdmin.from("chat_conversations").select("id,last_message_at").in("id", ids),
+      ]);
+    if (othersError || conversationsError)
+      return fail("Conversations are unavailable. Please try again.");
     const otherIds = [...new Set((others ?? []).map((o) => o.user_id))];
-    const { data: profiles } = otherIds.length
+    const { data: profiles, error: profilesError } = otherIds.length
       ? await supabaseAdmin.from("profiles").select("id,display_name").in("id", otherIds)
-      : { data: [] as { id: string; display_name: string }[] };
+      : { data: [] as { id: string; display_name: string }[], error: null };
+    if (profilesError) return fail("Conversation profiles are unavailable. Please try again.");
     const names = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
     const last = new Map((convs ?? []).map((c) => [c.id, c.last_message_at]));
-    const { data: pointers } = await supabaseAdmin
+    const { data: pointers, error: pointersError } = await supabaseAdmin
       .from("chat_read_pointers")
       .select("conversation_id,last_read_seq")
       .eq("user_id", a.userId)
       .in("conversation_id", ids);
+    if (pointersError) return fail("Unread counts are unavailable. Please try again.");
     const readSeq = new Map((pointers ?? []).map((p) => [p.conversation_id, p.last_read_seq]));
     const unread = new Map<string, number>();
+    let countFailed = false;
     await Promise.all(
       ids.map(async (id) => {
-        const { count } = await supabaseAdmin
+        const { count, error: countError } = await supabaseAdmin
           .from("chat_messages")
           .select("id", { count: "exact", head: true })
           .eq("conversation_id", id)
           .neq("sender_user_id", a.userId)
           .gt("seq", readSeq.get(id) ?? 0)
           .is("deleted_at", null);
+        if (countError) countFailed = true;
         unread.set(id, count ?? 0);
       }),
     );
+    if (countFailed) return fail("Unread counts are unavailable. Please try again.");
     return {
       ok: true,
       data: (others ?? [])
@@ -663,13 +695,28 @@ export const createChatRoom = createServerFn({ method: "POST" })
 
 export const getChatPermissions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid().nullable() }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        roomId: z.string().uuid().nullable(),
+        conversationId: z.string().uuid().nullable().optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ context, data }) => {
     const staff = await context.supabase.rpc("chat_is_staff");
     const room = data.roomId
       ? await context.supabase.rpc("chat_can_moderate_room", { _room_id: data.roomId })
       : null;
-    return { canModerate: staff.data === true || room?.data === true };
+    const sendPermission = data.conversationId
+      ? await context.supabase.rpc("chat_can_send_typing", { _topic: `dm:${data.conversationId}` })
+      : null;
+    if (staff.error || room?.error || sendPermission?.error)
+      throw new Error("Chat permissions could not be checked.");
+    return {
+      canModerate: staff.data === true || room?.data === true,
+      canSend: data.conversationId ? sendPermission?.data === true : true,
+    };
   });
 
 export const moderateChat = createServerFn({ method: "POST" })
@@ -774,6 +821,8 @@ export const getChatUserSettings = createServerFn({ method: "GET" })
         .eq("id", true)
         .single(),
     ]);
+    if (settings.error || blocks.error || config.error || defaults.error)
+      throw new Error("Privacy settings are unavailable. Please try again.");
     return {
       privacy: settings.data?.dm_privacy ?? defaults.data?.dm_default_privacy ?? "everyone",
       allowNobody: defaults.data?.dm_allow_nobody_option === true,
@@ -852,6 +901,8 @@ export const listChatSafety = createServerFn({ method: "GET" })
         .limit(50),
       logs,
     ]);
+    if (staff.error || reports.error || actions.error)
+      throw new Error("Moderation records could not be loaded. Please retry.");
     return {
       isStaff: staff.data === true,
       reports: reports.data ?? [],

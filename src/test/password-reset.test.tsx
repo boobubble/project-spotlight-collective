@@ -9,7 +9,12 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/components/chat/auth-state", () => ({
-  useChatAuthState: () => ({ recovery: state.recovery, revision: 0, callbackError: false }),
+  useChatAuthState: () => ({
+    recovery: state.recovery,
+    recoveryUserId: "verified-user",
+    revision: 0,
+    callbackError: false,
+  }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -68,6 +73,16 @@ describe("password reset form", () => {
       expect(state.updateUser).toHaveBeenCalledWith({ password: "SafeNewPassword42" }),
     );
     await waitFor(() => expect(state.signOut).toHaveBeenCalledOnce());
+  });
+
+  it("rejects a different account from the provider recovery event", async () => {
+    state.getUser.mockResolvedValue({ data: { user: { id: "other-user" } }, error: null });
+    const Page = Route.options.component;
+    if (!Page) throw new Error("Missing recovery page");
+    render(<Page />);
+    await waitFor(() => expect(state.getUser).toHaveBeenCalled());
+    expect(screen.queryByLabelText("New password")).toBeNull();
+    expect(state.updateUser).not.toHaveBeenCalled();
   });
 
   it("does not submit mismatched passwords", async () => {

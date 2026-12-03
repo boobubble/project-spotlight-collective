@@ -62,10 +62,10 @@ describe("attachment authorization", () => {
     expect(await removeUnassociatedUpload(user, path)).toBe(false);
     expect(mocks.remove).not.toHaveBeenCalled();
   });
-  it("only removes an unassociated upload owned by the verified user", async () => {
+  it("retains owned draft bytes until cleanup can be serialized with association", async () => {
     mocks.query.mockResolvedValue({ data: [], error: null });
     mocks.remove.mockResolvedValue({ error: null });
-    expect(await removeUnassociatedUpload(user, path)).toBe(true);
-    expect(mocks.remove).toHaveBeenCalledWith([path]);
+    expect(await removeUnassociatedUpload(user, path)).toBe(false);
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 });

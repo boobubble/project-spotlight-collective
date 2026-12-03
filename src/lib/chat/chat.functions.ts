@@ -235,7 +235,7 @@ export const getChatAttachmentUrl = createServerFn({ method: "GET" })
     const signed = await supabaseAdmin.storage
       .from(ATTACHMENT_BUCKET)
       .createSignedUrl(data.path, 30);
-    const browserBase = import.meta.env.VITE_SUPABASE_URL;
+    const browserBase = import.meta.env["VITE_SUPABASE_URL"];
     if (signed.error || !signed.data?.signedUrl || !browserBase)
       return fail("Image unavailable. Please try again.");
     const url = new URL(signed.data.signedUrl);

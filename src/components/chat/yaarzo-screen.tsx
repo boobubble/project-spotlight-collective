@@ -150,7 +150,6 @@ const personalNavigation: NavItem[] = [
   { label: "My Profile", icon: CircleUser, tone: "violet" },
   { label: "Wallet & Rewards", icon: Trophy, tone: "amber" },
   { label: "Communities", icon: Users, tone: "green" },
-  { label: "Games", icon: Compass, tone: "cyan" },
   { label: "Friend Requests", icon: Users, tone: "cyan" },
   { label: "Notifications", icon: Bell, tone: "pink" },
   { label: "Direct Messages", icon: Send, tone: "violet" },

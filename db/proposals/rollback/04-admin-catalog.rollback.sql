@@ -3,7 +3,7 @@
 -- this script's replay and rate-limit checks read social_requests and social_rate_windows,
 -- which the 01 rollback removes.
 -- DATA LOSS: yaarzo_admin_catalog_records holds every saved catalog row, including the rows
--- created by the game and live-stream configuration. Export it first; see README.md
+-- created by the live-stream configuration. Export it first; see README.md
 -- "Recovery / rollback". After rollback the admin catalog screens have no data to show.
 -- This script never touches chat_rooms, chat_room_members, profiles, user_roles, the app_role
 -- type, Auth, Realtime or Storage.

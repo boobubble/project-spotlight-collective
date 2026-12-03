@@ -116,7 +116,7 @@ CREATE TRIGGER social_configuration_updated BEFORE UPDATE ON public.social_confi
 CREATE TRIGGER social_community_role_updated BEFORE UPDATE ON public.social_community_roles FOR EACH ROW EXECUTE FUNCTION public.social_touch_updated();
 
 CREATE FUNCTION public.social_validate_entry() RETURNS trigger LANGUAGE plpgsql SET search_path=public,pg_temp AS $$BEGIN
- IF NEW.kind NOT IN('post','poem','confession','competition','community','live','announcement','game') OR NEW.status NOT IN('draft','pending','published','closed') OR length(NEW.title)>160 OR length(btrim(NEW.body)) NOT BETWEEN 1 AND 5000 OR length(NEW.category)>40 OR length(NEW.language)>40 THEN RAISE EXCEPTION 'invalid_content';END IF;
+ IF NEW.kind NOT IN('post','poem','confession','competition','community','live','announcement') OR NEW.status NOT IN('draft','pending','published','closed') OR length(NEW.title)>160 OR length(btrim(NEW.body)) NOT BETWEEN 1 AND 5000 OR length(NEW.category)>40 OR length(NEW.language)>40 THEN RAISE EXCEPTION 'invalid_content';END IF;
  IF NEW.parent_id IS NOT NULL AND NEW.parent_id=NEW.id THEN RAISE EXCEPTION 'invalid_parent';END IF;
  IF NEW.parent_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.social_entries p WHERE p.id=NEW.parent_id AND p.kind='competition' AND NEW.kind='post' AND NEW.community_id IS NOT DISTINCT FROM p.community_id) THEN RAISE EXCEPTION 'invalid_parent';END IF;
  IF NEW.community_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.social_entries c WHERE c.id=NEW.community_id AND c.kind='community' AND c.id<>NEW.id) THEN RAISE EXCEPTION 'invalid_community';END IF;
@@ -149,7 +149,7 @@ BEGIN
  IF _uid IS NULL OR _request IS NULL OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=_uid) THEN RAISE EXCEPTION 'unauthorized';END IF;
  IF chat_private.is_restricted('ban',_uid,NULL,NULL) THEN RAISE EXCEPTION 'restricted';END IF;
  IF _action NOT IN('create','edit','delete','like','bookmark','comment','delete-comment','report','friend-request','friend-accept','friend-reject','friend-cancel','friend-remove','join','leave','submit','vote','mark-read','preferences','publish','close','calculate-results','adjust-wallet','adjust-xp','announce','configure','member-role','remove-member','transfer-community') THEN RAISE EXCEPTION 'invalid_action';END IF;
- IF (_action IN('publish','close','calculate-results','adjust-wallet','adjust-xp','announce','configure') OR (_action='create' AND _kind IN('competition','announcement','game','live'))) AND (public.current_user_has_role('admin') IS NOT TRUE) THEN RAISE EXCEPTION 'forbidden';END IF;
+ IF (_action IN('publish','close','calculate-results','adjust-wallet','adjust-xp','announce','configure') OR (_action='create' AND _kind IN('competition','announcement','live'))) AND (public.current_user_has_role('admin') IS NOT TRUE) THEN RAISE EXCEPTION 'forbidden';END IF;
  IF EXISTS(SELECT 1 FROM public.social_configuration WHERE key='maintenance' AND value) AND (public.current_user_has_role('admin') IS NOT TRUE) THEN RAISE EXCEPTION 'maintenance';END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('social_actor:'||_uid,0));
  SELECT * INTO _stored FROM public.social_requests WHERE actor_id=_uid AND request_id=_request;
@@ -161,7 +161,7 @@ BEGIN
   SELECT * INTO _entry FROM public.social_entries WHERE id=_id FOR UPDATE;
   IF NOT FOUND OR NOT public.social_can_read_entry(_id) THEN RAISE EXCEPTION 'content_not_found';END IF;
  END IF;
- _feature:=CASE coalesce(_entry.kind,_kind) WHEN 'post' THEN 'feed' WHEN 'poem' THEN 'poetry' WHEN 'confession' THEN 'confessions' WHEN 'competition' THEN 'competitions' WHEN 'community' THEN 'communities' WHEN 'live' THEN 'live' WHEN 'game' THEN 'games' ELSE NULL END;
+ _feature:=CASE coalesce(_entry.kind,_kind) WHEN 'post' THEN 'feed' WHEN 'poem' THEN 'poetry' WHEN 'confession' THEN 'confessions' WHEN 'competition' THEN 'competitions' WHEN 'community' THEN 'communities' WHEN 'live' THEN 'live' ELSE NULL END;
  IF (public.current_user_has_role('admin') IS NOT TRUE) AND EXISTS(SELECT 1 FROM public.social_configuration WHERE key=_feature AND value=false) THEN RAISE EXCEPTION 'feature_disabled';END IF;
  IF _action IN('create','announce') THEN
   IF _action='announce' THEN _kind:='announcement';END IF;
@@ -251,7 +251,7 @@ BEGIN
   INSERT INTO public.social_preferences VALUES(_uid,_payload->'preferences',now()) ON CONFLICT(user_id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=now();
  ELSIF _action='configure' THEN
   IF jsonb_typeof(_payload->'preferences') IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'invalid_configuration';END IF;
-  FOR _k,_v IN SELECT * FROM jsonb_each(_payload->'preferences') LOOP IF _k NOT IN('feed','poetry','confessions','competitions','communities','live','games','maintenance') OR jsonb_typeof(_v)<>'boolean' THEN RAISE EXCEPTION 'invalid_configuration';END IF;INSERT INTO public.social_configuration VALUES(_k,(_v::text)::boolean,now(),_uid) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=now(),updated_by=_uid;END LOOP;
+  FOR _k,_v IN SELECT * FROM jsonb_each(_payload->'preferences') LOOP IF _k NOT IN('feed','poetry','confessions','competitions','communities','live','maintenance') OR jsonb_typeof(_v)<>'boolean' THEN RAISE EXCEPTION 'invalid_configuration';END IF;INSERT INTO public.social_configuration VALUES(_k,(_v::text)::boolean,now(),_uid) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=now(),updated_by=_uid;END LOOP;
  END IF;
  _result:=jsonb_build_object('id',coalesce(_submission,_id),'saved',true);
  INSERT INTO public.social_requests VALUES(_uid,_request,md5(_payload::text||_action),_result,now());
@@ -273,14 +273,14 @@ GRANT EXECUTE ON FUNCTION public.social_entry_dto(public.social_entries) TO auth
 CREATE FUNCTION public.social_page(_section text,_search text DEFAULT '',_page int DEFAULT 0,_filter text DEFAULT 'all',_entry_id uuid DEFAULT NULL,_period text DEFAULT 'all',_admin boolean DEFAULT false) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=public,pg_temp AS $$
 DECLARE _uid uuid:=auth.uid();_kind text;_entries jsonb:='[]';_profiles jsonb:='[]';_topics jsonb:='[]';_profile_more boolean:=false;_members jsonb:='[]';_comments jsonb:='[]';_notifications jsonb:='[]';_transactions jsonb:='[]';_preferences jsonb:='{}';_stats jsonb:='{}';_balance bigint;_xp bigint;_since timestamptz;_more boolean:=false;
 BEGIN
- IF _section IS NULL OR _search IS NULL OR _page IS NULL OR _filter IS NULL OR _period IS NULL OR _admin IS NULL OR _section NOT IN('home','feed','trending','poetry','confessions','competitions','communities','live-arena','radio','games','profile','find-friends','friend-requests','leaderboard','notifications','wallet','rewards','levels','users','profiles','features','settings') OR _period NOT IN('all','week','month') THEN RAISE EXCEPTION 'invalid_page';END IF;
+ IF _section IS NULL OR _search IS NULL OR _page IS NULL OR _filter IS NULL OR _period IS NULL OR _admin IS NULL OR _section NOT IN('home','feed','trending','poetry','confessions','competitions','communities','live-arena','radio','profile','find-friends','friend-requests','leaderboard','notifications','wallet','rewards','levels','users','profiles','features','settings') OR _period NOT IN('all','week','month') THEN RAISE EXCEPTION 'invalid_page';END IF;
  IF _section IN('radio','rewards','levels','users','profiles','features','settings') AND (NOT _admin OR (public.current_user_has_role('admin') IS NOT TRUE)) THEN RAISE EXCEPTION 'forbidden';END IF;
  IF _uid IS NULL OR _page<0 OR _page>10000 OR length(_search)>100 THEN RAISE EXCEPTION 'unauthorized';END IF;
  IF _admin AND (public.current_user_has_role('admin') IS NOT TRUE) THEN RAISE EXCEPTION 'forbidden';END IF;
  IF public.social_caller_banned() THEN RAISE EXCEPTION 'restricted';END IF;
  IF (public.current_user_has_role('admin') IS NOT TRUE) AND (public.social_flag(CASE _section WHEN 'trending' THEN 'feed' WHEN 'live-arena' THEN 'live' ELSE _section END) IS FALSE OR public.social_flag('maintenance') IS TRUE) THEN RAISE EXCEPTION 'feature_disabled';END IF;
  _since:=CASE WHEN _period='week' THEN now()-interval '7 days' WHEN _period='month' THEN now()-interval '30 days' ELSE '-infinity'::timestamptz END;
- _kind:=CASE _section WHEN 'feed' THEN 'post' WHEN 'trending' THEN 'post' WHEN 'poetry' THEN 'poem' WHEN 'confessions' THEN 'confession' WHEN 'competitions' THEN 'competition' WHEN 'communities' THEN 'community' WHEN 'live-arena' THEN 'live' WHEN 'radio' THEN 'live' WHEN 'games' THEN 'game' ELSE NULL END;
+ _kind:=CASE _section WHEN 'feed' THEN 'post' WHEN 'trending' THEN 'post' WHEN 'poetry' THEN 'poem' WHEN 'confessions' THEN 'confession' WHEN 'competitions' THEN 'competition' WHEN 'communities' THEN 'community' WHEN 'live-arena' THEN 'live' WHEN 'radio' THEN 'live' ELSE NULL END;
  IF _entry_id IS NOT NULL AND (_kind IS NULL OR NOT EXISTS(SELECT 1 FROM public.social_entries e WHERE e.id=_entry_id AND e.kind=_kind AND e.parent_id IS NULL)) THEN RAISE EXCEPTION 'detail_unavailable';END IF;
  IF _kind IS NOT NULL OR _entry_id IS NOT NULL OR _section='home' THEN
  SELECT coalesce(jsonb_agg(public.social_entry_dto(t::public.social_entries)),'[]'),count(*)>30 INTO _entries,_more FROM(SELECT e.* FROM public.social_entries e WHERE (_entry_id IS NOT NULL AND (e.id=_entry_id OR (_kind='competition' AND e.parent_id=_entry_id) OR (_kind='community' AND e.community_id=_entry_id)) OR _entry_id IS NULL AND (_kind IS NULL OR e.kind=_kind) AND e.parent_id IS NULL) AND (e.title ILIKE '%'||replace(replace(_search,'%',''),'_','')||'%' OR e.body ILIKE '%'||replace(replace(_search,'%',''),'_','')||'%' OR e.category ILIKE '%'||replace(replace(_search,'%',''),'_','')||'%') AND (_filter='all' OR _filter='mine' AND public.social_owns_entry(e.id) OR _admin AND e.status=_filter) AND e.created_at>=_since ORDER BY CASE WHEN _section='trending' THEN ((SELECT count(*) FROM public.social_interactions WHERE entry_id=e.id AND kind='like')+2*(SELECT count(*) FROM public.social_interactions WHERE entry_id=e.id AND kind='comment'))/power(greatest(extract(epoch FROM now()-e.created_at)/3600,0)+2,1.5) ELSE 0 END DESC,e.created_at DESC,e.id OFFSET _page*30 LIMIT 31)t;

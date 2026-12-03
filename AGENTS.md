@@ -46,5 +46,4 @@ use the editor.
 - Keep draft image bytes and object URLs local and scope their upload queue to auth revision and selected target; only acknowledged uploads enter a message.
 - Use optimistic record versions and actor-scoped retry keys for administrative catalogs; an old edit must never overwrite a newer acknowledged record.
 - Validate infrastructure proposals only through a disposable Unix-socket database fixture; local SQL results do not establish hosted authorization or provider compatibility.
-- Keep live-media and multiplayer adapters provider-independent and unavailable until a real authorized transport is supplied; never mint client rewards or simulated connections.
-- Game rules live as pure functions in src/lib/games; the UI offers same-device practice only, because results are not authoritative without a server.
+- Keep live-media adapters provider-independent and unavailable until a real authorized transport is supplied; never mint client rewards or simulated connections.

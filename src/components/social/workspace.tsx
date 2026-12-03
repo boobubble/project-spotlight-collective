@@ -10,7 +10,6 @@ import {
 import { useSuspenseQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { PracticeGames } from "@/components/social/practice-games";
 import {
   ArrowLeft,
   ArrowRight,
@@ -85,7 +84,6 @@ const kinds: Record<string, EntryKind> = {
   "live-arena": "live",
   radio: "live",
   notifications: "announcement",
-  games: "game",
   blog: "post",
   "landing-pages": "post",
 };
@@ -280,8 +278,7 @@ function WorkspaceData({
     }
   };
   const kind = kinds[section];
-  const canCreate =
-    !!kind && (!["competition", "announcement", "game", "live"].includes(kind) || admin);
+  const canCreate = !!kind && (!["competition", "announcement", "live"].includes(kind) || admin);
   function openDetail(id: string) {
     setDetail(id);
     if (!admin)
@@ -514,7 +511,6 @@ function WorkspaceData({
           Live audio and video are unavailable until an authorized media provider is connected.
         </p>
       ) : null}
-      {section === "games" ? <PracticeGames /> : null}
       <div className="divide-y divide-border">
         {data.entries.map((entry) => (
           <EntryRow
@@ -848,7 +844,7 @@ function EntryRow({
           aria-label="Share"
           onClick={() => {
             const url = new URL(
-              `/social/${{ post: "feed", poem: "poetry", confession: "confessions", competition: "competitions", community: "communities", live: "live-arena", game: "games", announcement: "home" }[e.kind]}`,
+              `/social/${{ post: "feed", poem: "poetry", confession: "confessions", competition: "competitions", community: "communities", live: "live-arena", announcement: "home" }[e.kind]}`,
               window.location.origin,
             );
             url.searchParams.set("entry", e.id);

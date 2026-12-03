@@ -54,7 +54,6 @@
 - [ ] Create private chat-attachments bucket — needs approval
 - [ ] Wallet/payments, Live Arena/Games providers — need approved data model / provider
 
-## Autonomous development (request6270)
-- [x] Ludo and Snakes & Ladders rules engines with tests; same-device practice screen in Games (no XP, no online match)
-- [ ] Online multiplayer matches and XP — needs a game server and approved result/XP storage
+## Remove games + continue (prompt3857)
+- [x] Remove Ludo/Snakes & Ladders, Games section, nav link, game kind, multiplayer adapter (code and unapplied proposals)
 - [ ] Social, admin catalog, room management, roles and attachments persistence — awaiting approval of db/proposals and storage bucket

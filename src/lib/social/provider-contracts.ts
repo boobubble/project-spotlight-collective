@@ -22,13 +22,6 @@ export interface LiveConnection {
 export interface LiveMediaAdapter {
   connect(session: MediaSession, signal: AbortSignal): Promise<ProviderResult<LiveConnection>>;
 }
-export interface MultiplayerAdapter {
-  join(
-    matchId: string,
-    signal: AbortSignal,
-  ): Promise<ProviderResult<{ matchId: string; revision: number }>>;
-  leave(matchId: string): Promise<void>;
-}
 // No mock connection, locally minted ticket, or client-issued XP reward is permitted.
 export const unavailableLiveMedia: LiveMediaAdapter = {
   async connect() {
@@ -38,10 +31,4 @@ export const unavailableLiveMedia: LiveMediaAdapter = {
       message: "No authorized live media provider is connected.",
     };
   },
-};
-export const unavailableMultiplayer: MultiplayerAdapter = {
-  async join() {
-    return { ok: false, code: "unavailable", message: "No multiplayer provider is connected." };
-  },
-  async leave() {},
 };

@@ -15,7 +15,6 @@ export const sections = [
   "notifications",
   "wallet",
   "communities",
-  "games",
 ] as const;
 export type SocialSection = (typeof sections)[number];
 export const sectionLabels: Record<SocialSection, string> = {
@@ -33,7 +32,6 @@ export const sectionLabels: Record<SocialSection, string> = {
   notifications: "Notifications",
   wallet: "Wallet & Rewards",
   communities: "Communities",
-  games: "Games",
 };
 export const entryKinds = [
   "post",
@@ -43,7 +41,6 @@ export const entryKinds = [
   "community",
   "live",
   "announcement",
-  "game",
 ] as const;
 export type EntryKind = (typeof entryKinds)[number];
 export const entrySchema = z.object({
@@ -261,16 +258,7 @@ export const actionSchema = z
     if (["preferences", "configure"].includes(d.action)) {
       const allowed =
         d.action === "configure"
-          ? [
-              "feed",
-              "poetry",
-              "confessions",
-              "competitions",
-              "communities",
-              "live",
-              "games",
-              "maintenance",
-            ]
+          ? ["feed", "poetry", "confessions", "competitions", "communities", "live", "maintenance"]
           : ["friend_requests", "messages", "feed", "competitions", "announcements"];
       if (!d.preferences || Object.keys(d.preferences).some((key) => !allowed.includes(key)))
         issue("Choose valid settings.");

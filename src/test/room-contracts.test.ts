@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { roomActionSchema } from "@/lib/chat/room-contracts";
 import { actionSchema, canPerformAction } from "@/lib/social/contracts";
-import { unavailableLiveMedia, unavailableMultiplayer } from "@/lib/social/provider-contracts";
+import { unavailableLiveMedia } from "@/lib/social/provider-contracts";
 const id = "10000000-0000-4000-8000-000000000001";
 describe("room and community boundaries", () => {
   it("requires an existing member target for ownership transfer", () => {
@@ -52,9 +52,5 @@ describe("room and community boundaries", () => {
       actionSchema.safeParse({ action: "preferences", preferences: { admin: true }, requestId: id })
         .success,
     ).toBe(false);
-  });
-  it("does not fabricate a multiplayer connection", async () => {
-    const result = await unavailableMultiplayer.join(id, new AbortController().signal);
-    expect(result.ok).toBe(false);
   });
 });

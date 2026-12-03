@@ -11,7 +11,6 @@ import {
   Command,
   FileText,
   Flag,
-  Gamepad2,
   HeartHandshake,
   LayoutDashboard,
   Menu,

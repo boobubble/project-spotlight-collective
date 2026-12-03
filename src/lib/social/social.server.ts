@@ -83,7 +83,7 @@ export async function executeSocialAction(client: Client, action: SocialAction) 
   if (
     !canPerformAction(checked.action, false) ||
     (checked.action === "create" &&
-      ["competition", "announcement", "live", "game"].includes(checked.kind ?? ""))
+      ["competition", "announcement", "live"].includes(checked.kind ?? ""))
   )
     await requirePlatformAdmin(client);
   const { data, error } = await socialRpc(client, "social_execute", {

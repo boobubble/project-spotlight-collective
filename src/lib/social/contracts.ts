@@ -30,7 +30,7 @@ export const sectionLabels: Record<SocialSection, string> = {
   "live-arena": "Live Arena",
   leaderboard: "Leaderboard",
   notifications: "Notifications",
-  wallet: "Wallet & Rewards",
+  wallet: "XP & Activity",
   communities: "Communities",
 };
 export const entryKinds = [
@@ -64,7 +64,6 @@ export const entrySchema = z.object({
   voted: z.boolean(),
   startsAt: z.string().nullable(),
   endsAt: z.string().nullable(),
-  reward: z.number().int().nonnegative(),
   winnerId: z.string().uuid().nullable(),
   parentId: z.string().uuid().nullable(),
   imagePath: z.string().nullable(),
@@ -103,7 +102,7 @@ export const notificationSchema = z.object({
 export const transactionSchema = z.object({
   id: z.string().uuid(),
   amount: z.number().int(),
-  currency: z.enum(["coins", "xp"]),
+  currency: z.literal("xp"),
   reason: z.string(),
   createdAt: z.string(),
   userId: z.string().uuid(),
@@ -123,7 +122,6 @@ export const pageSchema = z.object({
   transactions: z.array(transactionSchema),
   stats: z.record(z.string(), z.number()),
   hasMore: z.boolean(),
-  balance: z.number().int(),
   xp: z.number().int(),
   preferences: z.record(z.string(), z.boolean()),
   admin: z.boolean(),
@@ -150,7 +148,6 @@ export function emptyPage(message: string | null = null): SocialPage {
     transactions: [],
     stats: {},
     hasMore: false,
-    balance: 0,
     xp: 0,
     preferences: {},
     admin: false,
@@ -193,7 +190,6 @@ export const actions = [
   "publish",
   "close",
   "calculate-results",
-  "adjust-wallet",
   "adjust-xp",
   "announce",
   "configure",
@@ -218,7 +214,6 @@ export const actionSchema = z
     requestId: uuid,
     startsAt: z.iso.datetime().optional(),
     endsAt: z.iso.datetime().optional(),
-    reward: z.number().int().min(0).max(1000000).optional(),
     preferences: z.record(z.string(), z.boolean()).optional(),
     imagePath: z.string().max(300).optional(),
     role: z.enum(["moderator", "member"]).optional(),
@@ -230,25 +225,16 @@ export const actionSchema = z
       issue("Enter the content before saving.");
     if (d.action === "create" && !d.kind) issue("Choose a content type.");
     if (
-      ![
-        "create",
-        "announce",
-        "preferences",
-        "configure",
-        "adjust-wallet",
-        "adjust-xp",
-        "friend-request",
-      ].includes(d.action) &&
+      !["create", "announce", "preferences", "configure", "adjust-xp", "friend-request"].includes(
+        d.action,
+      ) &&
       !d.id
     )
       issue("Select the record to change.");
-    if (["friend-request", "adjust-wallet", "adjust-xp"].includes(d.action) && !d.targetUserId)
+    if (["friend-request", "adjust-xp"].includes(d.action) && !d.targetUserId)
       issue("Choose a user.");
-    if (["adjust-wallet", "adjust-xp"].includes(d.action) && (!d.amount || !d.reason))
+    if (d.action === "adjust-xp" && (!d.amount || !d.reason))
       issue("A nonzero adjustment and reason are required.");
-    // Coin transactions stay disabled until a financial data model is approved.
-    if (d.action === "adjust-wallet" || (d.reward ?? 0) > 0)
-      issue("Coin transactions are disabled.");
     if (d.action === "report" && !d.reason) issue("Enter a reason for the report.");
     if (
       ["member-role", "remove-member", "transfer-community"].includes(d.action) &&
@@ -276,7 +262,6 @@ export const adminOnlyActions = new Set<SocialAction["action"]>([
   "publish",
   "close",
   "calculate-results",
-  "adjust-wallet",
   "adjust-xp",
   "announce",
   "configure",

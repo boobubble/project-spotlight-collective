@@ -38,7 +38,6 @@ const socialSections = new Set([
   "confessions",
   "competitions",
   "communities",
-  "wallet",
   "levels",
   "rewards",
   "leaderboard",

@@ -56,5 +56,5 @@
 
 ## Remove games + continue (prompt3857)
 - [x] Remove Ludo/Snakes & Ladders, Games section, nav link, game kind, multiplayer adapter (code and unapplied proposals)
-- [x] Coins disabled in UI and contract; XP history kept (prompt127hub8378)
+- [x] Coins removed from contracts, screens, admin menu, demo data and proposals; XP kept (request9180)
 - [ ] Social, admin catalog, room management, roles and attachments persistence — awaiting approval of db/proposals and storage bucket

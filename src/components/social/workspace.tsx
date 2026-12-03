@@ -29,7 +29,6 @@ import {
   Trophy,
   UserPlus,
   Users,
-  Wallet,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -473,7 +472,7 @@ function WorkspaceData({
         </div>
       ) : null}
       {section === "wallet" || section === "rewards" || section === "levels" ? (
-        <WalletView data={data} admin={admin} run={run} busy={mutation.isPending} />
+        <XpView data={data} admin={admin} run={run} busy={mutation.isPending} />
       ) : null}
       {section === "notifications" ? (
         <div className="divide-y divide-border">
@@ -1346,7 +1345,7 @@ function NotificationPreferences({
     </div>
   );
 }
-function WalletView({
+function XpView({
   data,
   admin,
   run,
@@ -1363,22 +1362,15 @@ function WalletView({
   return (
     <div className="space-y-5">
       {data.ready ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4">
           <div className="border-l-2 border-primary pl-4">
             <Trophy className="mb-2 text-primary" />
             <p className="text-3xl font-extrabold">{data.xp.toLocaleString()}</p>
             <p className="text-xs text-muted-foreground">XP</p>
           </div>
-          <div className="border-l-2 border-amber pl-4">
-            <Wallet className="mb-2 text-amber" />
-            <p className="text-sm font-semibold">Coins are turned off</p>
-            <p className="text-xs text-muted-foreground">
-              No coin balances or transactions are shown or recorded.
-            </p>
-          </div>
         </div>
       ) : null}
-      {data.ready && !data.transactions.some((t) => t.currency === "xp") ? (
+      {data.ready && data.transactions.length === 0 ? (
         <p className="text-sm text-muted-foreground">No XP activity yet.</p>
       ) : null}
       <div className="overflow-x-auto">
@@ -1391,20 +1383,18 @@ function WalletView({
             </tr>
           </thead>
           <tbody>
-            {data.transactions
-              .filter((t) => t.currency === "xp")
-              .map((t) => (
-                <tr key={t.id} className="border-b border-border">
-                  <td className="py-3 pr-3 whitespace-nowrap">
-                    {new Date(t.createdAt).toLocaleDateString()}
-                  </td>
-                  <td className="min-w-32 break-words">{t.reason}</td>
-                  <td className="whitespace-nowrap text-right">
-                    {t.amount > 0 ? "+" : ""}
-                    {t.amount} {t.currency}
-                  </td>
-                </tr>
-              ))}
+            {data.transactions.map((t) => (
+              <tr key={t.id} className="border-b border-border">
+                <td className="py-3 pr-3 whitespace-nowrap">
+                  {new Date(t.createdAt).toLocaleDateString()}
+                </td>
+                <td className="min-w-32 break-words">{t.reason}</td>
+                <td className="whitespace-nowrap text-right">
+                  {t.amount > 0 ? "+" : ""}
+                  {t.amount} {t.currency}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -1422,16 +1412,11 @@ function WalletView({
           }}
         >
           <h2 className="font-semibold">Audited XP adjustment</h2>
-          <Label htmlFor="wallet-user">User ID</Label>
+          <Label htmlFor="xp-user">User ID</Label>
+          <Input id="xp-user" required value={target} onChange={(e) => setTarget(e.target.value)} />
+          <Label htmlFor="xp-amount">Amount</Label>
           <Input
-            id="wallet-user"
-            required
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-          />
-          <Label htmlFor="wallet-amount">Amount</Label>
-          <Input
-            id="wallet-amount"
+            id="xp-amount"
             type="number"
             step={1}
             min={-1000000}
@@ -1439,9 +1424,9 @@ function WalletView({
             value={amount}
             onChange={(e) => setAmount(Number(e.target.value))}
           />
-          <Label htmlFor="wallet-reason">Reason</Label>
+          <Label htmlFor="xp-reason">Reason</Label>
           <Textarea
-            id="wallet-reason"
+            id="xp-reason"
             required
             minLength={3}
             maxLength={500}

@@ -47,4 +47,4 @@ use the editor.
 - Use optimistic record versions and actor-scoped retry keys for administrative catalogs; an old edit must never overwrite a newer acknowledged record.
 - Validate infrastructure proposals only through a disposable Unix-socket database fixture; local SQL results do not establish hosted authorization or provider compatibility.
 - Keep live-media adapters provider-independent and unavailable until a real authorized transport is supplied; never mint client rewards or simulated connections.
-- Coin transactions stay rejected in the social action contract and absent from the UI until a financial data model is approved; XP stays.
+- Coins are out of scope: no coin action, currency, balance or reward exists in contracts, UI or proposals; XP is the only ledger currency.

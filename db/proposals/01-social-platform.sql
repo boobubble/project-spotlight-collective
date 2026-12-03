@@ -118,6 +118,7 @@ CREATE TRIGGER social_community_role_updated BEFORE UPDATE ON public.social_comm
 CREATE FUNCTION public.social_validate_entry() RETURNS trigger LANGUAGE plpgsql SET search_path=public,pg_temp AS $$BEGIN
  IF NEW.kind NOT IN('post','poem','confession','competition','community','live','announcement') OR NEW.status NOT IN('draft','pending','published','closed') OR length(NEW.title)>160 OR length(btrim(NEW.body)) NOT BETWEEN 1 AND 5000 OR length(NEW.category)>40 OR length(NEW.language)>40 THEN RAISE EXCEPTION 'invalid_content';END IF;
  IF NEW.parent_id IS NOT NULL AND NEW.parent_id=NEW.id THEN RAISE EXCEPTION 'invalid_parent';END IF;
+ IF NEW.reward<>0 THEN RAISE EXCEPTION 'coins_out_of_scope';END IF;
  IF NEW.parent_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.social_entries p WHERE p.id=NEW.parent_id AND p.kind='competition' AND NEW.kind='post' AND NEW.community_id IS NOT DISTINCT FROM p.community_id) THEN RAISE EXCEPTION 'invalid_parent';END IF;
  IF NEW.community_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.social_entries c WHERE c.id=NEW.community_id AND c.kind='community' AND c.id<>NEW.id) THEN RAISE EXCEPTION 'invalid_community';END IF;
  IF NEW.kind='confession' AND (NEW.author_id IS NOT NULL OR NEW.author_name<>'Anonymous') THEN RAISE EXCEPTION 'anonymous_identity_must_be_private';END IF;
@@ -125,7 +126,7 @@ CREATE FUNCTION public.social_validate_entry() RETURNS trigger LANGUAGE plpgsql 
  NEW.updated_at:=now();RETURN NEW;END$$;
 REVOKE ALL ON FUNCTION public.social_validate_entry() FROM PUBLIC;
 CREATE TRIGGER social_entry_validation BEFORE INSERT OR UPDATE ON public.social_entries FOR EACH ROW EXECUTE FUNCTION public.social_validate_entry();
-CREATE FUNCTION public.social_validate_ledger() RETURNS trigger LANGUAGE plpgsql SET search_path=public,pg_temp AS $$BEGIN IF NEW.currency NOT IN('coins','xp') OR NEW.amount=0 OR abs(NEW.amount)>1000000 OR length(btrim(NEW.reason)) NOT BETWEEN 3 AND 500 THEN RAISE EXCEPTION 'invalid_adjustment';END IF;RETURN NEW;END$$;
+CREATE FUNCTION public.social_validate_ledger() RETURNS trigger LANGUAGE plpgsql SET search_path=public,pg_temp AS $$BEGIN IF NEW.currency<>'xp' OR NEW.amount=0 OR abs(NEW.amount)>1000000 OR length(btrim(NEW.reason)) NOT BETWEEN 3 AND 500 THEN RAISE EXCEPTION 'invalid_adjustment';END IF;RETURN NEW;END$$;
 REVOKE ALL ON FUNCTION public.social_validate_ledger() FROM PUBLIC;
 CREATE TRIGGER social_ledger_validation BEFORE INSERT ON public.social_ledger FOR EACH ROW EXECUTE FUNCTION public.social_validate_ledger();
 
@@ -142,14 +143,14 @@ BEGIN
  IF _action IS NULL OR jsonb_typeof(_payload) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'invalid_payload';END IF;
  IF EXISTS(SELECT 1 FROM jsonb_object_keys(_payload) k WHERE k NOT IN('action','id','requestId','kind','targetUserId','title','body','category','language','parentId','communityId','amount','reason','startsAt','endsAt','reward','preferences','imagePath','role')) THEN RAISE EXCEPTION 'invalid_payload';END IF;
  _id:=nullif(_payload->>'id','')::uuid;_request:=(_payload->>'requestId')::uuid;_kind:=_payload->>'kind';_target:=nullif(_payload->>'targetUserId','')::uuid;
- IF _action NOT IN('create','announce','preferences','configure','adjust-wallet','adjust-xp','friend-request') AND _id IS NULL THEN RAISE EXCEPTION 'record_required';END IF;
+ IF _action NOT IN('create','announce','preferences','configure','adjust-xp','friend-request') AND _id IS NULL THEN RAISE EXCEPTION 'record_required';END IF;
  IF _action='create' AND _kind IS NULL THEN RAISE EXCEPTION 'kind_required';END IF;
  IF _action IN('create','announce','edit','submit','comment') AND length(btrim(coalesce(_payload->>'body',''))) NOT BETWEEN 1 AND 5000 THEN RAISE EXCEPTION 'invalid_content';END IF;
  IF _action IN('adjust-wallet','adjust-xp') AND (coalesce(_payload->>'amount','') !~ '^-?[0-9]+$' OR length(btrim(coalesce(_payload->>'reason',''))) NOT BETWEEN 3 AND 500) THEN RAISE EXCEPTION 'invalid_adjustment';END IF;
  IF _uid IS NULL OR _request IS NULL OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=_uid) THEN RAISE EXCEPTION 'unauthorized';END IF;
  IF chat_private.is_restricted('ban',_uid,NULL,NULL) THEN RAISE EXCEPTION 'restricted';END IF;
- IF _action NOT IN('create','edit','delete','like','bookmark','comment','delete-comment','report','friend-request','friend-accept','friend-reject','friend-cancel','friend-remove','join','leave','submit','vote','mark-read','preferences','publish','close','calculate-results','adjust-wallet','adjust-xp','announce','configure','member-role','remove-member','transfer-community') THEN RAISE EXCEPTION 'invalid_action';END IF;
- IF (_action IN('publish','close','calculate-results','adjust-wallet','adjust-xp','announce','configure') OR (_action='create' AND _kind IN('competition','announcement','live'))) AND (public.current_user_has_role('admin') IS NOT TRUE) THEN RAISE EXCEPTION 'forbidden';END IF;
+ IF _action NOT IN('create','edit','delete','like','bookmark','comment','delete-comment','report','friend-request','friend-accept','friend-reject','friend-cancel','friend-remove','join','leave','submit','vote','mark-read','preferences','publish','close','calculate-results','adjust-xp','announce','configure','member-role','remove-member','transfer-community') THEN RAISE EXCEPTION 'invalid_action';END IF;
+ IF (_action IN('publish','close','calculate-results','adjust-xp','announce','configure') OR (_action='create' AND _kind IN('competition','announcement','live'))) AND (public.current_user_has_role('admin') IS NOT TRUE) THEN RAISE EXCEPTION 'forbidden';END IF;
  IF EXISTS(SELECT 1 FROM public.social_configuration WHERE key='maintenance' AND value) AND (public.current_user_has_role('admin') IS NOT TRUE) THEN RAISE EXCEPTION 'maintenance';END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('social_actor:'||_uid,0));
  SELECT * INTO _stored FROM public.social_requests WHERE actor_id=_uid AND request_id=_request;
@@ -233,7 +234,6 @@ BEGIN
   SELECT s.author_id INTO _winner FROM public.social_entries s LEFT JOIN public.social_interactions v ON v.entry_id=s.id AND v.kind='vote' WHERE s.parent_id=_id AND s.status='published' GROUP BY s.id,s.author_id,s.created_at ORDER BY count(v.id) DESC,s.created_at,s.id LIMIT 1;
   IF _winner IS NULL THEN RAISE EXCEPTION 'no_eligible_submissions';END IF;
   UPDATE public.social_entries SET winner_id=_winner,status='closed' WHERE id=_id;
-  IF _entry.reward>0 THEN PERFORM pg_advisory_xact_lock(hashtextextended('social_balance:'||_winner,0));INSERT INTO public.social_ledger(user_id,actor_id,amount,currency,reason,request_id,event_key) VALUES(_winner,_uid,_entry.reward,'coins','Competition reward',_id,'competition:'||_id);END IF;
   INSERT INTO public.social_notifications(user_id,title,body,link) VALUES(_winner,'Competition result','Your entry won the competition.','/social/competitions?entry='||_id);
  ELSIF _action IN('publish','close') THEN
   IF _entry.winner_id IS NOT NULL OR _entry.status='closed' THEN RAISE EXCEPTION 'settled_content';END IF;

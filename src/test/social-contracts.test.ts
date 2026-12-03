@@ -17,30 +17,29 @@ describe("social integrity contracts", () => {
     expect(
       actionSchema.safeParse({ action: "like", id: targetUserId, requestId, admin: true }).success,
     ).toBe(false));
-  it("rejects fractional wallet credits", () =>
+  it("rejects fractional XP adjustments", () =>
     expect(
       actionSchema.safeParse({
-        action: "adjust-wallet",
+        action: "adjust-xp",
         requestId,
         targetUserId,
         amount: 1.5,
         reason: "reviewed",
       }).success,
     ).toBe(false));
-  it("requires a reason for wallet adjustments", () =>
+  it("requires a reason for XP adjustments", () =>
     expect(
-      actionSchema.safeParse({ action: "adjust-wallet", requestId, targetUserId, amount: 20 })
-        .success,
+      actionSchema.safeParse({ action: "adjust-xp", requestId, targetUserId, amount: 20 }).success,
     ).toBe(false));
-  it("requires a user for wallet adjustments", () =>
+  it("requires a user for XP adjustments", () =>
     expect(
-      actionSchema.safeParse({ action: "adjust-wallet", requestId, amount: 20, reason: "reviewed" })
+      actionSchema.safeParse({ action: "adjust-xp", requestId, amount: 20, reason: "reviewed" })
         .success,
     ).toBe(false));
   it("does not grant ordinary users result or reward authority", () => {
     expect(canPerformAction("calculate-results", false)).toBe(false);
     expect(canPerformAction("adjust-xp", false)).toBe(false);
-    expect(canPerformAction("adjust-wallet", true)).toBe(true);
+    expect(canPerformAction("adjust-xp", true)).toBe(true);
   });
   it("rejects competition end times before their start", () =>
     expect(
@@ -98,16 +97,16 @@ describe("asynchronous chat boundaries", () => {
     ).toBeNull());
 });
 
-describe("coin transactions are disabled", () => {
+describe("coins are out of scope", () => {
   const requestId = "00000000-0000-4000-8000-000000000001";
   const user = "00000000-0000-4000-8000-000000000002";
-  it("rejects coin adjustments but keeps XP adjustments", async () => {
+  it("has no coin adjustment action and accepts XP adjustments", async () => {
     const { actionSchema } = await import("@/lib/social/contracts");
     const base = { targetUserId: user, amount: 10, reason: "Helpful", requestId };
     expect(actionSchema.safeParse({ action: "adjust-wallet", ...base }).success).toBe(false);
     expect(actionSchema.safeParse({ action: "adjust-xp", ...base }).success).toBe(true);
   });
-  it("rejects coin rewards on competitions", async () => {
+  it("drops coin rewards from competitions", async () => {
     const { actionSchema } = await import("@/lib/social/contracts");
     const c = {
       action: "create",
@@ -118,7 +117,13 @@ describe("coin transactions are disabled", () => {
       endsAt: "2027-01-02T00:00:00.000Z",
       requestId,
     };
-    expect(actionSchema.safeParse({ ...c, reward: 50 }).success).toBe(false);
-    expect(actionSchema.safeParse(c).success).toBe(true);
+    const parsed = actionSchema.safeParse({ ...c, reward: 50 });
+    expect(parsed.success && "reward" in parsed.data).toBe(false);
+  });
+  it("only accepts XP history rows", async () => {
+    const { transactionSchema } = await import("@/lib/social/contracts");
+    const row = { id: requestId, amount: 5, reason: "Post", createdAt: "2027-01-01", userId: user };
+    expect(transactionSchema.safeParse({ ...row, currency: "coins" }).success).toBe(false);
+    expect(transactionSchema.safeParse({ ...row, currency: "xp" }).success).toBe(true);
   });
 });

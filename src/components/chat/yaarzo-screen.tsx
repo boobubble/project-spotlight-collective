@@ -148,7 +148,7 @@ const primaryNavigation: NavItem[] = [
 
 const personalNavigation: NavItem[] = [
   { label: "My Profile", icon: CircleUser, tone: "violet" },
-  { label: "Wallet & Rewards", icon: Trophy, tone: "amber" },
+  { label: "XP & Activity", icon: Trophy, tone: "amber" },
   { label: "Communities", icon: Users, tone: "green" },
   { label: "Friend Requests", icon: Users, tone: "cyan" },
   { label: "Notifications", icon: Bell, tone: "pink" },

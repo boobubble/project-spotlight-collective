@@ -98,7 +98,6 @@ const adminNavigation: NavGroup[] = [
   {
     label: "Gamification",
     items: [
-      { label: "Coins / Wallet", slug: "wallet", icon: Coins, accent: "text-amber" },
       { label: "XP & Levels", slug: "levels", icon: Activity, accent: "text-success" },
       { label: "Achievements", slug: "achievements", icon: Trophy, accent: "text-primary" },
       { label: "Badges", slug: "badges", icon: ShieldCheck, accent: "text-highlight" },

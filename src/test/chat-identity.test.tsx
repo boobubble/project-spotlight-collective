@@ -21,6 +21,7 @@ vi.mock("@/lib/chat/chat.functions", () => ({
   listChatConversations: mock.conversations,
   getChatUserSettings: mock.settings,
   listChatMessages: vi.fn(),
+  listChatMessageUpdates: vi.fn(),
   sendChatMessage: vi.fn(),
   chatHeartbeat: vi.fn(),
   guestJoin: vi.fn(),

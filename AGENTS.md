@@ -49,3 +49,6 @@ use the editor.
 - Keep live-media adapters provider-independent and unavailable until a real authorized transport is supplied; never mint client rewards or simulated connections.
 - Coins are out of scope: no coin action, currency, balance or reward exists in contracts, UI or proposals; XP is the only ledger currency.
 - Keep social workflow helpers client-safe and sort/filter only explicitly labeled loaded-page results; pending service adapters remain the authority for persistence and access.
+- Chat doorbells are batched hints for V5-authorized cursor/ID reads; only observed valid message events reduce polling, because a subscribed socket does not prove hosted trigger delivery.
+- Keep the personal chat channel identity-scoped and receipts off the message receive loop; room switches must not reconnect the personal channel or block delivery on read acknowledgments.
+- A text send acknowledges the authoritative V5 row without enrichment, and hot chat RPCs may omit display-name lookups; persistence and current access remain verified by existing V5 RPCs, never by profile caching or broadcast content.

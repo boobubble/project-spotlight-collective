@@ -6,6 +6,9 @@ const mock = vi.hoisted(() => ({
   me: vi.fn(),
   session: vi.fn(),
   messages: vi.fn(),
+  updates: vi.fn(),
+  send: vi.fn(),
+  receipts: vi.fn(),
   channel: vi.fn(),
   removeChannel: vi.fn(),
   setAuth: vi.fn(),
@@ -25,16 +28,17 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/lib/chat/chat.functions", () => ({
   getChatMe: mock.me,
   listChatMessages: mock.messages,
+  listChatMessageUpdates: mock.updates,
   listChatRooms: async () => ({ ok: true, data: [] }),
   listChatConversations: async () => ({ ok: true, data: [] }),
   getChatUserSettings: async () => ({ blockedIds: [] }),
-  getChatPermissions: async () => ({ canModerate: false }),
-  getChatReceipts: async () => [],
-  chatHeartbeat: vi.fn(),
+  getChatPermissions: async () => ({ canModerate: false, canSend: true }),
+  getChatReceipts: mock.receipts,
+  chatHeartbeat: async () => ({ ok: true, data: [] }),
   guestJoin: vi.fn(),
   guestLeave: vi.fn(),
-  markChatRead: vi.fn(),
-  sendChatMessage: vi.fn(),
+  markChatRead: async () => ({ ok: true, data: null }),
+  sendChatMessage: mock.send,
   toggleChatReaction: vi.fn(),
 }));
 import { useYaarzoChat } from "@/hooks/use-yaarzo-chat";
@@ -55,6 +59,8 @@ beforeEach(() => {
     data: { session: { user: { id: "verified-user" }, access_token: "test-only-token" } },
   });
   mock.messages.mockResolvedValue({ ok: true, data: [] });
+  mock.updates.mockResolvedValue({ ok: true, data: [] });
+  mock.receipts.mockResolvedValue([]);
   mock.setAuth.mockResolvedValue(undefined);
   mock.removeChannel.mockResolvedValue(undefined);
   mock.channel.mockImplementation((topic: string) => {
@@ -82,11 +88,152 @@ async function chooseDm(
   });
 }
 describe("private Realtime lifecycle", () => {
+  it("reduces requests only after observed message delivery and keeps receipts off each tick", async () => {
+    mock.messages.mockResolvedValue({
+      ok: true,
+      data: [{ id: "loaded", seq: 10, clientMessageId: "loaded" }],
+    });
+    const hook = renderHook(() => useYaarzoChat());
+    await chooseDm(hook);
+    const channel = channels.find((value) => value.topic === "dm:dm-id");
+    if (!channel) throw new Error("Missing channel");
+    const handler = channel.on.mock.calls.find(
+      (args) => (args[1] as { event: string }).event === "message",
+    )?.[2] as ((input: { payload: unknown }) => void) | undefined;
+    if (!handler) throw new Error("Missing handler");
+    mock.messages.mockResolvedValue({ ok: true, data: [] });
+    await act(async () => {
+      handler({
+        payload: { payload: { id: "10000000-0000-4000-8000-000000000001", seq: 11, op: "insert" } },
+      });
+      await vi.advanceTimersByTimeAsync(40);
+    });
+    mock.messages.mockClear();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(14999);
+    });
+    expect(mock.messages).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(mock.messages).toHaveBeenCalledOnce();
+    expect(mock.receipts).toHaveBeenCalledTimes(2);
+  });
+  it("retains one identity channel while switching active conversations", async () => {
+    const hook = renderHook(() => useYaarzoChat());
+    await chooseDm(hook);
+    await act(async () =>
+      hook.result.current.setTarget({ roomId: "room-2", conversationId: null, title: "Room" }),
+    );
+    expect(channels.filter((channel) => channel.topic === "user:verified-user")).toHaveLength(1);
+    expect(mock.removeChannel).toHaveBeenCalledWith(expect.objectContaining({ topic: "dm:dm-id" }));
+  });
+  it("batches reaction updates without rereading loaded history", async () => {
+    mock.messages.mockResolvedValue({
+      ok: true,
+      data: [{ id: "loaded", seq: 10, clientMessageId: "loaded" }],
+    });
+    const hook = renderHook(() => useYaarzoChat());
+    await chooseDm(hook);
+    const channel = channels.find((value) => value.topic === "dm:dm-id");
+    if (!channel) throw new Error("Missing channel");
+    const call = channel.on.mock.calls.find(
+      (args) => (args[1] as { event: string }).event === "reaction",
+    );
+    const handler = call?.[2] as ((input: { payload: unknown }) => void) | undefined;
+    if (!handler) throw new Error("Missing handler");
+    mock.messages.mockClear();
+    mock.messages.mockResolvedValue({ ok: true, data: [] });
+    await act(async () => {
+      for (let i = 0; i < 10; i++)
+        handler({ payload: { message_id: "10000000-0000-4000-8000-000000000001" } });
+      await vi.advanceTimersByTimeAsync(40);
+    });
+    expect(mock.updates).toHaveBeenCalledOnce();
+    expect(mock.messages).toHaveBeenCalledOnce();
+    expect(mock.messages).toHaveBeenCalledWith({
+      data: { target: { roomId: null, conversationId: "dm-id" }, afterSeq: 10, beforeSeq: null },
+    });
+  });
+  it("shows pending immediately, coalesces repeated retry clicks and acknowledges once", async () => {
+    const hook = renderHook(() => useYaarzoChat());
+    await chooseDm(hook);
+    let finish: ((value: unknown) => void) | undefined;
+    mock.send.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await act(async () => {
+      void hook.result.current.sendMessage("hello");
+    });
+    const pending = hook.result.current.messages[0];
+    expect(pending?.state).toBe("pending");
+    if (!pending) throw new Error("Missing optimistic row");
+    await act(async () => {
+      void hook.result.current.sendMessage("hello", pending);
+    });
+    expect(mock.send).toHaveBeenCalledOnce();
+    await act(async () =>
+      finish?.({ ok: true, data: { ...pending, id: "persisted", seq: 11, state: undefined } }),
+    );
+    expect(hook.result.current.messages).toHaveLength(1);
+    expect(hook.result.current.messages[0]?.id).toBe("persisted");
+    expect(hook.result.current.messages[0]?.state).toBeUndefined();
+  });
+  it("does not turn a polled persisted message into a failed send after a lost response", async () => {
+    const hook = renderHook(() => useYaarzoChat());
+    await chooseDm(hook);
+    let fail: ((reason: Error) => void) | undefined;
+    mock.send.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
+    await act(async () => {
+      void hook.result.current.sendMessage("saved");
+    });
+    const pending = hook.result.current.messages[0];
+    if (!pending) throw new Error("Missing optimistic row");
+    const { state: _state, ...persisted } = pending;
+    mock.messages.mockResolvedValue({ ok: true, data: [{ ...persisted, id: "saved", seq: 5 }] });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500);
+    });
+    await act(async () => fail?.(new Error("Response lost")));
+    expect(hook.result.current.messages).toHaveLength(1);
+    expect(hook.result.current.messages[0]?.id).toBe("saved");
+    expect(hook.result.current.messages[0]?.state).toBeUndefined();
+    expect(hook.result.current.error).toBeNull();
+  });
+  it("rejects a late send acknowledgment after switching targets", async () => {
+    const hook = renderHook(() => useYaarzoChat());
+    await chooseDm(hook);
+    let finish: ((value: unknown) => void) | undefined;
+    mock.send.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await act(async () => {
+      void hook.result.current.sendMessage("old DM");
+    });
+    const pending = hook.result.current.messages[0];
+    await act(async () =>
+      hook.result.current.setTarget({ roomId: null, conversationId: "other", title: "Other" }),
+    );
+    await act(async () => finish?.({ ok: true, data: { ...pending, id: "old", seq: 5 } }));
+    expect(hook.result.current.target?.conversationId).toBe("other");
+    expect(hook.result.current.messages).toEqual([]);
+  });
   it("keeps polling after a disconnect, refreshes on reconnect and removes both channels", async () => {
     const hook = renderHook(() => useYaarzoChat());
     await chooseDm(hook);
-    expect(channels.map((channel) => channel.topic)).toEqual(["dm:dm-id", "user:verified-user"]);
-    const room = channels[0];
+    expect(channels.map((channel) => channel.topic)).toEqual(["user:verified-user", "dm:dm-id"]);
+    const room = channels.find((channel) => channel.topic === "dm:dm-id");
     if (!room) throw new Error("Missing DM channel");
     await act(async () => {
       room.status?.("CHANNEL_ERROR");
@@ -114,12 +261,12 @@ describe("private Realtime lifecycle", () => {
     );
     const hook = renderHook(() => useYaarzoChat());
     await chooseDm(hook);
-    expect(mock.setAuth).toHaveBeenCalledOnce();
+    expect(mock.setAuth).toHaveBeenCalled();
     hook.unmount();
     await act(async () => {
       finish?.();
     });
-    expect(mock.channel).not.toHaveBeenCalled();
+    expect(channels.some((channel) => channel.topic === "user:verified-user")).toBe(false);
   });
   it("never subscribes with a different account's browser session", async () => {
     mock.session.mockResolvedValue({

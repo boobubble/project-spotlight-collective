@@ -9,6 +9,7 @@ import {
   guestLeave,
   listChatConversations,
   listChatMessages,
+  listChatMessageUpdates,
   listChatRooms,
   markChatRead,
   sendChatMessage,
@@ -22,11 +23,17 @@ import {
   type ChatPresence,
   type ChatRoom,
 } from "@/lib/chat/chat.functions";
-import { mergeMessages, nextPollDelay } from "@/lib/chat/merge-messages";
-import { isChatDoorbell } from "@/lib/chat/realtime-events";
+import { mergeMessages } from "@/lib/chat/merge-messages";
+import { chatDoorbell, isChatDoorbell } from "@/lib/chat/realtime-events";
 import { useChatAuthState } from "@/components/chat/auth-state";
 import type { UploadedAttachment } from "@/lib/chat/attachments";
-import { readLoadedHistory } from "@/lib/chat/sync-history";
+import { readLoadedHistory, readNewMessages } from "@/lib/chat/sync-history";
+import {
+  chatPollDelay,
+  CHAT_RECONCILE_MS,
+  CHAT_RECEIPTS_MS,
+  CHAT_EVENT_BATCH_MS,
+} from "@/lib/chat/sync-policy";
 import { useOperationFence } from "@/lib/chat/operation-fence";
 
 export type ChatTarget = { roomId: string | null; conversationId: string | null; title: string };
@@ -38,6 +45,7 @@ export function useYaarzoChat() {
   const fetchRooms = useServerFn(listChatRooms);
   const fetchConvs = useServerFn(listChatConversations);
   const fetchMessages = useServerFn(listChatMessages);
+  const fetchUpdates = useServerFn(listChatMessageUpdates);
   const send = useServerFn(sendChatMessage);
   const beat = useServerFn(chatHeartbeat);
   const join = useServerFn(guestJoin);
@@ -70,8 +78,11 @@ export function useYaarzoChat() {
   const [reply, setReply] = useState<ChatMessage | null>(null);
   const [receipts, setReceipts] = useState<{ user_id: string; last_read_seq: number }[]>([]);
   const channelRef = useRef<RealtimeChannel | null>(null);
-  const wakeRef = useRef<() => void>(() => undefined);
+  const wakeRef = useRef<(messageId?: string) => void>(() => undefined);
   const fullRefreshRef = useRef(false);
+  const lastDoorbell = useRef(0);
+  const sending = useRef(new Set<string>());
+  const olderInFlight = useRef<string | null>(null);
   const typingUntil = useRef(0);
   const lastTypingSent = useRef(0);
   const key = target
@@ -187,16 +198,19 @@ export function useYaarzoChat() {
     setPollError(null);
     setConnection("idle");
     setHasOlder(false);
+    fullRefreshRef.current = false;
+    lastDoorbell.current = 0;
     if (!target || me.kind === "none" || (target.conversationId && me.kind !== "user")) return;
     const identity = identityRequest.current;
     let cancelled = false,
       inFlight = false,
       queued = false;
     let failures = 0,
-      iteration = 0,
       lastSeq: number | null = null,
-      lastRead = 0;
+      lastReconciled = 0;
+    const changedIds = new Set<string>();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let eventTimer: ReturnType<typeof setTimeout> | undefined;
     const t = { roomId: target.roomId, conversationId: target.conversationId };
     const tick = async () => {
       if (cancelled || identity !== identityRequest.current) return;
@@ -206,53 +220,87 @@ export function useYaarzoChat() {
       }
       clearTimeout(timer);
       inFlight = true;
-      const snapshot = fullRefreshRef.current || iteration % 4 === 0;
+      const snapshot =
+        fullRefreshRef.current ||
+        lastSeq === null ||
+        Date.now() - lastReconciled >= CHAT_RECONCILE_MS;
       fullRefreshRef.current = false;
+      const ids = [...changedIds].slice(0, 100);
+      for (const id of ids) changedIds.delete(id);
       const oldestLoaded = messagesRef.current.find((message) => !message.state)?.seq ?? null;
-      const r = snapshot
-        ? await readLoadedHistory(async (beforeSeq) => {
-            const page = await fetchMessages({ data: { target: t, afterSeq: null, beforeSeq } });
-            if (!page.ok) throw new Error(page.error);
-            return page.data;
-          }, oldestLoaded)
-            .then((data) => ({ ok: true as const, data }))
-            .catch(() => null)
-        : await fetchMessages({
-            data: { target: t, afterSeq: lastSeq, beforeSeq: null },
-          }).catch(() => null);
+      const cursor = lastSeq;
+      const r = await (async () => {
+        const rows =
+          snapshot || cursor === null
+            ? await readLoadedHistory(async (beforeSeq) => {
+                const page = await fetchMessages({
+                  data: { target: t, afterSeq: null, beforeSeq },
+                });
+                if (!page?.ok) throw new Error(page?.error ?? "Chat could not be refreshed.");
+                return page.data;
+              }, oldestLoaded)
+            : await readNewMessages(async (afterSeq) => {
+                const page = await fetchMessages({
+                  data: { target: t, afterSeq, beforeSeq: null },
+                });
+                if (!page?.ok) throw new Error(page?.error ?? "Chat could not be refreshed.");
+                return page.data;
+              }, cursor);
+        // Cursor advances only through authorized forward reads, never through
+        // an acknowledgment or a doorbell that could jump over other senders.
+        const newest = rows.at(-1);
+        if (newest) lastSeq = Math.max(lastSeq ?? 0, newest.seq);
+        if (!snapshot && ids.length) {
+          const updates = await fetchUpdates({ data: { target: t, messageIds: ids } });
+          if (!updates.ok) throw new Error(updates.error);
+          rows.push(...updates.data);
+        }
+        return { ok: true as const, data: rows };
+      })().catch((reason: unknown) => ({
+        ok: false as const,
+        error: reason instanceof Error ? reason.message : "Chat could not be refreshed.",
+      }));
       if (cancelled || identity !== identityRequest.current) return;
-      if (r?.ok) {
+      if (r.ok) {
         failures = 0;
         setPollError(null);
         setConnection("live");
-        if (lastSeq === null) setHasOlder(r.data.length === 50);
-        const newest = r.data.at(-1);
-        if (newest) lastSeq = Math.max(lastSeq ?? 0, newest.seq);
+        if (cursor === null) setHasOlder(r.data.length === 50);
+        if (snapshot) lastReconciled = Date.now();
         // Snapshot refreshes edits/reactions too; poll cursor catches intervening inserts.
         setMessages((cur) => mergeMessages(cur, r.data));
-        if (me.kind === "user") {
-          if (lastSeq !== null && lastSeq > lastRead && document.visibilityState === "visible") {
-            const marked = await markRead({ data: { target: t, seq: lastSeq } }).catch(() => null);
-            if (marked?.ok) lastRead = lastSeq;
-          }
-          const read = await fetchReceipts({ data: { target: t } }).catch(() => []);
-          if (!cancelled && identity === identityRequest.current) setReceipts(read);
-        }
       } else {
+        // A failed enrichment must not consume the forward cursor or event IDs.
+        lastSeq = cursor;
+        for (const id of ids) changedIds.add(id);
         failures++;
         setConnection("retrying");
-        if (r && !r.ok) setPollError(r.error);
+        setPollError(r.error);
       }
-      iteration++;
       inFlight = false;
       if (cancelled) return;
-      if (queued) {
+      if (queued || (r.ok && changedIds.size > 0)) {
         queued = false;
         void tick();
       } else
-        timer = setTimeout(tick, nextPollDelay(document.visibilityState === "visible", failures));
+        timer = setTimeout(
+          tick,
+          chatPollDelay(
+            document.visibilityState === "visible",
+            failures,
+            lastDoorbell.current,
+            Date.now(),
+          ),
+        );
     };
-    wakeRef.current = () => void tick();
+    wakeRef.current = (messageId) => {
+      if (messageId) changedIds.add(messageId);
+      if (eventTimer) return;
+      eventTimer = setTimeout(() => {
+        eventTimer = undefined;
+        void tick();
+      }, CHAT_EVENT_BATCH_MS);
+    };
     const onVisible = () => {
       if (document.visibilityState === "visible") {
         fullRefreshRef.current = true;
@@ -261,13 +309,60 @@ export function useYaarzoChat() {
     };
     void tick();
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onVisible);
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      clearTimeout(eventTimer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
       wakeRef.current = () => undefined;
     };
-  }, [key, target, me.kind, fetchMessages, markRead, fetchReceipts]);
+  }, [key, target, me.kind, fetchMessages, fetchUpdates]);
+
+  // Read pointers and receipts must never block receiving or run per poll.
+  useEffect(() => {
+    if (!userId || !target) return;
+    let cancelled = false;
+    let inFlight = false;
+    let lastRead = 0;
+    let readTimer: ReturnType<typeof setTimeout> | undefined;
+    const t = { roomId: target.roomId, conversationId: target.conversationId };
+    const current = () => !cancelled && activeKey.current === key;
+    const run = async () => {
+      if (!current() || inFlight || document.visibilityState !== "visible") return;
+      inFlight = true;
+      const seq = messagesRef.current.reduce(
+        (max, message) => (message.state ? max : Math.max(max, message.seq)),
+        0,
+      );
+      const [, pointers] = await Promise.all([
+        seq > lastRead
+          ? markRead({ data: { target: t, seq } })
+              .then((result) => {
+                if (result?.ok && current()) lastRead = seq;
+              })
+              .catch(() => undefined)
+          : Promise.resolve(),
+        fetchReceipts({ data: { target: t } }).catch(() => null),
+      ]);
+      if (current() && pointers) setReceipts(pointers);
+      inFlight = false;
+    };
+    const mark = () => {
+      clearTimeout(readTimer);
+      readTimer = setTimeout(() => void run(), 200);
+    };
+    mark();
+    const interval = setInterval(() => void run(), CHAT_RECEIPTS_MS);
+    document.addEventListener("visibilitychange", mark);
+    return () => {
+      cancelled = true;
+      clearTimeout(readTimer);
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", mark);
+    };
+  }, [key, userId, target, markRead, fetchReceipts]);
 
   useEffect(() => {
     setPresence([]);
@@ -277,6 +372,7 @@ export function useYaarzoChat() {
     if (me.kind === "none") return;
     const identity = identityRequest.current;
     let cancelled = false;
+    let beating = false;
     if (me.kind === "user")
       void permissions({
         data: { roomId: roomId ?? null, conversationId: target?.conversationId ?? null },
@@ -294,8 +390,10 @@ export function useYaarzoChat() {
           }
         });
     const run = async () => {
-      if (!roomId) return;
+      if (!roomId || beating) return;
+      beating = true;
       const r = await beat({ data: { roomId } }).catch(() => null);
+      beating = false;
       if (!cancelled && identity === identityRequest.current && r?.ok) setPresence(r.data);
     };
     void run();
@@ -315,7 +413,6 @@ export function useYaarzoChat() {
     const identity = identityRequest.current;
     let cancelled = false;
     let channel: RealtimeChannel | null = null;
-    let personal: RealtimeChannel | null = null;
     const topic = target.roomId ? `room:${target.roomId}` : `dm:${target.conversationId}`;
     const start = async () => {
       const { data } = await supabase.auth.getSession();
@@ -330,12 +427,11 @@ export function useYaarzoChat() {
       if (cancelled || identity !== identityRequest.current) return;
       channel = supabase.channel(topic, { config: { private: true, broadcast: { self: false } } });
       channel.on("broadcast", { event: "message" }, ({ payload }) => {
-        if (
-          !cancelled &&
-          identity === identityRequest.current &&
-          isChatDoorbell("message", payload)
-        )
-          refreshMessages();
+        const event = chatDoorbell("message", payload);
+        if (!cancelled && identity === identityRequest.current && event) {
+          lastDoorbell.current = Date.now();
+          wakeRef.current(event["op"] === "update" ? String(event["id"]) : undefined);
+        }
       });
       channel.on("broadcast", { event: "reaction" }, ({ payload }) => {
         if (
@@ -343,7 +439,7 @@ export function useYaarzoChat() {
           identity === identityRequest.current &&
           isChatDoorbell("reaction", payload)
         )
-          refreshMessages();
+          wakeRef.current(String(chatDoorbell("reaction", payload)?.["message_id"]));
       });
       // Typing contains no identity, profile or content; it is only ephemeral indication.
       channel.on("broadcast", { event: "typing" }, ({ payload }) => {
@@ -362,20 +458,13 @@ export function useYaarzoChat() {
         const live = status === "SUBSCRIBED";
         setRealtime(live);
         if (live) refreshMessages();
+        else {
+          lastDoorbell.current = 0;
+          setConnection("retrying");
+          wakeRef.current();
+        }
       });
       channelRef.current = channel;
-      personal = supabase.channel(`user:${userId}`, { config: { private: true } });
-      personal
-        .on("broadcast", { event: "dm_unread" }, ({ payload }) => {
-          if (isChatDoorbell("dm_unread", payload))
-            void fetchConvs()
-              .then((r) => {
-                if (!cancelled && identity === identityRequest.current && r.ok)
-                  setConversations(r.data);
-              })
-              .catch(() => undefined);
-        })
-        .subscribe();
     };
     void start().catch(() => {
       if (!cancelled) setRealtime(false);
@@ -388,27 +477,59 @@ export function useYaarzoChat() {
       clearInterval(typingTimer);
       channelRef.current = null;
       if (channel) void supabase.removeChannel(channel);
-      if (personal) void supabase.removeChannel(personal);
     };
-  }, [key, target, userId, refreshMessages, fetchConvs]);
+  }, [key, target, userId, refreshMessages]);
 
   // Poll DM summaries as a fallback if the personal doorbell cannot connect.
   useEffect(() => {
     if (!userId) return;
     const request = identityRequest.current;
     let cancelled = false;
-    const id = setInterval(() => {
+    let inFlight = false;
+    let personal: RealtimeChannel | null = null;
+    let eventTimer: ReturnType<typeof setTimeout> | undefined;
+    const run = () => {
+      if (cancelled || inFlight || document.visibilityState !== "visible") return;
+      inFlight = true;
       void fetchConvs()
         .then((r) => {
           if (!cancelled && request === identityRequest.current && r.ok) setConversations(r.data);
         })
-        .catch(() => undefined);
-    }, 15000);
+        .catch(() => undefined)
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+    // The personal channel follows identity, not the selected room/DM.
+    void supabase.auth
+      .getSession()
+      .then(async ({ data }) => {
+        if (cancelled || request !== identityRequest.current || data.session?.user.id !== userId)
+          return;
+        await supabase.realtime.setAuth(data.session.access_token);
+        if (cancelled || request !== identityRequest.current) return;
+        personal = supabase.channel(`user:${userId}`, { config: { private: true } });
+        personal
+          .on("broadcast", { event: "dm_unread" }, ({ payload }) => {
+            if (!cancelled && isChatDoorbell("dm_unread", payload) && !eventTimer)
+              eventTimer = setTimeout(() => {
+                eventTimer = undefined;
+                run();
+              }, CHAT_EVENT_BATCH_MS);
+          })
+          .subscribe();
+      })
+      .catch(() => undefined);
+    const id = setInterval(run, 15000);
+    window.addEventListener("online", run);
     return () => {
       cancelled = true;
       clearInterval(id);
+      clearTimeout(eventTimer);
+      window.removeEventListener("online", run);
+      if (personal) void supabase.removeChannel(personal);
     };
-  }, [userId, fetchConvs]);
+  }, [userId, revision, fetchConvs]);
 
   const notifyTyping = useCallback(() => {
     if (!realtime || Date.now() - lastTypingSent.current < 1500) return;
@@ -430,6 +551,9 @@ export function useYaarzoChat() {
       const requestKey = key;
       const current = actionFence.capture();
       const clientMessageId = retryOf?.clientMessageId ?? crypto.randomUUID();
+      const sendKey = `${requestKey}:${clientMessageId}`;
+      if (sending.current.has(sendKey)) return;
+      sending.current.add(sendKey);
       const optimistic: UiMessage = retryOf
         ? { ...retryOf, state: "pending" }
         : {
@@ -461,19 +585,28 @@ export function useYaarzoChat() {
           attachmentPaths: (optimistic.attachments ?? []).map((file) => file.path),
         },
       }).catch(() => null);
+      sending.current.delete(sendKey);
       if (!current() || activeKey.current !== requestKey) return;
       if (r?.ok) {
         setMessages((cur) => mergeMessages(cur, [r.data]));
         setError(null);
-        refreshMessages();
+        wakeRef.current();
       } else {
+        // A poll may already have proved persistence while the send response
+        // was lost. Never downgrade that acknowledged row to a failed send.
+        if (messagesRef.current.some((m) => m.clientMessageId === clientMessageId && !m.state))
+          return;
         setMessages((cur) =>
-          cur.map((m) => (m.clientMessageId === clientMessageId ? { ...m, state: "failed" } : m)),
+          cur.map((m) =>
+            m.clientMessageId === clientMessageId && m.state === "pending"
+              ? { ...m, state: "failed" }
+              : m,
+          ),
         );
         setError(r && !r.ok ? r.error : "Message not sent. Check your connection.");
       }
     },
-    [target, me, key, reply, send, refreshMessages, canSend, actionFence],
+    [target, me, key, reply, send, canSend, actionFence],
   );
 
   const toggleReaction = useCallback(
@@ -488,16 +621,17 @@ export function useYaarzoChat() {
       }
       if (!current()) return;
       if (!r.ok) return setError(r.error);
-      refreshMessages();
+      wakeRef.current(messageId);
     },
-    [react, refreshMessages, actionFence],
+    [react, actionFence],
   );
 
   const loadOlder = useCallback(async () => {
-    if (!target || loadingOlder) return;
+    if (!target || loadingOlder || olderInFlight.current === key) return;
     const oldest = messages.find((m) => !m.state);
     if (!oldest) return;
     setLoadingOlder(true);
+    olderInFlight.current = key;
     const requestKey = key;
     const current = actionFence.capture();
     try {
@@ -517,6 +651,7 @@ export function useYaarzoChat() {
       if (current() && activeKey.current === requestKey)
         setError("Older messages are unavailable. Please try again.");
     } finally {
+      if (olderInFlight.current === requestKey) olderInFlight.current = null;
       if (current() && activeKey.current === requestKey) setLoadingOlder(false);
     }
   }, [target, messages, key, loadingOlder, fetchMessages, actionFence]);

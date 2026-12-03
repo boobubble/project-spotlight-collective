@@ -112,11 +112,24 @@ async function withReactions(rows: DbMessage[], userId: string | null): Promise<
   const counts = new Map<string, Map<string, { count: number; mine: boolean }>>();
   const attachments = new Map<string, ChatAttachment[]>();
   if (ids.length) {
-    const { data: files, error: filesError } = await supabaseAdmin
-      .from("chat_attachments")
-      .select("id,message_id,storage_path,mime_type,size_bytes")
-      .in("message_id", ids);
+    const imageIds = rows
+      .filter((row) => row.kind === "image" && !row.deleted_at)
+      .map((row) => row.id);
+    const [fileResult, reactionResult] = await Promise.all([
+      imageIds.length
+        ? supabaseAdmin
+            .from("chat_attachments")
+            .select("id,message_id,storage_path,mime_type,size_bytes")
+            .in("message_id", imageIds)
+        : Promise.resolve({ data: [], error: null }),
+      supabaseAdmin
+        .from("chat_message_reactions")
+        .select("message_id,user_id,emoji")
+        .in("message_id", ids),
+    ]);
+    const { data: files, error: filesError } = fileResult;
     if (filesError) throw new Error("Message attachments could not be loaded");
+    if (reactionResult.error) throw new Error("Message reactions could not be loaded");
     for (const file of files ?? []) {
       const list = attachments.get(file.message_id) ?? [];
       list.push({
@@ -127,11 +140,7 @@ async function withReactions(rows: DbMessage[], userId: string | null): Promise<
       });
       attachments.set(file.message_id, list);
     }
-    const { data } = await supabaseAdmin
-      .from("chat_message_reactions")
-      .select("message_id,user_id,emoji")
-      .in("message_id", ids);
-    for (const r of data ?? []) {
+    for (const r of reactionResult.data ?? []) {
       const m = counts.get(r.message_id) ?? new Map();
       const e = m.get(r.emoji) ?? { count: 0, mine: false };
       e.count += 1;
@@ -339,7 +348,7 @@ export const listChatMessages = createServerFn({ method: "GET" })
       .parse(d),
   )
   .handler(async ({ data }): Promise<Result<ChatMessage[]>> => {
-    const a = await resolveActor();
+    const a = await resolveActor(false);
     if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
     const r = await rpc<DbMessage[]>("chat_list_messages", {
       _room_id: data.target.roomId,
@@ -352,6 +361,23 @@ export const listChatMessages = createServerFn({ method: "GET" })
     });
     if (!r.ok) return friendly(r);
     return { ok: true, data: await withReactions(r.data ?? [], a.userId) };
+  });
+
+export const listChatMessageUpdates = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        target,
+        messageIds: z.array(z.string().uuid()).min(1).max(100),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }): Promise<Result<ChatMessage[]>> => {
+    const actor = await resolveActor(false);
+    const { readMessageUpdates } = await import("./message-updates.server");
+    const result = await readMessageUpdates(actor, data.target, data.messageIds);
+    if (!result.ok) return fail(chatErrorMessage(result.error));
+    return { ok: true, data: await withReactions(result.data, actor.userId) };
   });
 
 export const sendChatMessage = createServerFn({ method: "POST" })
@@ -367,7 +393,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }): Promise<Result<ChatMessage>> => {
-    const a = await resolveActor();
+    const a = await resolveActor(false);
     if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
     if (
       data.attachmentPaths.length &&
@@ -404,6 +430,9 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       reactions: [],
       attachments: data.attachmentPaths.map((path) => ({ id: path, path, mime: "", size: 0 })),
     };
+    // A text send is already acknowledged by the authoritative V5 row.
+    // Reactions are reconciled by authorized reads; don't delay sending on it.
+    if (!data.attachmentPaths.length) return { ok: true, data: persisted };
     const msg = await acknowledgeMutation(persisted, async () => {
       const [enriched] = await withReactions([row], a.userId);
       return enriched ?? persisted;
@@ -459,7 +488,7 @@ export const markChatRead = createServerFn({ method: "POST" })
 export const chatHeartbeat = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ roomId: z.string().uuid() }).parse(d))
   .handler(async ({ data }): Promise<Result<ChatPresence[]>> => {
-    const a = await resolveActor();
+    const a = await resolveActor(false);
     if (a.kind === "none") return fail(chatErrorMessage("not_signed_in"));
     const hb = await rpc<null>("chat_heartbeat", {
       _user_id: a.userId,

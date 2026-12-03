@@ -89,10 +89,10 @@
     },
     {
       "capability": "verification",
-      "source": "Current workspace, task3377, 2026-12-03",
-      "outcome": "100 tests pass across 23 files; changed-source lint clean; automatic build/typecheck OK; 15 signed-out browser checks across three viewports, no overflow or runtime errors",
+      "source": "Current workspace, hub_prompt1594, 2026-12-03",
+      "outcome": "118 tests pass across 26 files; changed chat-source lint clean; automatic build/typecheck OK; real two-guest lobby latency, persistence, duplicate and missed-message recovery checks pass with no runtime errors; signed-out supplied-viewport chat also checked",
       "status": "partially_verified",
-      "next_action": "Pending social/admin persistence and attachment infrastructure need separate approval; current signed-in checks unavailable on user-managed backend; email/admin writes and hosted DB doorbells not reverified"
+      "next_action": "Registered-user lobby/DM WebSocket p95, provider Presence and multi-tab checks require an authorized session unavailable on the user-managed backend; protected infrastructure remains approval-only; see yaarzo-chat-performance-report.md"
     },
     {
       "capability": "existing-module frontend workflows",

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   CheckCheck,
   LogOut,
@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
-import type { UiMessage } from "@/hooks/use-yaarzo-chat";
+import type { UiMessage, YaarzoChatState } from "@/hooks/use-yaarzo-chat";
 import { useChat } from "./chat-context";
 import { MessageActions, ProfileSettings } from "./chat-tools";
 import { MessageAttachment } from "./message-attachment";
@@ -415,13 +415,21 @@ export function RoomChips({ showDms }: { showDms: boolean }) {
 }
 
 /* ---------- Message feed ---------- */
-function MessageRow({ m }: { m: UiMessage }) {
-  const { me, toggleReaction, sendMessage, messages, receipts } = useChat();
-  const quoted = m.replyToId ? messages.find((q) => q.id === m.replyToId) : null;
-  const mine =
-    (me.kind === "user" && m.senderUserId === me.id) ||
-    (me.kind === "guest" && m.senderGuestId === me.id);
-  const isUser = me.kind === "user";
+const MessageRow = memo(function MessageRow({
+  m,
+  quoted,
+  read,
+  isUser,
+  sendMessage,
+  toggleReaction,
+}: {
+  m: UiMessage;
+  quoted: UiMessage | undefined;
+  read: boolean;
+  isUser: boolean;
+  sendMessage: YaarzoChatState["sendMessage"];
+  toggleReaction: YaarzoChatState["toggleReaction"];
+}) {
   return (
     <div
       className={`group grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2 rounded-lg px-2 py-1.5 ${m.state === "failed" ? "bg-alert/10" : ""}`}
@@ -459,7 +467,7 @@ function MessageRow({ m }: { m: UiMessage }) {
               <MessageAttachment key={file.id} attachment={file} />
             ))
           : null}
-        {mine && !m.state && receipts.some((p) => p.last_read_seq >= m.seq) ? (
+        {read && !m.state ? (
           <span className="inline-flex items-center gap-1 text-[9px] text-cyan">
             <CheckCheck className="size-3" /> Read
           </span>
@@ -497,10 +505,23 @@ function MessageRow({ m }: { m: UiMessage }) {
       <MessageActions message={m} />
     </div>
   );
-}
+});
 
 export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
-  const { messages, me, meLoaded, target, hasOlder, loadingOlder, loadOlder } = useChat();
+  const {
+    messages,
+    me,
+    meLoaded,
+    target,
+    hasOlder,
+    loadingOlder,
+    loadOlder,
+    receipts,
+    sendMessage,
+    toggleReaction,
+  } = useChat();
+  const byId = useMemo(() => new Map(messages.map((message) => [message.id, message])), [messages]);
+  const readSeq = receipts.reduce((max, pointer) => Math.max(max, pointer.last_read_seq), 0);
   const end = useRef<HTMLDivElement>(null);
   const scroll = useRef<ScrollSnapshot>({
     firstId: null,
@@ -581,7 +602,19 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
         </Button>
       ) : null}
       {messages.map((m) => (
-        <MessageRow key={m.id} m={m} />
+        <MessageRow
+          key={m.id}
+          m={m}
+          quoted={m.replyToId ? byId.get(m.replyToId) : undefined}
+          read={
+            m.seq <= readSeq &&
+            ((me.kind === "user" && m.senderUserId === me.id) ||
+              (me.kind === "guest" && m.senderGuestId === me.id))
+          }
+          isUser={me.kind === "user"}
+          sendMessage={sendMessage}
+          toggleReaction={toggleReaction}
+        />
       ))}
       <div ref={end} />
     </div>
@@ -593,6 +626,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
   const { me, target, sendMessage, error, notifyTyping, typing, reply, setReply, canSend } =
     useChat();
   const [text, setText] = useState("");
+  const textRef = useRef("");
   const [available, setAvailable] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const { revision } = useChatAuthState();
@@ -614,6 +648,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
   useEffect(() => {
     let cancelled = false;
     setText("");
+    textRef.current = "";
     setAvailable(false);
     if (me.kind === "user")
       void checkStorage()
@@ -636,11 +671,12 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
     !target ||
     (!!target.conversationId && (me.kind !== "user" || canSend === false));
   const submit = () => {
-    const body = text.trim();
+    const body = textRef.current.trim();
     if ((!body && !queue.images.length) || disabled || queue.blocked) return;
     const uploads = queue.take();
     if (!uploads) return;
     setText("");
+    textRef.current = "";
     void sendMessage(body, undefined, uploads);
   };
   return (
@@ -743,11 +779,12 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
           maxLength={2000}
           value={text}
           onChange={(e) => {
+            textRef.current = e.target.value;
             setText(e.target.value);
             notifyTyping();
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();
             }

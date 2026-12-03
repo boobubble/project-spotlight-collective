@@ -57,10 +57,13 @@ async function verifyBearer(): Promise<string | null> {
   return data.claims.sub;
 }
 
-export async function resolveActor(): Promise<Actor> {
+export async function resolveActor(loadProfile = true): Promise<Actor> {
   setResponseHeader("Cache-Control", "private, no-store");
   const userId = await verifyBearer();
   if (userId) {
+    // Message RPCs authorize current profile/membership themselves. Only
+    // identity screens need this extra display-name lookup.
+    if (!loadProfile) return { kind: "user", userId, guestId: null, name: "Yaarzo user" };
     const { data } = await supabaseAdmin
       .from("profiles")
       .select("display_name")

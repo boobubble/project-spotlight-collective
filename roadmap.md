@@ -1,5 +1,11 @@
 # Roadmap
 
+## Chat performance (context6580 / hub_prompt1594)
+- [x] Optimize authorized event refreshes, adaptive fallback, receipts, channel lifecycle and sending without changing social/admin screens or protected infrastructure.
+- [x] Run focused/full tests and current preview checks; 118 tests pass, changed-source lint clean, automatic build OK; measured real two-guest latency and local merge/request counts.
+- [x] Record measured results and approval-only recommendations in yaarzo-chat-performance-report.md and db/proposals/06-chat-performance-review.md; display/delivery targets are not established.
+- [ ] Registered-user lobby/DM WebSocket latency and provider/Presence/multi-tab verification — blocked by unavailable authorized sessions on the user-managed backend; infrastructure changes require separate approval.
+
 - [x] Load security scan results and fix the selected issues
   - [x] RLS tautology on `profiles` — replaced `USING (true)` with a scoped predicate (own profile, staff, shared room, DM partner); verified with a live test and a re-scan
   - [x] Leaked-password protection (`password_hibp_enabled`) — reported to the user; must be switched on by hand in the Supabase dashboard, cannot be changed from here

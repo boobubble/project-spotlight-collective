@@ -8,18 +8,20 @@ export type Mergeable = {
 };
 
 export function mergeMessages<T extends Mergeable>(current: T[], incoming: T[]): T[] {
+  if (!incoming.length) return current;
   const byId = new Map<string, T>();
-  for (const m of current) byId.set(m.id, m);
+  const byRetry = new Map<string, string>();
+  const retryKey = (m: T) => JSON.stringify([m.senderUserId, m.senderGuestId, m.clientMessageId]);
+  for (const m of current) {
+    byId.set(m.id, m);
+    byRetry.set(retryKey(m), m.id);
+  }
   for (const m of incoming) {
     // A server copy replaces the optimistic copy that shares its client id.
-    for (const [k, v] of byId)
-      if (
-        v.clientMessageId === m.clientMessageId &&
-        v.senderUserId === m.senderUserId &&
-        v.senderGuestId === m.senderGuestId &&
-        k !== m.id
-      )
-        byId.delete(k);
+    const retry = retryKey(m);
+    const previous = byRetry.get(retry);
+    if (previous && previous !== m.id) byId.delete(previous);
+    byRetry.set(retry, m.id);
     byId.set(m.id, m);
   }
   return [...byId.values()].sort((a, b) => a.seq - b.seq);

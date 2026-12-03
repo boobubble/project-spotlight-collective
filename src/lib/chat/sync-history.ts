@@ -1,5 +1,23 @@
 import type { ChatMessage } from "./chat.functions";
 
+// Drain forward pages immediately after reconnect/bursts, rather than waiting
+// for another polling interval per 50 messages. Do not advance past a gap.
+export async function readNewMessages(
+  fetchPage: (afterSeq: number) => Promise<ChatMessage[]>,
+  afterSeq: number,
+): Promise<ChatMessage[]> {
+  const rows: ChatMessage[] = [];
+  let cursor = afterSeq;
+  while (true) {
+    const page = await fetchPage(cursor);
+    rows.push(...page);
+    const newest = page.reduce((max, row) => Math.max(max, row.seq), cursor);
+    if (page.length < 50 || newest <= cursor) break;
+    cursor = newest;
+  }
+  return rows;
+}
+
 // Reconcile the full loaded range, not just the newest 50 rows. This also catches
 // inserts skipped by a limited newest-page response during a busy interval.
 export async function readLoadedHistory(

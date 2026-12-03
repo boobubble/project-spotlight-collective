@@ -10,6 +10,7 @@ import {
 import { useSuspenseQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { PracticeGames } from "@/components/social/practice-games";
 import {
   ArrowLeft,
   ArrowRight,
@@ -513,12 +514,7 @@ function WorkspaceData({
           Live audio and video are unavailable until an authorized media provider is connected.
         </p>
       ) : null}
-      {section === "games" ? (
-        <p className="text-sm text-muted-foreground">
-          No game provider or reward issuer is currently connected. No multiplayer or XP reward is
-          simulated.
-        </p>
-      ) : null}
+      {section === "games" ? <PracticeGames /> : null}
       <div className="divide-y divide-border">
         {data.entries.map((entry) => (
           <EntryRow

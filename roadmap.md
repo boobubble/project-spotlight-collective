@@ -53,3 +53,8 @@
 - [ ] Apply reviewed proposals in db/proposals (01 social, 02 attachment policies, 03 room management, 04 admin catalog, 05 global roles) — needs your approval
 - [ ] Create private chat-attachments bucket — needs approval
 - [ ] Wallet/payments, Live Arena/Games providers — need approved data model / provider
+
+## Autonomous development (request6270)
+- [x] Ludo and Snakes & Ladders rules engines with tests; same-device practice screen in Games (no XP, no online match)
+- [ ] Online multiplayer matches and XP — needs a game server and approved result/XP storage
+- [ ] Social, admin catalog, room management, roles and attachments persistence — awaiting approval of db/proposals and storage bucket

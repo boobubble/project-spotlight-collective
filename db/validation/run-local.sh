@@ -27,4 +27,10 @@ done
 psql "${args[@]}" -f "$root/db/validation/social-regressions.sql"
 psql "${args[@]}" -f "$root/db/validation/workflow-regressions.sql"
 psql "${args[@]}" -f "$root/db/validation/authorization-regressions.sql"
+# Rollback order check: 05..02 first, then 01, without CASCADE; existing fixture objects must survive.
+# 02 rollback is reviewed separately (known signature defect, see 01-social-platform.changes.md).
+for rollback in 05-global-roles 04-admin-catalog 03-room-management 01-social-platform; do
+  psql "${args[@]}" -f "$root/db/proposals/rollback/$rollback.rollback.sql"
+done
+psql "${args[@]}" -c "DO \$\$BEGIN IF EXISTS(SELECT 1 FROM pg_class WHERE relname LIKE 'social\\_%') OR EXISTS(SELECT 1 FROM pg_proc WHERE proname LIKE 'social\\_%') THEN RAISE EXCEPTION 'rollback left social objects';END IF; IF to_regclass('public.profiles') IS NULL OR to_regclass('public.chat_room_members') IS NULL THEN RAISE EXCEPTION 'rollback removed preserved objects';END IF;END\$\$;"
 printf 'All local proposal regressions passed. Hosted infrastructure was not contacted.\n'

@@ -12,7 +12,7 @@ GRANT USAGE ON SCHEMA validation TO authenticated;
 GRANT EXECUTE ON FUNCTION validation.expect_error(text,text,text) TO authenticated;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
-SELECT validation.expect_error($q$SELECT public.social_execute('adjust-wallet',jsonb_build_object('requestId',gen_random_uuid(),'targetUserId',auth.uid(),'amount',10,'reason','Attempt'))$q$,'forbidden','NULL role cannot authorize wallet credits');
+SELECT validation.expect_error($q$SELECT public.social_execute('adjust-xp',jsonb_build_object('requestId',gen_random_uuid(),'targetUserId',auth.uid(),'amount',10,'reason','Attempt'))$q$,'forbidden','NULL role cannot authorize XP adjustments');
 SELECT validation.expect_error($q$SELECT public.social_execute('configure',jsonb_build_object('requestId',gen_random_uuid(),'preferences',jsonb_build_object('feed',true)))$q$,'forbidden','NULL role cannot authorize settings');
 SELECT validation.expect_error($q$SELECT public.yaarzo_save_admin_catalog(jsonb_build_object('requestId',gen_random_uuid(),'section','blog','name','Attempt','value','Text','enabled',false,'expectedVersion',0))$q$,'forbidden','NULL role cannot authorize catalog writes');
 SELECT validation.expect_error($q$SELECT public.yaarzo_set_global_role(jsonb_build_object('requestId',gen_random_uuid(),'userId',auth.uid(),'role','admin','operation','grant'))$q$,'forbidden','NULL role cannot authorize global role grants');

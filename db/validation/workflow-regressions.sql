@@ -52,7 +52,7 @@ DO $$DECLARE _payload jsonb;_record jsonb;_id uuid;_competition uuid;BEGIN
  PERFORM public.yaarzo_save_admin_catalog(jsonb_build_object('requestId',gen_random_uuid(),'section','blog','id',_id,'name','Edited blog','value','New text','enabled',true,'expectedVersion',1));
  PERFORM validation.expect_error(format('SELECT public.yaarzo_save_admin_catalog(jsonb_build_object(''requestId'',gen_random_uuid(),''section'',''blog'',''id'',%L,''name'',''Stale edit'',''value'',''Stale'',''enabled'',true,''expectedVersion'',1))',_id),'version_conflict','stale administrative edit cannot overwrite current data');
  PERFORM validation.assert(jsonb_array_length(public.yaarzo_admin_catalog('blog')->'rows')=1,'catalog readback contains one acknowledged record');
- _competition:=(public.social_execute('create',jsonb_build_object('requestId',gen_random_uuid(),'kind','competition','body','Local rules','startsAt',now()-interval '1 hour','endsAt',now()+interval '1 hour','reward',10))->>'id')::uuid;
+ _competition:=(public.social_execute('create',jsonb_build_object('requestId',gen_random_uuid(),'kind','competition','body','Local rules','startsAt',now()-interval '1 hour','endsAt',now()+interval '1 hour'))->>'id')::uuid;
  PERFORM set_config('validation.competition',_competition::text,true);
 END$$;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
@@ -72,7 +72,7 @@ UPDATE public.social_entries SET ends_at=now()-interval '1 minute' WHERE id=curr
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 SELECT public.social_execute('calculate-results',jsonb_build_object('requestId',gen_random_uuid(),'id',current_setting('validation.competition')));
-SELECT validation.assert((SELECT sum(amount)=10 FROM public.social_ledger WHERE event_key='competition:'||current_setting('validation.competition')),'result and reward are acknowledged once');
+SELECT validation.assert((SELECT winner_id IS NOT NULL AND status='closed' FROM public.social_entries WHERE id=current_setting('validation.competition')::uuid) AND NOT EXISTS(SELECT 1 FROM public.social_ledger WHERE event_key LIKE 'competition:%'),'result is settled once with no currency reward');
 SELECT public.yaarzo_set_global_role(jsonb_build_object('action','role','requestId',gen_random_uuid(),'userId','10000000-0000-4000-8000-000000000003','role','moderator','operation','grant'));
 SELECT public.yaarzo_set_global_role(jsonb_build_object('action','role','requestId',gen_random_uuid(),'userId','10000000-0000-4000-8000-000000000003','role','moderator','operation','grant'));
 RESET ROLE;
@@ -95,4 +95,14 @@ SELECT public.social_execute('configure',jsonb_build_object('requestId',gen_rand
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 SELECT validation.expect_error($q$SELECT public.social_page('feed')$q$,'feature_disabled','disabled feature blocks ordinary reads');
 SELECT validation.expect_error(format('SELECT public.social_execute(''like'',jsonb_build_object(''requestId'',gen_random_uuid(),''id'',%L))',current_setting('validation.trending_post')),'feature_disabled','disabled feature blocks interactions');
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+SELECT public.social_execute('join',jsonb_build_object('requestId',gen_random_uuid(),'id',current_setting('validation.community')));
+SELECT validation.assert(jsonb_array_length(public.social_page('communities','',0,'all',current_setting('validation.community')::uuid)->'members')=3,'member sharing no chat room still sees the full roster');
+-- Corrections: roster works for members who share no chat room, exposes only minimal fields, ordered owner first.
+DO $$DECLARE _m jsonb;BEGIN
+ _m:=public.social_page('communities','',0,'all',current_setting('validation.community')::uuid)->'members';
+ PERFORM validation.assert(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(_m) x WHERE (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(x) k)<>ARRAY['name','role','userId']),'roster returns only userId, name and role');
+ PERFORM validation.assert(_m->0->>'role'='owner','roster is ordered owner first');
+ PERFORM validation.assert(public.social_page('communities','',0,'all',current_setting('validation.community')::uuid)->'members'=_m,'roster order is stable across reads');
+END$$;
 ROLLBACK;

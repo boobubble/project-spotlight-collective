@@ -43,11 +43,12 @@ SELECT validation.assert((SELECT count(*)=1 FROM public.social_notifications WHE
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 DO $$DECLARE _payload jsonb;_result jsonb;BEGIN
  _payload:=jsonb_build_object('requestId',gen_random_uuid(),'targetUserId','10000000-0000-4000-8000-000000000002','amount',25,'reason','Local regression credit');
- _result:=public.social_execute('adjust-wallet',_payload);
- PERFORM validation.assert(public.social_execute('adjust-wallet',_payload)=_result,'wallet retries are idempotent');
- PERFORM validation.assert((SELECT sum(amount)=25 FROM public.social_ledger WHERE currency='coins'),'wallet replay credits only once');
- PERFORM validation.expect_error($q$SELECT public.social_execute('adjust-wallet',jsonb_build_object('requestId',gen_random_uuid(),'targetUserId','10000000-0000-4000-8000-000000000002','amount',-26,'reason','Local regression debit'))$q$,'insufficient_balance','overdraft rejected');
- PERFORM validation.expect_error($q$SELECT public.social_execute('adjust-wallet',jsonb_build_object('requestId',gen_random_uuid(),'targetUserId','10000000-0000-4000-8000-000000000002','amount',1.5,'reason','Fractional credit'))$q$,'invalid_adjustment','fractional credits rejected');
+ _result:=public.social_execute('adjust-xp',_payload);
+ PERFORM validation.assert(public.social_execute('adjust-xp',_payload)=_result,'XP retries are idempotent');
+ PERFORM validation.assert((SELECT sum(amount)=25 FROM public.social_ledger WHERE user_id='10000000-0000-4000-8000-000000000002'),'XP replay credits only once');
+ PERFORM validation.expect_error($q$SELECT public.social_execute('adjust-xp',jsonb_build_object('requestId',gen_random_uuid(),'targetUserId','10000000-0000-4000-8000-000000000002','amount',-26,'reason','Local regression debit'))$q$,'insufficient_xp','XP cannot go negative');
+ PERFORM validation.expect_error($q$SELECT public.social_execute('adjust-wallet',jsonb_build_object('requestId',gen_random_uuid(),'id',gen_random_uuid(),'targetUserId','10000000-0000-4000-8000-000000000002','amount',5,'reason','Coin attempt'))$q$,'invalid_action','coin action does not exist');
+ PERFORM validation.expect_error($q$SELECT public.social_execute('adjust-xp',jsonb_build_object('requestId',gen_random_uuid(),'targetUserId','10000000-0000-4000-8000-000000000002','amount',1.5,'reason','Fractional credit'))$q$,'invalid_adjustment','fractional credits rejected');
  PERFORM validation.assert((SELECT count(*)=0 FROM public.social_audit a JOIN public.social_entries e ON e.id=a.target_id WHERE e.kind='confession'),'admin audit does not identify confession authors');
 END$$;
 SELECT public.social_execute('adjust-xp',jsonb_build_object('requestId',gen_random_uuid(),'targetUserId','10000000-0000-4000-8000-000000000003','amount',40,'reason','Local XP regression'));
@@ -57,5 +58,10 @@ SELECT validation.assert((SELECT count(*)=0 FROM public.social_ledger WHERE user
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
 SELECT validation.expect_error($q$SELECT public.social_visible_xp('10000000-0000-4000-8000-000000000003')$q$,'profile_unavailable','hidden profile XP cannot be queried');
 SELECT validation.assert((SELECT count(*)=0 FROM public.social_entries WHERE kind='confession'),'unpublished anonymous draft stays private');
-SELECT validation.expect_error($q$INSERT INTO public.social_ledger(user_id,actor_id,amount,currency,reason,request_id) VALUES(auth.uid(),auth.uid(),999,'coins','Direct attempt',gen_random_uuid())$q$,'permission denied','direct ledger writes denied');
+SELECT validation.expect_error($q$INSERT INTO public.social_ledger(user_id,actor_id,amount,currency,reason,request_id) VALUES(auth.uid(),auth.uid(),999,'xp','Direct attempt',gen_random_uuid())$q$,'permission denied','direct ledger writes denied');
+-- Corrections: least privilege, deterministic pages, XP-only ledger.
+SELECT validation.assert(NOT has_table_privilege('anon','public.social_entries','SELECT') AND NOT has_table_privilege('authenticated','public.social_entries','INSERT') AND NOT has_table_privilege('authenticated','public.social_ledger','UPDATE'),'anon has no table access and authenticated is read-only');
+SELECT validation.assert(NOT has_function_privilege('anon','public.social_execute(text,jsonb)','EXECUTE') AND NOT has_function_privilege('anon','public.social_page(text,text,int,text,uuid,text,boolean)','EXECUTE') AND NOT has_function_privilege('authenticated','public.social_validate_ledger()','EXECUTE'),'anon cannot execute social RPCs; trigger functions are not callable');
+SELECT validation.assert(NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.social_ledger'::regclass AND contype='c' AND pg_get_constraintdef(oid) LIKE '%xp%') IS FALSE,'ledger currency constraint is XP only');
+SELECT validation.assert(NOT (public.social_page('notifications') ? 'balance'),'page DTO has no coin balance');
 ROLLBACK;

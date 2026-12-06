@@ -988,6 +988,524 @@ export type Database = {
         }
         Relationships: []
       }
+      social_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          target_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          target_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          target_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_audit_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_community_roles: {
+        Row: {
+          community_id: string
+          created_at: string
+          role: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          community_id: string
+          created_at?: string
+          role: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          community_id?: string
+          created_at?: string
+          role?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_community_roles_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "social_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_community_roles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_configuration: {
+        Row: {
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value: boolean
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_configuration_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_entries: {
+        Row: {
+          author_id: string | null
+          author_name: string
+          body: string
+          category: string
+          community_id: string | null
+          created_at: string
+          ends_at: string | null
+          id: string
+          image_path: string | null
+          kind: string
+          language: string
+          parent_id: string | null
+          reward: number
+          starts_at: string | null
+          status: string
+          title: string
+          updated_at: string
+          winner_id: string | null
+          social_entry_dto: Json | null
+        }
+        ComputedFields: "social_entry_dto"
+        Insert: {
+          author_id?: string | null
+          author_name: string
+          body: string
+          category?: string
+          community_id?: string | null
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          image_path?: string | null
+          kind: string
+          language?: string
+          parent_id?: string | null
+          reward?: number
+          starts_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          winner_id?: string | null
+        }
+        Update: {
+          author_id?: string | null
+          author_name?: string
+          body?: string
+          category?: string
+          community_id?: string | null
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          image_path?: string | null
+          kind?: string
+          language?: string
+          parent_id?: string | null
+          reward?: number
+          starts_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          winner_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_entries_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_entries_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "social_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_entries_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "social_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_entries_winner_id_fkey"
+            columns: ["winner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_entry_owners: {
+        Row: {
+          entry_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          entry_id: string
+          user_id: string
+        }
+        Update: {
+          entry_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_entry_owners_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: true
+            referencedRelation: "social_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_entry_owners_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_friendships: {
+        Row: {
+          created_at: string
+          id: string
+          recipient_id: string
+          requester_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          recipient_id: string
+          requester_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          recipient_id?: string
+          requester_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_friendships_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_friendships_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_interactions: {
+        Row: {
+          author_name: string
+          body: string
+          competition_id: string | null
+          created_at: string
+          entry_id: string
+          id: string
+          kind: string
+          parent_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_name?: string
+          body?: string
+          competition_id?: string | null
+          created_at?: string
+          entry_id: string
+          id?: string
+          kind: string
+          parent_id?: string | null
+          user_id: string
+        }
+        Update: {
+          author_name?: string
+          body?: string
+          competition_id?: string | null
+          created_at?: string
+          entry_id?: string
+          id?: string
+          kind?: string
+          parent_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_interactions_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "social_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_interactions_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "social_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_interactions_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "social_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_interactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_ledger: {
+        Row: {
+          actor_id: string
+          amount: number
+          created_at: string
+          currency: string
+          event_key: string | null
+          id: string
+          reason: string
+          request_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          amount: number
+          created_at?: string
+          currency: string
+          event_key?: string | null
+          id?: string
+          reason: string
+          request_id: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string
+          amount?: number
+          created_at?: string
+          currency?: string
+          event_key?: string | null
+          id?: string
+          reason?: string
+          request_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_ledger_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_ledger_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_notifications: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          link: string | null
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          link?: string | null
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          link?: string | null
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_preferences: {
+        Row: {
+          settings: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          settings?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          settings?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_rate_windows: {
+        Row: {
+          actor_id: string
+          hits: number
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          hits: number
+          window_start: string
+        }
+        Update: {
+          actor_id?: string
+          hits?: number
+          window_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_rate_windows_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_requests: {
+        Row: {
+          actor_id: string
+          created_at: string
+          payload_hash: string
+          request_id: string
+          result: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          payload_hash: string
+          request_id: string
+          result: NonNullable<Json>
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          payload_hash?: string
+          request_id?: string
+          result?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_requests_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1009,6 +1527,59 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      yaarzo_room_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: string
+          request_id: string
+          room_id: string
+          target_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          id?: string
+          request_id: string
+          room_id: string
+          target_user_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          id?: string
+          request_id?: string
+          room_id?: string
+          target_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "yaarzo_room_audit_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "yaarzo_room_audit_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "chat_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "yaarzo_room_audit_target_user_id_fkey"
+            columns: ["target_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -1304,6 +1875,52 @@ export type Database = {
       current_user_has_role: {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
         Returns: boolean
+      }
+      social_caller_banned: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      social_can_read_entry: { Args: { _id: string }; Returns: boolean }
+      social_community_members: {
+        Args: { _community_id: string; _page?: number }
+        Returns: Json
+      }
+      social_entry_dto: {
+        Args: {
+          e: Omit<
+            Database["public"]["Tables"]["social_entries"]["Row"],
+            Database["public"]["Tables"]["social_entries"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      social_entry_self_visible: { Args: { _id: string }; Returns: boolean }
+      social_execute: {
+        Args: { _action: string; _payload: Json }
+        Returns: Json
+      }
+      social_flag: { Args: { _key: string }; Returns: boolean }
+      social_is_community_member: { Args: { _id: string }; Returns: boolean }
+      social_owns_entry: { Args: { _id: string }; Returns: boolean }
+      social_page: {
+        Args: {
+          _admin?: boolean
+          _entry_id?: string
+          _filter?: string
+          _page?: number
+          _period?: string
+          _search?: string
+          _section: string
+        }
+        Returns: Json
+      }
+      social_visible_xp: {
+        Args: { _profile_id: string; _since?: string }
+        Returns: number
+      }
+      yaarzo_manage_room: {
+        Args: { _action: string; _payload: Json }
+        Returns: Json
       }
     }
     Enums: {

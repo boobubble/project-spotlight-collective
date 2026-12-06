@@ -75,6 +75,7 @@ import { FeatureSettings } from "./feature-settings";
 import { saveChatProfile } from "@/lib/chat/chat.functions";
 import { ConfirmAction } from "./confirm-action";
 import { ProfilePicker } from "./profile-picker";
+import { SectionHeading } from "./section-heading";
 import {
   isoDateTime,
   localDateTime,
@@ -150,24 +151,19 @@ export function CommunityWorkspace({
       .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
       .join(" ");
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-4 sm:p-6">
-      <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-lg border border-primary/40 bg-primary/10">
-          <Users className="size-5 text-primary" />
-        </div>
-        <div>
-          <p className="text-xs font-semibold uppercase text-muted-foreground">
-            {admin ? "Yaarzo Control Center" : "Yaarzo Community"}
-          </p>
-          <h1 className="text-xl font-extrabold">
-            {section === "dashboard" ? "Dashboard" : title}
-          </h1>
-        </div>
-      </div>
+    <div
+      data-section={section}
+      className="social-workspace mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pb-8 sm:px-7"
+    >
+      <SectionHeading
+        section={section}
+        title={section === "home" ? "Welcome to Yaarzo" : title}
+        admin={admin}
+      />
       {id === undefined ? (
         <LoadingWorkspace />
       ) : id === null ? (
-        <div className="border-y border-border py-10 text-center">
+        <div className="social-empty border-y border-border py-10 text-center">
           <h2 className="font-semibold">Sign in to continue</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             {admin
@@ -312,6 +308,41 @@ function WorkspaceData({
   }
   return (
     <>
+      {section === "feed" ? (
+        <div className="border-b border-border pb-5">
+          <Button
+            variant="outline"
+            className="h-14 w-full justify-start gap-3 whitespace-normal text-left text-muted-foreground"
+            onClick={() => {
+              setEditing(null);
+              setCompose(true);
+            }}
+          >
+            <Plus className="text-highlight" />
+            What's on your mind?
+          </Button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/social/$section" params={{ section: "poetry" }} search={{}}>
+                <Pencil className="text-highlight" />
+                Poetry
+              </Link>
+            </Button>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/social/$section" params={{ section: "live-arena" }} search={{}}>
+                <Trophy className="text-cyan" />
+                Live Arena
+              </Link>
+            </Button>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/social/$section" params={{ section: "communities" }} search={{}}>
+                <Users className="text-success" />
+                Communities
+              </Link>
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -482,7 +513,7 @@ function WorkspaceData({
       ) : null}
       {["find-friends", "friend-requests", "leaderboard", "users", "profiles"].includes(section) ||
       (section === "trending" && filter === "users") ? (
-        <div className="divide-y divide-border">
+        <div className="social-items social-profiles">
           {data.profiles.map((p, index) => (
             <ProfileRow
               key={p.id}
@@ -499,7 +530,7 @@ function WorkspaceData({
         </div>
       ) : null}
       {section === "trending" && filter === "topics" ? (
-        <div className="divide-y divide-border">
+        <div className="social-items">
           {data.topics.map((topic) => (
             <article key={topic.name} className="flex items-center justify-between gap-3 py-4">
               <h2 className="min-w-0 break-words font-bold text-primary">#{topic.name}</h2>
@@ -514,7 +545,7 @@ function WorkspaceData({
         <XpView data={data} admin={admin} run={run} busy={mutation.isPending} />
       ) : null}
       {section === "notifications" ? (
-        <div className="divide-y divide-border">
+        <div className="social-items">
           <Select value={notificationFilter} onValueChange={setNotificationFilter}>
             <SelectTrigger className="w-40" aria-label="Notification filter">
               <SelectValue />
@@ -575,7 +606,7 @@ function WorkspaceData({
           Live audio and video are unavailable until an authorized media provider is connected.
         </p>
       ) : null}
-      <div className="divide-y divide-border">
+      <div className="social-items">
         {(section === "trending" ? data.entries : sortEntries(data.entries, sort)).map((entry) => (
           <EntryRow
             key={entry.id}
@@ -710,7 +741,11 @@ function ProfileRow({
     <article className="flex flex-wrap items-center gap-3 py-4">
       {rank ? <span className="w-7 text-center font-extrabold text-primary">{rank}</span> : null}
       <div className="flex size-10 items-center justify-center rounded-full border border-primary/40 bg-primary/10 font-bold text-primary">
-        {p.name.slice(0, 2).toUpperCase()}
+        {p.avatarUrl ? (
+          <img src={p.avatarUrl} alt={p.name} className="size-full rounded-full object-cover" />
+        ) : (
+          p.name.slice(0, 2).toUpperCase()
+        )}
       </div>
       <div className="min-w-0 flex-1 basis-32">
         <Button
@@ -827,6 +862,17 @@ function EntryRow({
   const safe = available && !busy;
   return (
     <article className="min-w-0 py-5">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-sm font-bold text-primary">
+          {e.authorName.slice(0, 2).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <h3 className="break-words text-sm font-bold">{e.authorName}</h3>
+          <p className="text-[11px] capitalize text-muted-foreground">
+            {e.kind === "poem" ? "Poetry" : e.kind} · {new Date(e.createdAt).toLocaleDateString()}
+          </p>
+        </div>
+      </div>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-xs text-muted-foreground">
@@ -908,7 +954,7 @@ function EntryRow({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-1">
+      <div className="mt-4 flex flex-wrap items-center gap-1 border-t border-border pt-3">
         <Button
           variant="ghost"
           size="sm"
@@ -1516,8 +1562,24 @@ function ProfileEditor({
           if (ref.current.id === profile.id && ref.current.revision === revision) setBusy(false);
         }
       }}
-      className="max-w-xl space-y-3"
+      className="social-profile max-w-xl space-y-3"
     >
+      <div className="mb-6 flex items-center gap-4">
+        <div className="profile-ring flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary/50 bg-primary/10 text-xl font-bold text-primary">
+          {profile.avatarUrl ? (
+            <img src={profile.avatarUrl} alt={profile.name} className="size-full object-cover" />
+          ) : (
+            profile.name.slice(0, 2).toUpperCase()
+          )}
+        </div>
+        <div className="min-w-0">
+          <h2 className="break-words text-xl font-bold">{profile.name}</h2>
+          <p className="text-sm text-muted-foreground">
+            {profile.username ? `@${profile.username}` : "Yaarzo member"}
+          </p>
+          <p className="mt-1 text-xs text-amber">{profile.xp.toLocaleString()} XP</p>
+        </div>
+      </div>
       <Label htmlFor="profile-name">Display name</Label>
       <Input id="profile-name" name="name" defaultValue={profile.name} required maxLength={40} />
       <Label htmlFor="profile-username">Username</Label>

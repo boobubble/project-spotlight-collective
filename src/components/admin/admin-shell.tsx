@@ -255,10 +255,10 @@ export function AdminShell() {
   }, [mobileOpen]);
 
   return (
-    <div className="admin-root min-h-screen bg-background text-foreground">
+    <div className="admin-root dark min-h-screen bg-background text-foreground">
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex",
+          "premium-panel fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex",
           collapsed ? "w-16" : "w-64",
         )}
       >

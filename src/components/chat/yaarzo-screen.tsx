@@ -10,7 +10,6 @@ import {
   CircleUser,
   PanelLeft,
   MessageCircle,
-  Moon,
   MoreHorizontal,
   Palette,
   Paperclip,
@@ -19,7 +18,7 @@ import {
   Search,
   Send,
   ShieldCheck,
-  Sun,
+  Settings,
   Trophy,
   UserPlus,
   Users,
@@ -63,37 +62,12 @@ type NavItem = {
 };
 
 type YaarzoTheme = "glass" | "cyber" | "neon" | "black";
-type Appearance = "light" | "dark";
-
 const themeLabels: Record<YaarzoTheme, string> = {
-  glass: "Premium Glass",
-  cyber: "Cyberpunk",
-  neon: "Neon Glass",
-  black: "Black",
+  glass: "Midnight Violet",
+  cyber: "Electric Blue",
+  neon: "Neon Magenta",
+  black: "Deep Black",
 };
-
-function AppearanceToggle({
-  value,
-  onChange,
-}: {
-  value: Appearance;
-  onChange: (appearance: Appearance) => void;
-}) {
-  const next = value === "dark" ? "light" : "dark";
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="icon"
-      onClick={() => onChange(next)}
-      className="appearance-toggle size-8 shrink-0 border-border bg-secondary/70"
-      aria-label={`Switch to ${next} mode`}
-      title={`Switch to ${next} mode`}
-    >
-      {value === "dark" ? <Sun className="text-amber" /> : <Moon className="text-primary" />}
-    </Button>
-  );
-}
 
 function ThemePicker({
   value,
@@ -159,10 +133,12 @@ function Brand() {
   return (
     <div className="flex h-[68px] items-center gap-2.5 border-b border-sidebar-border px-3.5">
       <div className="brand-mark flex size-9 items-center justify-center rounded-lg text-highlight-foreground">
-        <HeartHandshake className="size-[18px]" aria-hidden="true" />
+        <span className="font-display text-xl font-bold" aria-hidden="true">
+          Y
+        </span>
       </div>
       <div className="min-w-0">
-        <div className="font-display text-[19px] font-extrabold italic leading-none text-foreground">
+        <div className="font-display text-[19px] font-extrabold leading-none text-foreground">
           Yaarzo
         </div>
         <div className="mt-1 truncate text-[8px] font-bold uppercase text-muted-foreground">
@@ -182,7 +158,7 @@ function Navigation({ active, onSelect }: { active: string; onSelect: (label: st
         key={label}
         variant="ghost"
         onClick={() => onSelect(label)}
-        className={`nav-row h-8 w-full justify-start gap-2.5 rounded-md px-2.5 text-[11px] font-semibold ${selected ? "active-glow bg-sidebar-accent text-sidebar-primary" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"}`}
+        className={`nav-row h-8 w-full justify-start gap-2.5 rounded-md px-2.5 text-xs font-semibold ${selected ? "active-glow bg-sidebar-accent text-sidebar-primary" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"}`}
       >
         <Icon
           className={`nav-icon nav-icon-${tone} size-4 ${selected ? "is-selected" : ""}`}
@@ -223,8 +199,6 @@ function LeftSidebar({
   onClose,
   theme,
   onThemeChange,
-  appearance,
-  onAppearanceChange,
   onOpenProfile,
 }: {
   active: string;
@@ -233,13 +207,11 @@ function LeftSidebar({
   onClose?: () => void;
   theme: YaarzoTheme;
   onThemeChange: (theme: YaarzoTheme) => void;
-  appearance: Appearance;
-  onAppearanceChange: (appearance: Appearance) => void;
   onOpenProfile?: () => void;
 }) {
   return (
     <aside
-      className={`${mobile ? "flex" : "hidden lg:flex"} premium-panel h-full w-[208px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar`}
+      className={`${mobile ? "flex" : "hidden lg:flex"} premium-panel h-full w-[224px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar`}
     >
       <div className="relative">
         <Brand />
@@ -272,9 +244,16 @@ function LeftSidebar({
       </div>
       <Navigation active={active} onSelect={onSelect} />
       <div className="space-y-2 border-t border-sidebar-border p-2.5">
+        <Button
+          variant="ghost"
+          onClick={onOpenProfile}
+          className="h-9 w-full justify-start text-xs text-muted-foreground"
+        >
+          <Settings />
+          Settings & account
+        </Button>
         <div className="flex items-center gap-1.5">
           <ThemePicker value={theme} onChange={onThemeChange} />
-          <AppearanceToggle value={appearance} onChange={onAppearanceChange} />
         </div>
         <ChatAccountCard onOpenProfile={onOpenProfile} />
       </div>
@@ -314,7 +293,7 @@ function MembersPanel({
 
 function ProfilePanel({ onClose }: { onClose: () => void }) {
   return (
-    <aside className="premium-panel flex h-full w-[224px] shrink-0 flex-col border-l border-border bg-sidebar">
+    <aside className="premium-panel flex h-full w-[300px] max-w-[88vw] shrink-0 flex-col border-l border-border bg-sidebar">
       <header className="flex h-[68px] items-center justify-between border-b border-border px-3.5">
         <p className="text-[10px] font-bold uppercase text-muted-foreground">My profile</p>
         <Button
@@ -564,12 +543,10 @@ function YaarzoChatScreen({
       wideQuery.removeEventListener("change", sync);
     };
   }, []);
-  const [theme, setTheme] = useState<YaarzoTheme>("glass");
-  const [appearance, setAppearance] = useState<Appearance>("dark");
+  const [theme, setTheme] = useState<YaarzoTheme>("neon");
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem("yaarzo-theme");
-    const savedAppearance = window.localStorage.getItem("yaarzo-appearance");
     if (
       savedTheme === "glass" ||
       savedTheme === "cyber" ||
@@ -577,7 +554,7 @@ function YaarzoChatScreen({
       savedTheme === "black"
     )
       setTheme(savedTheme);
-    if (savedAppearance === "light" || savedAppearance === "dark") setAppearance(savedAppearance);
+    window.localStorage.setItem("yaarzo-appearance", "dark");
   }, []);
 
   useEffect(() => {
@@ -590,18 +567,13 @@ function YaarzoChatScreen({
       "theme-neon",
       "theme-black",
     );
-    root.classList.add(appearance, `theme-${theme}`);
-    root.style.colorScheme = appearance;
-  }, [appearance, theme]);
+    root.classList.add("dark", `theme-${theme}`);
+    root.style.colorScheme = "dark";
+  }, [theme]);
 
   const changeTheme = (nextTheme: YaarzoTheme) => {
     setTheme(nextTheme);
     window.localStorage.setItem("yaarzo-theme", nextTheme);
-  };
-
-  const changeAppearance = (nextAppearance: Appearance) => {
-    setAppearance(nextAppearance);
-    window.localStorage.setItem("yaarzo-appearance", nextAppearance);
   };
 
   const closeDrawers = () => {
@@ -709,16 +681,51 @@ function YaarzoChatScreen({
     onSelect: selectNavigationWithChat,
     theme,
     onThemeChange: changeTheme,
-    appearance,
-    onAppearanceChange: changeAppearance,
     onOpenProfile: openProfile,
   };
 
   return (
     <div
-      className={`${appearance} theme-${theme} h-dvh overflow-hidden bg-background text-foreground transition-colors duration-200`}
+      className={`dark theme-${theme} h-dvh overflow-hidden bg-background text-foreground transition-colors duration-200`}
     >
-      <div className="flex h-full">
+      <header className="platform-topbar flex h-14 shrink-0 items-center justify-between gap-3 border-b border-sidebar-border px-4 sm:px-6">
+        <div className="flex items-center gap-2.5">
+          <span className="brand-mark flex size-8 items-center justify-center rounded-md font-display text-lg font-bold text-primary-foreground">
+            Y
+          </span>
+          <span className="font-display text-lg font-bold">Yaarzo</span>
+        </div>
+        <nav aria-label="Quick navigation" className="hidden items-center gap-1 md:flex">
+          {primaryNavigation
+            .filter((item) =>
+              ["Feed", "Poetry / Shayari", "Live Arena", "Find Friends", "Chatrooms"].includes(
+                item.label,
+              ),
+            )
+            .map(({ label, icon: Icon }) => (
+              <Button
+                key={label}
+                variant="ghost"
+                size="sm"
+                onClick={() => selectNavigationWithChat(label)}
+                className={active === label ? "bg-accent text-foreground" : "text-muted-foreground"}
+              >
+                <Icon />
+                {label === "Poetry / Shayari" ? "Poetry" : label}
+              </Button>
+            ))}
+        </nav>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Open account"
+          title="Open account"
+          onClick={toggleMyProfile}
+        >
+          <CircleUser />
+        </Button>
+      </header>
+      <div className="flex h-[calc(100%-3.5rem)]">
         {showNavInline ? (
           <LeftSidebar {...sidebarProps} mobile onClose={() => setNavDesktop(false)} />
         ) : null}

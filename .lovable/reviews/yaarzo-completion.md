@@ -1,5 +1,12 @@
 # Yaarzo restoration and Chat V5 — completion report
 
+## Current presentation continuation — 2026-12-06 (task5952)
+- Shared dark-only neon tokens now apply to social pages, chat, administration, account forms and portaled dialogs. New section headings, feed composer entry, post/friend cards, profile identity treatment, quick navigation and account settings shortcut preserve existing service calls.
+- 127 regression tests pass; changed-source lint has no errors and one existing fast-refresh warning. Automatic build OK. Full lint still fails: 1,705 formatting errors in generated Supabase integration files, eight warnings; generated files untouched.
+- 45 signed-out route/viewport checks pass with no horizontal overflow or runtime exceptions; mobile/tablet account drawers and Feed/Poetry navigation verified. Real guest join, send, persisted read after reload and logout verified.
+- Authorized sessions remain unavailable. Signed-in social/admin screens and mutations are not browser-verified. Missing social proposals, private storage and media provider are unchanged dependencies; no fabricated XP, stories, rewards, transactions or user activity added. Games/wallet remain excluded.
+- See yaarzo-neon-redesign-report.md for scope and file list. No SQL, Auth, RLS, storage, integrations, credentials, dependency versions or deployment changed.
+
 ## Current real-time continuation — 2026-12-03 (request5139)
 - Existing hosted message triggers are enabled, private Broadcast SELECT/INSERT policies are present, and the `supabase_realtime` Postgres Changes publication has no tables. These are read-only configuration observations, not evidence of hosted event delivery.
 - Authenticated sends now publish ID/sequence-only hints after a current-target V5 acknowledgment on an already joined private channel. Receiver rendering still requires an authorized V5 read. Hint failure cannot undo persistence; guests retain polling.

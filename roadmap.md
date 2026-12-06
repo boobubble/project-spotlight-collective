@@ -78,3 +78,9 @@
 - [x] Full suite: 100 tests pass; changed-source lint: zero errors/warnings; automatic build/typecheck OK; 15 signed-out browser route/viewport checks pass. Current-account sign-in unavailable on this user-managed backend, so signed-in workflows are not browser-verified.
 - [ ] Real social/admin writes and image delivery — blocked by unapplied proposals 01–05, private storage, and an authorized session.
 - [ ] Atomic draft-byte cleanup — blocked by separately approved infrastructure; no destructive cleanup enabled.
+
+## Platform-wide dark-neon redesign (task5952)
+- [x] Apply shared dark-only tokens, navigation, social page treatments, chat, account forms and administration styling without service changes.
+- [x] Verify 127 existing tests, changed-source lint (0 errors/1 existing warning), automatic build OK, 45 desktop/mobile signed-out route checks, account drawers, navigation and real guest send/reload/logout. Full lint remains blocked by 1,705 generated-integration formatting errors.
+- [x] Record modified sections, preserved functionality and verification limits in the completion ledger and redesign report; no deployment.
+- [ ] Signed-in social/admin visual and action verification — authorized sessions cannot be minted for the user-managed backend; social proposals/private storage remain unapplied.

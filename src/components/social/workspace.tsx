@@ -58,6 +58,10 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { getSocialPage, changeSocial } from "@/lib/social/social.functions";
 import { useSocialIdentity } from "@/lib/social/identity";
+import { useOptionalChat } from "@/components/chat/chat-context";
+import { findPoetryBackground } from "@/lib/social/poetry-backgrounds";
+import { PoetryBackgroundGallery } from "./poetry-background-gallery";
+import { PoetryPreview } from "./poetry-preview";
 import {
   actionSchema,
   canVote,
@@ -77,12 +81,7 @@ import { ConfirmAction } from "./confirm-action";
 import { ProfilePicker } from "./profile-picker";
 import { SectionHeading } from "./section-heading";
 import { FeedComposer } from "./feed-composer";
-import {
-  FeedAccountPrompt,
-  type ComposeMode,
-  FeedDashboard,
-  FeedFilters,
-} from "./feed-dashboard";
+import { FeedAccountPrompt, type ComposeMode, FeedDashboard, FeedFilters } from "./feed-dashboard";
 import {
   isoDateTime,
   localDateTime,
@@ -1264,6 +1263,9 @@ function ComposeForm({
   const [end, setEnd] = useState(localDateTime(entry?.endsAt));
   const [error, setError] = useState<string | null>(null);
   const [feeling, setFeeling] = useState<string | null>(null);
+  const [background, setBackground] = useState<string | null>(null);
+  const chat = useOptionalChat();
+  const authorName = entry?.authorName ?? (chat && chat.me.kind !== "none" ? chat.me.name : "You");
   function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -1363,6 +1365,19 @@ function ComposeForm({
           />
         </div>
       </div>
+      {kind === "poem" ? (
+        <>
+          <PoetryPreview
+            background={findPoetryBackground(background)}
+            title={title}
+            body={body}
+            authorName={authorName}
+            category={category}
+            language={language}
+          />
+          <PoetryBackgroundGallery value={background} onChange={setBackground} />
+        </>
+      ) : null}
       {kind === "competition" ? (
         <>
           <Label htmlFor="content-start">Opening time</Label>

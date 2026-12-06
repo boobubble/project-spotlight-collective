@@ -7,6 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useOptionalChat } from "@/components/chat/chat-context";
 import { actionSchema, type SocialAction } from "@/lib/social/contracts";
+import { findPoetryBackground } from "@/lib/social/poetry-backgrounds";
+import { PoetryBackgroundGallery } from "./poetry-background-gallery";
+import { PoetryPreview } from "./poetry-preview";
 import type { ComposeMode } from "./feed-dashboard";
 
 export const feelings = [
@@ -75,6 +78,7 @@ export function FeedComposer({
   const [question, setQuestion] = useState("");
   const [choices, setChoices] = useState(["", ""]);
   const [error, setError] = useState<string | null>(null);
+  const [background, setBackground] = useState<string | null>(null);
   const poem = mode === "poem";
   const pollMode = mode === "poll";
 
@@ -197,6 +201,20 @@ export function FeedComposer({
             />
           </div>
         </div>
+      ) : null}
+
+      {poem ? (
+        <>
+          <PoetryPreview
+            background={findPoetryBackground(background)}
+            title={title}
+            body={body}
+            authorName={name}
+            category={category}
+            language={language}
+          />
+          <PoetryBackgroundGallery value={background} onChange={setBackground} />
+        </>
       ) : null}
 
       {mode === "feeling" ? (

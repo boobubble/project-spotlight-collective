@@ -829,3 +829,173 @@ a {
   border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
   box-shadow: 0 30px 80px -30px color-mix(in oklab, var(--primary) 45%, transparent);
 }
+
+/* Poetry Background Gallery: thumbnails, selection and live preview. */
+.poetry-backgrounds {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-image: var(--section-wash);
+  padding: 12px;
+}
+.poetry-bg-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.poetry-bg-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+.poetry-bg-thumb:hover {
+  border-color: color-mix(in oklab, var(--primary) 60%, var(--border));
+  transform: translateY(-2px);
+}
+.poetry-bg-thumb:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.poetry-bg-thumb.is-selected {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 2px color-mix(in oklab, var(--primary) 55%, transparent),
+    0 0 22px -6px var(--primary);
+}
+.poetry-bg-thumb-scrim {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--background) 88%, transparent) 0%,
+    color-mix(in oklab, var(--background) 30%, transparent) 46%,
+    transparent 100%
+  );
+}
+.poetry-bg-thumb-label {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--primary) 45%, transparent);
+  background-color: color-mix(in oklab, var(--background) 70%, transparent);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: var(--foreground);
+}
+.poetry-bg-thumb-name {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  right: 6px;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--foreground);
+  text-shadow: 0 1px 3px color-mix(in oklab, var(--background) 90%, transparent);
+}
+.poetry-bg-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 0 14px -4px var(--primary);
+}
+.poetry-preview {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-color: var(--card);
+  min-height: 220px;
+  display: flex;
+  padding: 18px;
+}
+.poetry-preview-scrim {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in oklab, var(--background) 92%, transparent),
+    color-mix(in oklab, var(--background) 62%, transparent) 55%,
+    color-mix(in oklab, var(--background) 88%, transparent)
+  );
+}
+.poetry-preview-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.poetry-preview-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.poetry-preview-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+}
+.poetry-preview-text {
+  font-size: 0.9rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+}
+.poetry-preview-meta {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+}
+.poetry-preview-author {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.poetry-preview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .poetry-bg-thumb,
+  .poetry-bg-thumb:hover {
+    transform: none;
+    transition: none;
+  }
+}

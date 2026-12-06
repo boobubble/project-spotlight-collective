@@ -92,3 +92,11 @@
 - [ ] Full signed-in Feed/widget/post verification — authorized sessions unavailable on user-managed backend.
 - [ ] Storage warning resolution and real unrelated-user download/upload tests — protected policy changes prohibited by latest brief; authorized test sessions unavailable.
 - [ ] Leaked-password protection — requires the owner to enable the Supabase dashboard setting.
+
+## Poetry Background Gallery (instruction7029)
+- [x] Add 25 code-drawn poetry wallpapers (SVG data URIs, no AI images, no binary files, no buckets) with the exact required category counts.
+- [x] Build the background gallery (filters, No background, glowing selection) and the live poetry preview; wire both into the poetry surfaces.
+- [x] Verify persistence honestly: the poem record has no background field, so publishing is unchanged and the needed schema change is documented, not applied.
+- [x] 142 tests pass (12 new), TypeScript clean, changed-file lint clean, build OK, all 25 scenes and preview cards browser-inspected.
+- [ ] Store the chosen background with the poem — needs the documented `social_entries` change approved; cards already render a stored id.
+- [ ] Signed-in poetry dialog verification — no authorized session can be minted for this user-managed backend.

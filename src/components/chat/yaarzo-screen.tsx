@@ -19,6 +19,8 @@ import {
   Send,
   ShieldCheck,
   Settings,
+  Plus,
+  ChevronDown,
   Trophy,
   UserPlus,
   Users,
@@ -27,6 +29,13 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -179,15 +188,44 @@ function Navigation({ active, onSelect }: { active: string; onSelect: (label: st
       className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-2.5 scrollbar-none"
       aria-label="Yaarzo navigation"
     >
-      <div className="space-y-0.5">{primaryNavigation.slice(0, 4).map(renderItem)}</div>
-      <p className="mb-1 mt-2.5 px-2.5 text-[8px] font-extrabold uppercase text-muted-foreground">
-        Community
-      </p>
-      <div className="space-y-0.5">{primaryNavigation.slice(4).map(renderItem)}</div>
-      <p className="mb-1 mt-2.5 px-2.5 text-[8px] font-extrabold uppercase text-muted-foreground">
-        Social
-      </p>
-      <div className="space-y-0.5">{personalNavigation.map(renderItem)}</div>
+      {active === "Feed" ? (
+        <div className="space-y-0.5">
+          {[
+            "Feed",
+            "Poetry / Shayari",
+            "Live Arena",
+            "Find Friends",
+            "Friend Requests",
+            "Direct Messages",
+            "Notifications",
+            "Communities",
+            "XP & Activity",
+            "My Profile",
+            "Chatrooms",
+            "Home",
+            "Trending",
+            "Competitions",
+            "Confessions",
+            "Leaderboard",
+          ]
+            .flatMap((label) =>
+              [...primaryNavigation, ...personalNavigation].filter((item) => item.label === label),
+            )
+            .map(renderItem)}
+        </div>
+      ) : (
+        <>
+          <div className="space-y-0.5">{primaryNavigation.slice(0, 4).map(renderItem)}</div>
+          <p className="mb-1 mt-2.5 px-2.5 text-[8px] font-extrabold uppercase text-muted-foreground">
+            Community
+          </p>
+          <div className="space-y-0.5">{primaryNavigation.slice(4).map(renderItem)}</div>
+          <p className="mb-1 mt-2.5 px-2.5 text-[8px] font-extrabold uppercase text-muted-foreground">
+            Social
+          </p>
+          <div className="space-y-0.5">{personalNavigation.map(renderItem)}</div>
+        </>
+      )}
     </nav>
   );
 }
@@ -200,7 +238,9 @@ function LeftSidebar({
   theme,
   onThemeChange,
   onOpenProfile,
+  onCreatePost,
 }: {
+  onCreatePost?: () => void;
   active: string;
   onSelect: (label: string) => void;
   mobile?: boolean;
@@ -209,12 +249,30 @@ function LeftSidebar({
   onThemeChange: (theme: YaarzoTheme) => void;
   onOpenProfile?: () => void;
 }) {
+  const { me } = useChat();
+  const feed = active === "Feed";
   return (
     <aside
-      className={`${mobile ? "flex" : "hidden lg:flex"} premium-panel h-full w-[224px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar`}
+      className={`${feed ? "feed-sidebar" : ""} ${mobile ? "flex" : "hidden lg:flex"} premium-panel h-full w-[224px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar`}
     >
       <div className="relative">
-        <Brand />
+        {feed ? (
+          <div className="flex min-h-24 items-center gap-3 px-5 py-4">
+            <span className="profile-ring flex size-11 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-sm font-bold text-primary">
+              {me.kind === "none" ? <CircleUser /> : me.name.slice(0, 2).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold">
+                {me.kind === "none" ? "Your profile" : me.name}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {me.kind === "none" ? "Not signed in" : "Yaarzo member"}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <Brand />
+        )}
         {mobile ? (
           <Button
             variant="ghost"
@@ -227,7 +285,7 @@ function LeftSidebar({
           </Button>
         ) : null}
       </div>
-      <div className="px-2.5 pt-2.5">
+      <div className={feed ? "hidden" : "px-2.5 pt-2.5"}>
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -255,7 +313,14 @@ function LeftSidebar({
         <div className="flex items-center gap-1.5">
           <ThemePicker value={theme} onChange={onThemeChange} />
         </div>
-        <ChatAccountCard onOpenProfile={onOpenProfile} />
+        {feed ? (
+          <Button onClick={onCreatePost} className="h-11 w-full">
+            <Plus />
+            Create Post
+          </Button>
+        ) : (
+          <ChatAccountCard onOpenProfile={onOpenProfile} />
+        )}
       </div>
     </aside>
   );
@@ -344,7 +409,9 @@ function EmptyChat({
   controls,
   openingDm,
   entryId,
+  composeRequest,
 }: {
+  composeRequest: number;
   active: string;
   controls: PanelControls;
   openingDm: boolean;
@@ -357,7 +424,9 @@ function EmptyChat({
     "size-8 text-muted-foreground data-[on=true]:bg-secondary data-[on=true]:text-primary";
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="premium-panel grid h-[60px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card/80 px-2.5 lg:h-[68px] lg:px-3.5">
+      <header
+        className={`${active === "Feed" ? "feed-subheader" : ""} premium-panel grid h-[60px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card/80 px-2.5 lg:h-[68px] lg:px-3.5`}
+      >
         <Button
           variant="ghost"
           size="icon"
@@ -465,6 +534,7 @@ function EmptyChat({
               Object.entries(sectionLabels).find(([, label]) => label === active)?.[0] ?? "home"
             }
             entryId={entryId}
+            composeRequest={composeRequest}
           />
         )}
       </main>
@@ -500,6 +570,7 @@ function YaarzoChatScreen({
   const navigate = useNavigate();
   const openDmFn = useServerFn(openChatDm);
   const [openingDm, setOpeningDm] = useState(false);
+  const [composeRequest, setComposeRequest] = useState(0);
   const [active, setActive] = useState(initialSection ?? "Chatrooms");
   const { revision } = useChatAuthState();
   const dmFence = useOperationFence(
@@ -682,56 +753,138 @@ function YaarzoChatScreen({
     theme,
     onThemeChange: changeTheme,
     onOpenProfile: openProfile,
+    onCreatePost: () => setComposeRequest((value) => value + 1),
   };
 
   return (
     <div
       className={`dark theme-${theme} h-dvh overflow-hidden bg-background text-foreground transition-colors duration-200`}
     >
-      <header className="platform-topbar flex h-14 shrink-0 items-center justify-between gap-3 border-b border-sidebar-border px-4 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <span className="brand-mark flex size-8 items-center justify-center rounded-md font-display text-lg font-bold text-primary-foreground">
+      <header
+        className={`${active === "Feed" ? "feed-topbar" : ""} platform-topbar grid h-[70px] shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border px-4 sm:flex sm:justify-between sm:px-6`}
+      >
+        <div className="flex min-w-0 shrink-0 items-center gap-2.5">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Toggle navigation"
+            title="Toggle navigation"
+            className="feed-menu-trigger hidden"
+            onClick={toggleNav}
+          >
+            <PanelLeft />
+          </Button>
+          <span className="brand-mark flex size-9 shrink-0 items-center justify-center rounded-md font-display text-xl font-bold text-primary-foreground">
             Y
           </span>
-          <span className="font-display text-lg font-bold">Yaarzo</span>
+          <span className="truncate font-display text-xl font-bold">Yaarzo</span>
         </div>
-        <nav aria-label="Quick navigation" className="hidden items-center gap-1 md:flex">
-          {primaryNavigation
-            .filter((item) =>
-              ["Feed", "Poetry / Shayari", "Live Arena", "Find Friends", "Chatrooms"].includes(
-                item.label,
-              ),
-            )
-            .map(({ label, icon: Icon }) => (
-              <Button
-                key={label}
-                variant="ghost"
-                size="sm"
-                onClick={() => selectNavigationWithChat(label)}
-                className={active === label ? "bg-accent text-foreground" : "text-muted-foreground"}
-              >
-                <Icon />
-                {label === "Poetry / Shayari" ? "Poetry" : label}
-              </Button>
-            ))}
+        <nav aria-label="Quick navigation" className="hidden min-w-0 items-center gap-1 lg:flex">
+          {[
+            { label: "Feed", icon: Home },
+            { label: "Poetry / Shayari", icon: PenLine },
+            { label: "Live Arena", icon: Trophy },
+            { label: "Find Friends", icon: UserPlus },
+            { label: "Communities", icon: Users },
+          ].map(({ label, icon: Icon }) => (
+            <Button
+              key={label}
+              variant={active === label ? "default" : "ghost"}
+              size="sm"
+              onClick={() => selectNavigationWithChat(label)}
+              className="shrink-0 text-xs"
+            >
+              <Icon />
+              <span className="feed-top-label">{label}</span>
+            </Button>
+          ))}
         </nav>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Open account"
-          title="Open account"
-          onClick={toggleMyProfile}
-        >
-          <CircleUser />
-        </Button>
+        <div className="relative hidden min-w-0 max-w-64 flex-1 2xl:block">
+          <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" />
+          <Input
+            aria-label="Search Yaarzo"
+            disabled
+            placeholder="Search users, posts, poetry…"
+            className="h-10 bg-card pl-9 text-xs"
+          />
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Notifications"
+            title="Notifications"
+            onClick={() => selectNavigationWithChat("Notifications")}
+          >
+            <Bell />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Messages"
+            title="Messages"
+            onClick={() => selectNavigationWithChat("Direct Messages")}
+          >
+            <MessageCircle />
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                className="gap-1 px-1"
+                aria-label="Open account"
+                title="Open account"
+              >
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-xs font-bold text-primary">
+                  {chat.me.kind === "none" ? (
+                    <CircleUser />
+                  ) : (
+                    chat.me.name.slice(0, 2).toUpperCase()
+                  )}
+                </span>
+                <ChevronDown className="size-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem onSelect={openProfile}>
+                <CircleUser />
+                {chat.me.kind === "none" ? "Sign in / Join" : "My account"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => selectNavigationWithChat("My Profile")}>
+                <PenLine />
+                My Profile
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => selectNavigationWithChat("XP & Activity")}>
+                <Trophy />
+                XP & Activity
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={openProfile}>
+                <Settings />
+                Settings
+              </DropdownMenuItem>
+              {chat.me.kind !== "none" ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => void chat.signOut()}>Sign out</DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </header>
-      <div className="flex h-[calc(100%-3.5rem)]">
+      <div className="flex h-[calc(100%-70px)]">
         {showNavInline ? (
           <LeftSidebar {...sidebarProps} mobile onClose={() => setNavDesktop(false)} />
         ) : null}
 
         <section className="flex min-w-0 flex-1 flex-col bg-background">
-          <EmptyChat active={active} controls={controls} openingDm={openingDm} entryId={entryId} />
+          <EmptyChat
+            active={active}
+            controls={controls}
+            openingDm={openingDm}
+            entryId={entryId}
+            composeRequest={composeRequest}
+          />
         </section>
 
         {showMembersInline && !initialSection ? (

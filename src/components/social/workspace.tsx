@@ -76,6 +76,7 @@ import { saveChatProfile } from "@/lib/chat/chat.functions";
 import { ConfirmAction } from "./confirm-action";
 import { ProfilePicker } from "./profile-picker";
 import { SectionHeading } from "./section-heading";
+import { FeedAccountPrompt, FeedDashboard, FeedFilters } from "./feed-dashboard";
 import {
   isoDateTime,
   localDateTime,
@@ -137,8 +138,10 @@ export function CommunityWorkspace({
   section,
   admin = false,
   entryId,
+  composeRequest = 0,
 }: {
   section: string;
+  composeRequest?: number;
   admin?: boolean;
   entryId?: string | undefined;
 }) {
@@ -150,18 +153,26 @@ export function CommunityWorkspace({
       .split("-")
       .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
       .join(" ");
-  return (
+  const content = (
     <div
       data-section={section}
-      className="social-workspace mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pb-8 sm:px-7"
+      className={
+        section === "feed"
+          ? "social-workspace feed-workspace flex min-w-0 flex-col gap-4"
+          : "social-workspace mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pb-8 sm:px-7"
+      }
     >
-      <SectionHeading
-        section={section}
-        title={section === "home" ? "Welcome to Yaarzo" : title}
-        admin={admin}
-      />
+      {section !== "feed" ? (
+        <SectionHeading
+          section={section}
+          title={section === "home" ? "Welcome to Yaarzo" : title}
+          admin={admin}
+        />
+      ) : null}
       {id === undefined ? (
         <LoadingWorkspace />
+      ) : id === null && section === "feed" ? (
+        <FeedAccountPrompt composeRequest={composeRequest} />
       ) : id === null ? (
         <div className="social-empty border-y border-border py-10 text-center">
           <h2 className="font-semibold">Sign in to continue</h2>
@@ -187,12 +198,14 @@ export function CommunityWorkspace({
               userId={id}
               revision={revision}
               entryId={entryId}
+              composeRequest={composeRequest}
             />
           </Suspense>
         </WorkspaceBoundary>
       )}
     </div>
   );
+  return section === "feed" && !admin ? <FeedDashboard>{content}</FeedDashboard> : content;
 }
 function LoadingWorkspace() {
   return (
@@ -212,7 +225,9 @@ function WorkspaceData({
   userId,
   revision,
   entryId,
+  composeRequest,
 }: {
+  composeRequest: number;
   section: string;
   admin: boolean;
   userId: string;
@@ -228,6 +243,9 @@ function WorkspaceData({
   const [period, setPeriod] = useState<"all" | "week" | "month">("all");
   const [editing, setEditing] = useState<SocialEntry | null>(null);
   const [compose, setCompose] = useState(false);
+  useEffect(() => {
+    if (composeRequest > 0) setCompose(true);
+  }, [composeRequest]);
   const [detail, setDetail] = useState<string | null>(entryId ?? null);
   useEffect(() => {
     setDetail(entryId ?? null);
@@ -309,10 +327,10 @@ function WorkspaceData({
   return (
     <>
       {section === "feed" ? (
-        <div className="border-b border-border pb-5">
+        <div className="feed-composer rounded-lg border border-border bg-card p-4">
           <Button
             variant="outline"
-            className="h-14 w-full justify-start gap-3 whitespace-normal text-left text-muted-foreground"
+            className="h-11 w-full justify-start gap-3 rounded-full whitespace-normal text-left text-muted-foreground"
             onClick={() => {
               setEditing(null);
               setCompose(true);
@@ -343,13 +361,18 @@ function WorkspaceData({
           </div>
         </div>
       ) : null}
+      {section === "feed" ? <FeedFilters /> : null}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           setQuery(search);
           setPage(0);
         }}
-        className="flex flex-wrap items-center gap-2"
+        className={
+          section === "feed"
+            ? "feed-search grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2"
+            : "flex flex-wrap items-center gap-2"
+        }
       >
         <div className="relative min-w-0 flex-1 basis-48">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -375,7 +398,7 @@ function WorkspaceData({
         >
           <RefreshCw />
         </Button>
-        {canCreate ? (
+        {canCreate && section !== "feed" ? (
           <Button
             type="button"
             onClick={() => {

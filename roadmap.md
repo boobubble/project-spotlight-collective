@@ -84,3 +84,11 @@
 - [x] Verify 127 existing tests, changed-source lint (0 errors/1 existing warning), automatic build OK, 45 desktop/mobile signed-out route checks, account drawers, navigation and real guest send/reload/logout. Full lint remains blocked by 1,705 generated-integration formatting errors.
 - [x] Record modified sections, preserved functionality and verification limits in the completion ledger and redesign report; no deployment.
 - [ ] Signed-in social/admin visual and action verification — authorized sessions cannot be minted for the user-managed backend; social proposals/private storage remain unapplied.
+
+## Feed reference match + scan review (task6287)
+- [x] Match supported Feed layout to reference: compact welcome, composer/filter bands, three-column layout and data-backed supporting widgets; retain no-games/no-wallet constraints.
+- [x] Review current storage findings read-only: private bucket exists, reads join caller-RLS-protected attachment/message rows, uploads bind u/<auth.uid>/ paths; findings retained pending authorized live access tests. No storage/schema/Auth changes permitted by latest brief.
+- [x] Verify 1365×768 reference-size, 1036×551 tablet and 390×844 mobile screenshots, composer/account/notifications/highlights controls; 127 tests pass, changed-source lint clean, automatic build OK. Record differences in yaarzo-feed-reference-report.md.
+- [ ] Full signed-in Feed/widget/post verification — authorized sessions unavailable on user-managed backend.
+- [ ] Storage warning resolution and real unrelated-user download/upload tests — protected policy changes prohibited by latest brief; authorized test sessions unavailable.
+- [ ] Leaked-password protection — requires the owner to enable the Supabase dashboard setting.

@@ -55,3 +55,5 @@ use the editor.
 - Publish only persisted message identifiers on an already joined private V5 topic after a current-target send acknowledgment; reduce fallback polling only when the authorized receiver read returns a hinted row, because client hints are not persistence or delivery proof.
 
 - Apply platform presentation through shared semantic tokens, design-system controls and the social section heading; this keeps existing service and authorization behavior unchanged across all screens.
+
+- Feed support widgets use existing caller-scoped social page functions and auth-revision query keys; unavailable data is never replaced with reference screenshot balances or activity.

@@ -71,7 +71,7 @@ describe("social workflow acknowledgments", () => {
       .mockResolvedValueOnce({ ok: false, error: "Service unavailable" })
       .mockResolvedValueOnce({ ok: true });
     open();
-    fireEvent.click(await screen.findByRole("button", { name: "Create" }));
+    fireEvent.click(await screen.findByRole("button", { name: "What's on your mind?" }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Content"), {
       target: { value: "My new post" },
@@ -139,7 +139,7 @@ describe("social workflow acknowledgments", () => {
   it("never saves a post when the service is unavailable", async () => {
     page = emptyPage("Social features await database approval.");
     open();
-    fireEvent.click(await screen.findByRole("button", { name: "Create" }));
+    fireEvent.click(await screen.findByRole("button", { name: "What's on your mind?" }));
     expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" })).toBeDisabled();
     expect(mocks.change).not.toHaveBeenCalled();
   });

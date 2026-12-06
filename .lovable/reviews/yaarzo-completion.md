@@ -1,5 +1,12 @@
 # Yaarzo restoration and Chat V5 — completion report
 
+## Current Feed reference + security review — 2026-12-06 (task6287)
+- Three-column Feed, 70px top navigation, compact 112px welcome, composer/filter bands, right-side caller-scoped social widgets and mobile expandable highlights implemented. Existing mutation and authorization handlers preserved. Games/wallet still excluded; no reference balances or fake activity introduced.
+- 127 tests pass; changed-source lint zero errors/warnings; automatic build OK. Full lint remains 1,705 generated integration formatting errors plus eight warnings.
+- Reference-size 1365×768, tablet 1036×551 and mobile 390×844 screenshots inspected. Composer account prompt, Create Post, account dropdown and notifications navigation verified; no overflow/runtime errors. Signed-in visual/action testing unavailable.
+- Latest read-only storage inspection supersedes earlier missing-bucket notes: private chat-attachments bucket now exists with 5MiB image limit; SELECT policy joins attachment/message rows with RLS enabled and caller-scoped room/DM checks; INSERT policy explicitly binds u/<auth.uid>/ paths. No changes applied. Two scanner findings retained (not marked fixed or ignored); live unrelated-user access tests remain unverified.
+- Known-leaked-password protection still disabled according to current scan; owner must enable it in Supabase Dashboard. Deep/code and dependency scans are stale, so this is not a clean-security claim. See yaarzo-feed-reference-report.md.
+
 ## Current presentation continuation — 2026-12-06 (task5952)
 - Shared dark-only neon tokens now apply to social pages, chat, administration, account forms and portaled dialogs. New section headings, feed composer entry, post/friend cards, profile identity treatment, quick navigation and account settings shortcut preserve existing service calls.
 - 127 regression tests pass; changed-source lint has no errors and one existing fast-refresh warning. Automatic build OK. Full lint still fails: 1,705 formatting errors in generated Supabase integration files, eight warnings; generated files untouched.

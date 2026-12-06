@@ -193,7 +193,7 @@ export function FeedAccountPrompt({ composeRequest }: { composeRequest: number }
   }, [composeRequest]);
   return (
     <>
-      <section className="feed-composer rounded-lg border border-border bg-card p-4">
+      <section className="feed-composer rounded-lg border border-border bg-card p-3">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-primary">
             <Users className="size-5" />
@@ -206,7 +206,6 @@ export function FeedAccountPrompt({ composeRequest }: { composeRequest: number }
             What's on your mind?
           </Button>
         </div>
-        <FeedComposerActions onCompose={() => setOpen(true)} />
       </section>
       <FeedFilters />
       <section className="rounded-lg border border-border bg-card p-5 text-center">

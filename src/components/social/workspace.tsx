@@ -79,7 +79,6 @@ import { SectionHeading } from "./section-heading";
 import { FeedComposer } from "./feed-composer";
 import {
   FeedAccountPrompt,
-  FeedComposerActions,
   type ComposeMode,
   FeedDashboard,
   FeedFilters,
@@ -338,7 +337,7 @@ function WorkspaceData({
   return (
     <>
       {section === "feed" ? (
-        <div className="feed-composer rounded-lg border border-border bg-card p-4">
+        <div className="feed-composer rounded-lg border border-border bg-card p-3">
           <Button
             variant="outline"
             className="h-11 w-full justify-start gap-3 rounded-full whitespace-normal text-left text-muted-foreground"
@@ -351,13 +350,6 @@ function WorkspaceData({
             <Plus className="text-highlight" />
             What's on your mind?
           </Button>
-          <FeedComposerActions
-            onCompose={(mode) => {
-              setEditing(null);
-              setComposeMode(mode);
-              setCompose(true);
-            }}
-          />
         </div>
       ) : null}
       {section === "feed" ? <FeedFilters /> : null}

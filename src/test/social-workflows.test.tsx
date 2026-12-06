@@ -76,11 +76,11 @@ describe("social workflow acknowledgments", () => {
     fireEvent.change(within(dialog).getByLabelText("Content"), {
       target: { value: "My new post" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Publish" }));
     await within(dialog).findByRole("alert");
     expect(within(dialog).getByLabelText("Content")).toHaveValue("My new post");
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Service unavailable");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Publish" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(mocks.change).toHaveBeenCalledTimes(2);
     expect(mocks.change.mock.calls[0]?.[0].data.requestId).toBe(
@@ -140,7 +140,7 @@ describe("social workflow acknowledgments", () => {
     page = emptyPage("Social features await database approval.");
     open();
     fireEvent.click(await screen.findByRole("button", { name: "What's on your mind?" }));
-    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Publish" })).toBeDisabled();
     expect(mocks.change).not.toHaveBeenCalled();
   });
   it("keeps a failed profile edit and acknowledges only a successful save", async () => {

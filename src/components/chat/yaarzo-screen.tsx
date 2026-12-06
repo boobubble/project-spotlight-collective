@@ -188,7 +188,7 @@ function Navigation({ active, onSelect }: { active: string; onSelect: (label: st
       className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-2.5 scrollbar-none"
       aria-label="Yaarzo navigation"
     >
-      {active === "Feed" ? (
+      {active !== "Chatrooms" && active !== "Direct Messages" ? (
         <div className="space-y-0.5">
           {[
             "Feed",
@@ -250,7 +250,7 @@ function LeftSidebar({
   onOpenProfile?: () => void;
 }) {
   const { me } = useChat();
-  const feed = active === "Feed";
+  const feed = true;
   return (
     <aside
       className={`${feed ? "feed-sidebar" : ""} ${mobile ? "flex" : "hidden lg:flex"} premium-panel h-full w-[224px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar`}
@@ -425,7 +425,7 @@ function EmptyChat({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header
-        className={`${active === "Feed" ? "feed-subheader" : ""} premium-panel grid h-[60px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card/80 px-2.5 lg:h-[68px] lg:px-3.5`}
+        className={`${!isChat ? "feed-subheader" : ""} premium-panel grid h-[60px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card/80 px-2.5 lg:h-[68px] lg:px-3.5`}
       >
         <Button
           variant="ghost"
@@ -761,7 +761,7 @@ function YaarzoChatScreen({
       className={`dark theme-${theme} h-dvh overflow-hidden bg-background text-foreground transition-colors duration-200`}
     >
       <header
-        className={`${active === "Feed" ? "feed-topbar" : ""} platform-topbar grid h-[70px] shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border px-4 sm:flex sm:justify-between sm:px-6`}
+        className={`${active !== "Chatrooms" && active !== "Direct Messages" ? "feed-topbar" : ""} platform-topbar grid h-[70px] shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border px-4 sm:flex sm:justify-between sm:px-6`}
       >
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
           <Button

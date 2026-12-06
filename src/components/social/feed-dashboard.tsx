@@ -94,19 +94,19 @@ export function FeedFilters() {
   );
 }
 
-export function FeedComposerActions({ onCompose }: { onCompose: () => void }) {
+export type ComposeMode = "post" | "photo" | "poem" | "poll" | "feeling";
+
+export function FeedComposerActions({ onCompose }: { onCompose: (mode: ComposeMode) => void }) {
   const tile = "h-9 shrink-0 gap-2 rounded-full px-3 text-xs";
   return (
     <div className="mt-3 flex gap-1 overflow-x-auto border-t border-border pt-3 scrollbar-none">
-      <Button variant="ghost" size="sm" className={tile} onClick={onCompose}>
+      <Button variant="ghost" size="sm" className={tile} onClick={() => onCompose("photo")}>
         <ImageIcon className="text-success" />
         Photo/Video
       </Button>
-      <Button variant="ghost" size="sm" className={tile} asChild>
-        <Link to="/social/$section" params={{ section: "poetry" }} search={{}}>
-          <Feather className="text-highlight" />
-          Poetry
-        </Link>
+      <Button variant="ghost" size="sm" className={tile} onClick={() => onCompose("poem")}>
+        <Feather className="text-highlight" />
+        Poetry
       </Button>
       <Button variant="ghost" size="sm" className={tile} asChild>
         <Link to="/social/$section" params={{ section: "live-arena" }} search={{}}>
@@ -114,13 +114,11 @@ export function FeedComposerActions({ onCompose }: { onCompose: () => void }) {
           Live
         </Link>
       </Button>
-      <Button variant="ghost" size="sm" className={tile} asChild>
-        <Link to="/social/$section" params={{ section: "competitions" }} search={{}}>
-          <BarChart3 className="text-cyan" />
-          Poll
-        </Link>
+      <Button variant="ghost" size="sm" className={tile} onClick={() => onCompose("poll")}>
+        <BarChart3 className="text-cyan" />
+        Poll
       </Button>
-      <Button variant="ghost" size="sm" className={tile} onClick={onCompose}>
+      <Button variant="ghost" size="sm" className={tile} onClick={() => onCompose("feeling")}>
         <Smile className="text-amber" />
         Feeling
       </Button>
@@ -147,7 +145,10 @@ function FeedStories({ pages, onCompose }: { pages?: FeedPages; onCompose?: () =
     (p) => p.friendship === "friends",
   );
   return (
-    <section aria-label="Stories" className="feed-stories rounded-lg border border-border bg-card p-3">
+    <section
+      aria-label="Stories"
+      className="feed-stories rounded-lg border border-border bg-card p-3"
+    >
       <div className="flex gap-3 overflow-x-auto scrollbar-none">
         <button
           type="button"
@@ -172,9 +173,7 @@ function FeedStories({ pages, onCompose }: { pages?: FeedPages; onCompose?: () =
             <span className="story-ring flex size-16 items-center justify-center rounded-full">
               <Avatar person={person} size="size-[58px]" />
             </span>
-            <span className="w-full truncate text-[11px] text-muted-foreground">
-              {person.name}
-            </span>
+            <span className="w-full truncate text-[11px] text-muted-foreground">{person.name}</span>
           </Link>
         ))}
         {friends.length === 0 ? (
@@ -325,14 +324,15 @@ function WidgetList({ pages }: { pages?: FeedPages }) {
               .filter((p) => p.friendship === "friends")
               .slice(0, 5)
               .map((person) => (
-                <div key={person.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+                <div
+                  key={person.id}
+                  className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2"
+                >
                   <Avatar person={person} />
                   <p className="truncate text-xs font-semibold">{person.name}</p>
                 </div>
               ))}
-            <p className="text-[11px] text-muted-foreground">
-              Live status shows in Chatrooms.
-            </p>
+            <p className="text-[11px] text-muted-foreground">Live status shows in Chatrooms.</p>
           </div>
         ) : (
           empty(friends?.ready, "No friends yet.")

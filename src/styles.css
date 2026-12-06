@@ -816,3 +816,11 @@ a {
 .feed-welcome h1 {
   overflow-wrap: anywhere;
 }
+/* XP & Activity summary and history spacing. */
+.xp-summary {
+  background-image: var(--section-wash);
+}
+.xp-history th,
+.xp-history td {
+  padding: 12px 14px;
+}

@@ -71,7 +71,7 @@ export function SectionHeading({
   const Icon = item.icon;
   return (
     <header
-      className={`section-heading section-heading-${section} relative overflow-hidden border-b border-border py-7 sm:py-9`}
+      className={`section-heading section-heading-${section} relative mt-4 overflow-hidden rounded-lg border border-border px-5 py-7 sm:px-7 sm:py-9`}
     >
       <div className="relative z-10 max-w-xl">
         <p className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase text-highlight">

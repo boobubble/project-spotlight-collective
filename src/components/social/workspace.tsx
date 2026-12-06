@@ -79,6 +79,7 @@ import { SectionHeading } from "./section-heading";
 import {
   FeedAccountPrompt,
   FeedComposerActions,
+  type ComposeMode,
   FeedDashboard,
   FeedFilters,
 } from "./feed-dashboard";
@@ -248,6 +249,7 @@ function WorkspaceData({
   const [period, setPeriod] = useState<"all" | "week" | "month">("all");
   const [editing, setEditing] = useState<SocialEntry | null>(null);
   const [compose, setCompose] = useState(false);
+  const [composeMode, setComposeMode] = useState<ComposeMode>("post");
   useEffect(() => {
     if (composeRequest > 0) setCompose(true);
   }, [composeRequest]);
@@ -338,6 +340,7 @@ function WorkspaceData({
             className="h-11 w-full justify-start gap-3 rounded-full whitespace-normal text-left text-muted-foreground"
             onClick={() => {
               setEditing(null);
+              setComposeMode("post");
               setCompose(true);
             }}
           >
@@ -345,8 +348,9 @@ function WorkspaceData({
             What's on your mind?
           </Button>
           <FeedComposerActions
-            onCompose={() => {
+            onCompose={(mode) => {
               setEditing(null);
+              setComposeMode(mode);
               setCompose(true);
             }}
           />
@@ -664,7 +668,11 @@ function WorkspaceData({
         open={compose}
         onOpenChange={setCompose}
         entry={editing}
-        kind={editing?.kind ?? kind ?? "post"}
+        mode={section === "feed" && !editing ? composeMode : "post"}
+        kind={
+          editing?.kind ??
+          (section === "feed" && composeMode === "poem" ? "poem" : (kind ?? "post"))
+        }
         available={data.ready}
         busy={mutation.isPending}
         error={error}
@@ -1150,6 +1158,7 @@ function EntryRow({
 function ContentComposer({
   open,
   onOpenChange,
+  mode,
   entry,
   kind,
   available,
@@ -1159,6 +1168,7 @@ function ContentComposer({
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  mode: ComposeMode;
   error: string | null;
   entry: SocialEntry | null;
   kind: EntryKind;
@@ -1180,7 +1190,13 @@ function ContentComposer({
               ? "Edit content"
               : kind === "confession"
                 ? "Anonymous confession"
-                : "Create content"}
+                : mode === "poll"
+                  ? "Create a poll"
+                  : mode === "photo"
+                    ? "Photo or video post"
+                    : kind === "poem"
+                      ? "Write poetry"
+                      : "Create post"}
           </DialogTitle>
           <DialogDescription>
             {kind === "confession"
@@ -1188,20 +1204,45 @@ function ContentComposer({
               : "Save your contribution to Yaarzo."}
           </DialogDescription>
         </DialogHeader>
-        <ComposeForm
-          key={`${entry?.id ?? kind}:${open}`}
-          entry={entry}
-          kind={kind}
-          available={available}
-          busy={busy}
-          actionError={error}
-          run={run}
-        />
+        {mode === "poll" ? (
+          <div role="status" className="space-y-3 text-sm">
+            <p className="font-semibold">Polls are not available yet.</p>
+            <p className="text-muted-foreground">
+              Yaarzo posts can't hold poll questions and answer options yet. Polls will be added
+              once the service supports them.
+            </p>
+            <Button variant="secondary" onClick={() => onOpenChange(false)}>
+              Close
+            </Button>
+          </div>
+        ) : (
+          <ComposeForm
+            key={`${entry?.id ?? kind}:${mode}:${open}`}
+            mode={mode}
+            entry={entry}
+            kind={kind}
+            available={available}
+            busy={busy}
+            actionError={error}
+            run={run}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
+const feelings = [
+  ["😊", "happy"],
+  ["🥰", "loved"],
+  ["😢", "sad"],
+  ["🤩", "excited"],
+  ["😌", "relaxed"],
+  ["🙏", "grateful"],
+  ["😤", "motivated"],
+  ["😴", "tired"],
+] as const;
 function ComposeForm({
+  mode,
   entry,
   kind,
   available,
@@ -1209,6 +1250,7 @@ function ComposeForm({
   actionError,
   run,
 }: {
+  mode: ComposeMode;
   entry: SocialEntry | null;
   kind: EntryKind;
   available: boolean;
@@ -1224,6 +1266,7 @@ function ComposeForm({
   const [start, setStart] = useState(localDateTime(entry?.startsAt));
   const [end, setEnd] = useState(localDateTime(entry?.endsAt));
   const [error, setError] = useState<string | null>(null);
+  const [feeling, setFeeling] = useState<string | null>(null);
   function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -1237,7 +1280,7 @@ function ComposeForm({
       action: entry ? ("edit" as const) : ("create" as const),
       kind,
       title,
-      body,
+      body: feeling ? `${body.trim()}\n\n— feeling ${feeling}` : body,
       category,
       language,
       ...(entry ? { id: entry.id } : {}),
@@ -1253,6 +1296,40 @@ function ComposeForm({
   }
   return (
     <form onSubmit={submit} className="space-y-3">
+      {mode === "photo" ? (
+        <p
+          role="status"
+          className="rounded-md border border-border bg-secondary/40 p-3 text-xs text-muted-foreground"
+        >
+          Adding photos and videos to posts isn't available yet. Media storage for posts still needs
+          to be turned on. You can publish a text post now.
+        </p>
+      ) : null}
+      {mode === "feeling" ? (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">How are you feeling?</legend>
+          <div className="flex flex-wrap gap-2">
+            {feelings.map(([emoji, name]) => {
+              const label = `${emoji} ${name}`;
+              return (
+                <Button
+                  key={name}
+                  type="button"
+                  size="sm"
+                  variant={feeling === label ? "default" : "secondary"}
+                  aria-pressed={feeling === label}
+                  onClick={() => setFeeling(feeling === label ? null : label)}
+                >
+                  {label}
+                </Button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Your feeling is added to the end of your post text.
+          </p>
+        </fieldset>
+      ) : null}
       <Label htmlFor="content-title">Title</Label>
       <Input
         id="content-title"
@@ -1320,7 +1397,7 @@ function ComposeForm({
         </p>
       ) : null}
       <Button type="submit" disabled={!available || busy}>
-        {busy ? "Saving…" : "Save"}
+        {busy ? (entry ? "Saving…" : "Publishing…") : entry ? "Save" : "Publish"}
       </Button>
     </form>
   );
@@ -1673,41 +1750,57 @@ function XpView({
     <div className="space-y-5">
       {data.ready ? (
         <div className="grid gap-4">
-          <div className="border-l-2 border-primary pl-4">
-            <Trophy className="mb-2 text-primary" />
-            <p className="text-3xl font-extrabold">{data.xp.toLocaleString()}</p>
-            <p className="text-xs text-muted-foreground">XP</p>
+          <div className="xp-summary grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-lg border border-primary/30 p-5">
+            <span className="flex size-14 items-center justify-center rounded-lg border border-primary/40 bg-primary/10 text-primary">
+              <Trophy className="size-7" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase text-muted-foreground">Total XP</p>
+              <p className="text-3xl font-extrabold text-amber">{data.xp.toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground">
+                {data.transactions.length} recent{" "}
+                {data.transactions.length === 1 ? "entry" : "entries"}
+              </p>
+            </div>
           </div>
         </div>
       ) : null}
       {data.ready && data.transactions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No XP activity yet.</p>
+        <div className="rounded-lg border border-dashed border-border p-8 text-center">
+          <Trophy className="mx-auto mb-3 size-6 text-primary" />
+          <p className="text-sm font-semibold">No XP activity yet</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            XP you earn from community activity will appear here.
+          </p>
+        </div>
       ) : null}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-border">
-              <th className="py-3">Date</th>
-              <th>Reason</th>
-              <th className="text-right">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.transactions.map((t) => (
-              <tr key={t.id} className="border-b border-border">
-                <td className="py-3 pr-3 whitespace-nowrap">
-                  {new Date(t.createdAt).toLocaleDateString()}
-                </td>
-                <td className="min-w-32 break-words">{t.reason}</td>
-                <td className="whitespace-nowrap text-right">
-                  {t.amount > 0 ? "+" : ""}
-                  {t.amount} {t.currency}
-                </td>
+      {data.transactions.length > 0 ? (
+        <div className="xp-history overflow-x-auto rounded-lg border border-border bg-card">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-border text-xs uppercase text-muted-foreground">
+                <th>Date</th>
+                <th>Reason</th>
+                <th className="text-right">Amount</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {data.transactions.map((t) => (
+                <tr key={t.id} className="border-b border-border">
+                  <td className="whitespace-nowrap">
+                    {new Date(t.createdAt).toLocaleDateString()}
+                  </td>
+                  <td className="min-w-32 break-words">{t.reason}</td>
+                  <td className="whitespace-nowrap text-right">
+                    {t.amount > 0 ? "+" : ""}
+                    {t.amount} {t.currency}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
       {admin ? (
         <form
           className="max-w-lg space-y-3"

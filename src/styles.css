@@ -789,3 +789,30 @@ a {
     width: 260px;
   }
 }
+
+/* Feed reference: stories rail and post card spacing. */
+.feed-stories {
+  background-image: var(--section-wash);
+}
+.story-ring {
+  background-image: linear-gradient(135deg, var(--primary), var(--highlight), var(--cyan));
+  box-shadow: 0 0 18px -6px var(--primary);
+}
+.feed-workspace .social-items {
+  display: grid;
+  gap: 14px;
+}
+.feed-workspace .social-items > article {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+.feed-workspace .social-items > article img {
+  border-radius: calc(var(--radius) - 2px);
+  max-height: 420px;
+  width: 100%;
+  object-fit: cover;
+}
+.feed-welcome h1 {
+  overflow-wrap: anywhere;
+}

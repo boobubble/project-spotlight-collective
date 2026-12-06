@@ -3,7 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
+  BarChart3,
+  CalendarCheck,
   ChevronRight,
+  ImageIcon,
+  Smile,
   Feather,
   Flame,
   MessageCircle,
@@ -17,7 +21,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { useSocialIdentity } from "@/lib/social/identity";
 import { getSocialPage } from "@/lib/social/social.functions";
-import type { SocialPage } from "@/lib/social/contracts";
+import type { SocialPage, SocialProfile } from "@/lib/social/contracts";
+
+type FeedPages = Record<string, SocialPage | null>;
 
 export function FeedWelcome() {
   return (
@@ -88,6 +94,99 @@ export function FeedFilters() {
   );
 }
 
+export function FeedComposerActions({ onCompose }: { onCompose: () => void }) {
+  const tile = "h-9 shrink-0 gap-2 rounded-full px-3 text-xs";
+  return (
+    <div className="mt-3 flex gap-1 overflow-x-auto border-t border-border pt-3 scrollbar-none">
+      <Button variant="ghost" size="sm" className={tile} onClick={onCompose}>
+        <ImageIcon className="text-success" />
+        Photo/Video
+      </Button>
+      <Button variant="ghost" size="sm" className={tile} asChild>
+        <Link to="/social/$section" params={{ section: "poetry" }} search={{}}>
+          <Feather className="text-highlight" />
+          Poetry
+        </Link>
+      </Button>
+      <Button variant="ghost" size="sm" className={tile} asChild>
+        <Link to="/social/$section" params={{ section: "live-arena" }} search={{}}>
+          <Radio className="text-destructive" />
+          Live
+        </Link>
+      </Button>
+      <Button variant="ghost" size="sm" className={tile} asChild>
+        <Link to="/social/$section" params={{ section: "competitions" }} search={{}}>
+          <BarChart3 className="text-cyan" />
+          Poll
+        </Link>
+      </Button>
+      <Button variant="ghost" size="sm" className={tile} onClick={onCompose}>
+        <Smile className="text-amber" />
+        Feeling
+      </Button>
+    </div>
+  );
+}
+
+function Avatar({ person, size = "size-9" }: { person: SocialProfile; size?: string }) {
+  return (
+    <span
+      className={`${size} flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary/40 bg-primary/10 text-xs font-bold text-primary`}
+    >
+      {person.avatarUrl ? (
+        <img src={person.avatarUrl} alt={person.name} className="size-full object-cover" />
+      ) : (
+        person.name.slice(0, 2).toUpperCase()
+      )}
+    </span>
+  );
+}
+
+function FeedStories({ pages, onCompose }: { pages?: FeedPages; onCompose?: () => void }) {
+  const friends = (pages?.["find-friends"]?.profiles ?? []).filter(
+    (p) => p.friendship === "friends",
+  );
+  return (
+    <section aria-label="Stories" className="feed-stories rounded-lg border border-border bg-card p-3">
+      <div className="flex gap-3 overflow-x-auto scrollbar-none">
+        <button
+          type="button"
+          onClick={onCompose}
+          className="story-tile grid w-[76px] shrink-0 justify-items-center gap-2 text-center"
+        >
+          <span className="story-ring flex size-16 items-center justify-center rounded-full">
+            <span className="flex size-[58px] items-center justify-center rounded-full bg-card text-primary">
+              <Plus className="size-6" />
+            </span>
+          </span>
+          <span className="w-full truncate text-[11px] font-semibold">Your story</span>
+        </button>
+        {friends.slice(0, 10).map((person) => (
+          <Link
+            key={person.id}
+            to="/social/$section"
+            params={{ section: "profile" }}
+            search={{ entry: person.id }}
+            className="grid w-[76px] shrink-0 justify-items-center gap-2 text-center"
+          >
+            <span className="story-ring flex size-16 items-center justify-center rounded-full">
+              <Avatar person={person} size="size-[58px]" />
+            </span>
+            <span className="w-full truncate text-[11px] text-muted-foreground">
+              {person.name}
+            </span>
+          </Link>
+        ))}
+        {friends.length === 0 ? (
+          <p className="self-center px-2 text-xs text-muted-foreground">
+            {pages ? "Add friends to see them here." : "Sign in to see your friends here."}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 export function FeedAccountPrompt({ composeRequest }: { composeRequest: number }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -108,24 +207,7 @@ export function FeedAccountPrompt({ composeRequest }: { composeRequest: number }
             What's on your mind?
           </Button>
         </div>
-        <div className="mt-3 flex flex-wrap gap-1 border-t border-border pt-2">
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/social/$section" params={{ section: "poetry" }} search={{}}>
-              <Feather className="text-highlight" />
-              Poetry
-            </Link>
-          </Button>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/social/$section" params={{ section: "live-arena" }} search={{}}>
-              <Radio className="text-cyan" />
-              Live
-            </Link>
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-            <Plus className="text-success" />
-            Post
-          </Button>
-        </div>
+        <FeedComposerActions onCompose={() => setOpen(true)} />
       </section>
       <FeedFilters />
       <section className="rounded-lg border border-border bg-card p-5 text-center">
@@ -183,7 +265,7 @@ function Widget({
   );
 }
 
-function WidgetList({ pages }: { pages?: Record<string, SocialPage | null> }) {
+function WidgetList({ pages }: { pages?: FeedPages }) {
   const xp = pages?.["wallet"];
   const friends = pages?.["find-friends"];
   const communities = pages?.["communities"];
@@ -215,12 +297,46 @@ function WidgetList({ pages }: { pages?: Record<string, SocialPage | null> }) {
             </p>
           </div>
         </div>
+        <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-border bg-background/40 p-3">
+          <CalendarCheck className="size-5 text-success" />
+          <div className="min-w-0">
+            <p className="text-xs font-bold">Daily check-in</p>
+            <p className="truncate text-[11px] text-muted-foreground">Not available yet</p>
+          </div>
+          <Button size="sm" variant="secondary" disabled>
+            Check in
+          </Button>
+        </div>
         <Button variant="secondary" size="sm" className="mt-4 w-full justify-between" asChild>
           <Link to="/social/$section" params={{ section: "wallet" }} search={{}}>
             XP history
             <ChevronRight />
           </Link>
         </Button>
+      </Widget>
+      <Widget
+        title="Online Friends"
+        section="find-friends"
+        icon={<Users className="size-4 text-success" />}
+      >
+        {friends?.ready && friends.profiles.some((p) => p.friendship === "friends") ? (
+          <div className="space-y-3">
+            {friends.profiles
+              .filter((p) => p.friendship === "friends")
+              .slice(0, 5)
+              .map((person) => (
+                <div key={person.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+                  <Avatar person={person} />
+                  <p className="truncate text-xs font-semibold">{person.name}</p>
+                </div>
+              ))}
+            <p className="text-[11px] text-muted-foreground">
+              Live status shows in Chatrooms.
+            </p>
+          </div>
+        ) : (
+          empty(friends?.ready, "No friends yet.")
+        )}
       </Widget>
       <Widget
         title="Find Friends"
@@ -234,17 +350,7 @@ function WidgetList({ pages }: { pages?: Record<string, SocialPage | null> }) {
                 key={person.id}
                 className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2"
               >
-                <span className="flex size-9 items-center justify-center overflow-hidden rounded-full border border-primary/40 bg-primary/10 text-xs font-bold text-primary">
-                  {person.avatarUrl ? (
-                    <img
-                      src={person.avatarUrl}
-                      alt={person.name}
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    person.name.slice(0, 2).toUpperCase()
-                  )}
-                </span>
+                <Avatar person={person} />
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold">{person.name}</p>
                   <p className="truncate text-[10px] capitalize text-muted-foreground">
@@ -331,11 +437,11 @@ function WidgetList({ pages }: { pages?: Record<string, SocialPage | null> }) {
   );
 }
 
-function FeedWidgetData({ id, revision }: { id: string; revision: number }) {
+function useFeedPages(revision: number, id: string): FeedPages {
   const load = useServerFn(getSocialPage);
   const { data } = useSuspenseQuery({
     queryKey: ["social", id, revision, "feed-widgets"],
-    queryFn: async () =>
+    queryFn: async (): Promise<FeedPages> =>
       Object.fromEntries(
         await Promise.all(
           ["wallet", "find-friends", "communities", "live-arena", "trending"].map(
@@ -364,7 +470,15 @@ function FeedWidgetData({ id, revision }: { id: string; revision: number }) {
     staleTime: 30_000,
     retry: false,
   });
-  return <WidgetList pages={data} />;
+  return data;
+}
+
+function FeedWidgetData({ id, revision }: { id: string; revision: number }) {
+  return <WidgetList pages={useFeedPages(revision, id)} />;
+}
+
+function FeedStoriesData({ id, revision }: { id: string; revision: number }) {
+  return <FeedStories pages={useFeedPages(revision, id)} />;
 }
 
 export function FeedDashboard({ children }: { children: ReactNode }) {
@@ -381,6 +495,13 @@ export function FeedDashboard({ children }: { children: ReactNode }) {
     <div className="feed-dashboard mx-auto grid w-full min-w-0 items-start gap-5 p-4 lg:p-5">
       <div className="feed-main min-w-0 space-y-4">
         <FeedWelcome />
+        {id ? (
+          <Suspense fallback={<FeedStories />}>
+            <FeedStoriesData key={`${id}:${revision}`} id={id} revision={revision} />
+          </Suspense>
+        ) : (
+          <FeedStories />
+        )}
         {children}
         <div className="feed-mobile-widgets xl:hidden">
           <Button

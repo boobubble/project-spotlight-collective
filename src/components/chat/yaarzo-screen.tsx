@@ -779,26 +779,6 @@ function YaarzoChatScreen({
           </span>
           <span className="truncate font-display text-xl font-bold">Yaarzo</span>
         </div>
-        <nav aria-label="Quick navigation" className="hidden min-w-0 items-center gap-1 lg:flex">
-          {[
-            { label: "Feed", icon: Home },
-            { label: "Poetry / Shayari", icon: PenLine },
-            { label: "Live Arena", icon: Trophy },
-            { label: "Find Friends", icon: UserPlus },
-            { label: "Communities", icon: Users },
-          ].map(({ label, icon: Icon }) => (
-            <Button
-              key={label}
-              variant={active === label ? "default" : "ghost"}
-              size="sm"
-              onClick={() => selectNavigationWithChat(label)}
-              className="shrink-0 text-xs"
-            >
-              <Icon />
-              <span className="feed-top-label">{label}</span>
-            </Button>
-          ))}
-        </nav>
         <div className="relative hidden min-w-0 max-w-64 flex-1 2xl:block">
           <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" />
           <Input

@@ -76,7 +76,12 @@ import { saveChatProfile } from "@/lib/chat/chat.functions";
 import { ConfirmAction } from "./confirm-action";
 import { ProfilePicker } from "./profile-picker";
 import { SectionHeading } from "./section-heading";
-import { FeedAccountPrompt, FeedDashboard, FeedFilters } from "./feed-dashboard";
+import {
+  FeedAccountPrompt,
+  FeedComposerActions,
+  FeedDashboard,
+  FeedFilters,
+} from "./feed-dashboard";
 import {
   isoDateTime,
   localDateTime,
@@ -339,26 +344,12 @@ function WorkspaceData({
             <Plus className="text-highlight" />
             What's on your mind?
           </Button>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/social/$section" params={{ section: "poetry" }} search={{}}>
-                <Pencil className="text-highlight" />
-                Poetry
-              </Link>
-            </Button>
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/social/$section" params={{ section: "live-arena" }} search={{}}>
-                <Trophy className="text-cyan" />
-                Live Arena
-              </Link>
-            </Button>
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/social/$section" params={{ section: "communities" }} search={{}}>
-                <Users className="text-success" />
-                Communities
-              </Link>
-            </Button>
-          </div>
+          <FeedComposerActions
+            onCompose={() => {
+              setEditing(null);
+              setCompose(true);
+            }}
+          />
         </div>
       ) : null}
       {section === "feed" ? <FeedFilters /> : null}

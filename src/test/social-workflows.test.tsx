@@ -73,12 +73,12 @@ describe("social workflow acknowledgments", () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: "What's on your mind?" }));
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Content"), {
+    fireEvent.change(within(dialog).getByLabelText("Post text"), {
       target: { value: "My new post" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Publish" }));
     await within(dialog).findByRole("alert");
-    expect(within(dialog).getByLabelText("Content")).toHaveValue("My new post");
+    expect(within(dialog).getByLabelText("Post text")).toHaveValue("My new post");
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Service unavailable");
     fireEvent.click(within(dialog).getByRole("button", { name: "Publish" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

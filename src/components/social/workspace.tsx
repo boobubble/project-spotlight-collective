@@ -76,6 +76,7 @@ import { saveChatProfile } from "@/lib/chat/chat.functions";
 import { ConfirmAction } from "./confirm-action";
 import { ProfilePicker } from "./profile-picker";
 import { SectionHeading } from "./section-heading";
+import { FeedComposer } from "./feed-composer";
 import {
   FeedAccountPrompt,
   FeedComposerActions,
@@ -251,7 +252,10 @@ function WorkspaceData({
   const [compose, setCompose] = useState(false);
   const [composeMode, setComposeMode] = useState<ComposeMode>("post");
   useEffect(() => {
-    if (composeRequest > 0) setCompose(true);
+    if (composeRequest > 0) {
+      setComposeMode("post");
+      setCompose(true);
+    }
   }, [composeRequest]);
   const [detail, setDetail] = useState<string | null>(entryId ?? null);
   useEffect(() => {
@@ -669,6 +673,7 @@ function WorkspaceData({
         onOpenChange={setCompose}
         entry={editing}
         mode={section === "feed" && !editing ? composeMode : "post"}
+        unified={section === "feed" && !editing}
         kind={
           editing?.kind ??
           (section === "feed" && composeMode === "poem" ? "poem" : (kind ?? "post"))
@@ -1159,6 +1164,7 @@ function ContentComposer({
   open,
   onOpenChange,
   mode,
+  unified,
   entry,
   kind,
   available,
@@ -1169,6 +1175,7 @@ function ContentComposer({
   open: boolean;
   onOpenChange: (v: boolean) => void;
   mode: ComposeMode;
+  unified: boolean;
   error: string | null;
   entry: SocialEntry | null;
   kind: EntryKind;
@@ -1183,38 +1190,36 @@ function ContentComposer({
         if (!busy) onOpenChange(value);
       }}
     >
-      <DialogContent className="max-h-[85dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
+      <DialogContent
+        className={`max-h-[90dvh] overflow-y-auto ${unified ? "feed-composer-dialog max-w-xl rounded-2xl" : ""}`}
+      >
+        <DialogHeader className={unified ? "border-b border-border pb-3 text-center" : ""}>
+          <DialogTitle className={unified ? "text-center" : ""}>
             {entry
               ? "Edit content"
               : kind === "confession"
                 ? "Anonymous confession"
-                : mode === "poll"
-                  ? "Create a poll"
-                  : mode === "photo"
-                    ? "Photo or video post"
-                    : kind === "poem"
-                      ? "Write poetry"
-                      : "Create post"}
+                : unified
+                  ? "Create post"
+                  : "Create content"}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className={unified ? "sr-only" : ""}>
             {kind === "confession"
               ? "Your identity is not included with the published confession."
-              : "Save your contribution to Yaarzo."}
+              : unified
+                ? "Share with the Yaarzo community."
+                : "Save your contribution to Yaarzo."}
           </DialogDescription>
         </DialogHeader>
-        {mode === "poll" ? (
-          <div role="status" className="space-y-3 text-sm">
-            <p className="font-semibold">Polls are not available yet.</p>
-            <p className="text-muted-foreground">
-              Yaarzo posts can't hold poll questions and answer options yet. Polls will be added
-              once the service supports them.
-            </p>
-            <Button variant="secondary" onClick={() => onOpenChange(false)}>
-              Close
-            </Button>
-          </div>
+        {unified ? (
+          <FeedComposer
+            key={`${mode}:${open}`}
+            initialMode={mode}
+            available={available}
+            busy={busy}
+            actionError={error}
+            run={run}
+          />
         ) : (
           <ComposeForm
             key={`${entry?.id ?? kind}:${mode}:${open}`}

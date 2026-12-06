@@ -824,3 +824,8 @@ a {
 .xp-history td {
   padding: 12px 14px;
 }
+.feed-composer-dialog {
+  background-image: var(--section-wash);
+  border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
+  box-shadow: 0 30px 80px -30px color-mix(in oklab, var(--primary) 45%, transparent);
+}

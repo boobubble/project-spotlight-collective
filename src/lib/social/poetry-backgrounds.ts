@@ -1039,15 +1039,11 @@ export function findPoetryBackground(id: string | null | undefined): PoetryBackg
   return byId.get(id) ?? null;
 }
 
-/**
- * Resolves the background stored on a poem. Poems currently have no background
- * field, so this returns null for every existing record and the card falls back
- * to the standard presentation.
- */
+/** Resolve the stable background identifier returned by the social entry DTO. */
 export function resolvePoetryBackground(
-  entry: { imagePath?: string | null } | null | undefined,
+  entry: { backgroundId?: string | null } | null | undefined,
 ): PoetryBackground | null {
-  return findPoetryBackground(entry?.imagePath ?? null);
+  return findPoetryBackground(entry?.backgroundId ?? null);
 }
 
 export function backgroundsByCategory(

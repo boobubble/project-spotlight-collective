@@ -89,24 +89,24 @@ describe("poetry background catalog", () => {
   });
 
   it("leaves existing poems without a background on the standard card", () => {
-    expect(resolvePoetryBackground({ imagePath: null })).toBeNull();
+    expect(resolvePoetryBackground({ backgroundId: null })).toBeNull();
     expect(resolvePoetryBackground({})).toBeNull();
     expect(resolvePoetryBackground(null)).toBeNull();
-    expect(resolvePoetryBackground({ imagePath: "spiritual-lotus-gold" })?.category).toBe(
+    expect(resolvePoetryBackground({ backgroundId: "spiritual-lotus-gold" })?.category).toBe(
       "Spiritual",
     );
   });
 
-  it("keeps rejecting a background field until the database supports one", () => {
+  it("accepts a known background id in the action contract", () => {
     const attempt = actionSchema.safeParse({
       action: "create",
       kind: "poem",
       title: "Night",
       body: "The lamp keeps a small promise.",
       requestId: "2f2a1c9e-6b7d-4a10-9a3f-5d2c8e4b7a11",
-      background: "love-rose-bokeh",
+      backgroundId: "love-rose-bokeh",
     });
-    expect(attempt.success).toBe(false);
+    expect(attempt.success).toBe(true);
   });
 });
 

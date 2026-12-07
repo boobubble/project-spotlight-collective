@@ -59,7 +59,7 @@ import { Switch } from "@/components/ui/switch";
 import { getSocialPage, changeSocial } from "@/lib/social/social.functions";
 import { useSocialIdentity } from "@/lib/social/identity";
 import { useOptionalChat } from "@/components/chat/chat-context";
-import { findPoetryBackground } from "@/lib/social/poetry-backgrounds";
+import { findPoetryBackground, resolvePoetryBackground, overlayOpacity } from "@/lib/social/poetry-backgrounds";
 import { PoetryBackgroundGallery } from "./poetry-background-gallery";
 import { PoetryPreview } from "./poetry-preview";
 import {
@@ -896,8 +896,23 @@ function EntryRow({
           <p className="text-xs text-muted-foreground">
             {e.authorName} · {new Date(e.createdAt).toLocaleDateString()} · {e.status}
           </p>
-          {e.title ? <h2 className="mt-2 break-words text-lg font-bold">{e.title}</h2> : null}
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{e.body}</p>
+          {e.kind === "poem" && resolvePoetryBackground(e) ? (
+            <div
+              className="mt-3 overflow-hidden rounded-xl border border-border bg-cover bg-center p-6 text-center shadow-inner"
+              style={{ backgroundImage: resolvePoetryBackground(e)!.image, backgroundColor: resolvePoetryBackground(e)!.color }}
+            >
+              <div className="rounded-lg p-4" style={{ backgroundColor: `rgba(0,0,0,${overlayOpacity(resolvePoetryBackground(e)!.brightness)})` }}>
+                {e.title ? <h2 className="break-words text-xl font-bold text-white">{e.title}</h2> : null}
+                <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-white">{e.body}</p>
+                <p className="mt-4 text-xs text-white/80">— {e.authorName}</p>
+              </div>
+            </div>
+          ) : (
+            <>
+              {e.title ? <h2 className="mt-2 break-words text-lg font-bold">{e.title}</h2> : null}
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{e.body}</p>
+            </>
+          )}
           <div className="mt-2 flex flex-wrap gap-2 text-xs text-primary">
             {e.category ? <span>#{e.category}</span> : null}
             {e.language ? <span>{e.language}</span> : null}
@@ -1263,7 +1278,7 @@ function ComposeForm({
   const [end, setEnd] = useState(localDateTime(entry?.endsAt));
   const [error, setError] = useState<string | null>(null);
   const [feeling, setFeeling] = useState<string | null>(null);
-  const [background, setBackground] = useState<string | null>(null);
+  const [background, setBackground] = useState<string | null>(entry?.backgroundId ?? null);
   const chat = useOptionalChat();
   const authorName = entry?.authorName ?? (chat && chat.me.kind !== "none" ? chat.me.name : "You");
   function submit(e: FormEvent) {
@@ -1282,6 +1297,7 @@ function ComposeForm({
       body: feeling ? `${body.trim()}\n\n— feeling ${feeling}` : body,
       category,
       language,
+      ...(kind === "poem" ? { backgroundId: background } : {}),
       ...(entry ? { id: entry.id } : {}),
       ...(startsAt ? { startsAt } : {}),
       ...(endsAt ? { endsAt } : {}),

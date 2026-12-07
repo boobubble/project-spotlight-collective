@@ -117,6 +117,7 @@ export function FeedComposer({
       body: postBody(body, poem ? null : feeling),
       category: poem ? category : "",
       language: poem ? language : "",
+      ...(poem ? { backgroundId: background } : {}),
     };
     const checked = actionSchema.safeParse({ ...value, requestId: crypto.randomUUID() });
     if (!checked.success) {

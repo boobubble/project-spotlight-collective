@@ -67,6 +67,7 @@ export const entrySchema = z.object({
   winnerId: z.string().uuid().nullable(),
   parentId: z.string().uuid().nullable(),
   imagePath: z.string().nullable(),
+  backgroundId: z.string().max(80).nullable().default(null),
   owned: z.boolean().default(false),
 });
 export type SocialEntry = z.infer<typeof entrySchema>;
@@ -216,6 +217,7 @@ export const actionSchema = z
     endsAt: z.iso.datetime().optional(),
     preferences: z.record(z.string(), z.boolean()).optional(),
     imagePath: z.string().max(300).optional(),
+    backgroundId: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80).nullable().optional(),
     role: z.enum(["moderator", "member"]).optional(),
   })
   .strict()

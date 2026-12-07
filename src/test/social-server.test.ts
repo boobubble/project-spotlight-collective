@@ -35,6 +35,20 @@ describe("social service truth and authorization", () => {
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith("current_user_has_role", { _role: "admin" });
   });
+  it("withholds the unsaved poetry background so publishing a poem is not rejected", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: { id, saved: true }, error: null });
+    await executeSocialAction(asClient({ rpc }), {
+      action: "create",
+      kind: "poem",
+      title: "Moon",
+      body: "Quiet night",
+      backgroundId: "love-rose-bokeh",
+      requestId: id,
+    });
+    const payload = rpc.mock.calls[0]?.[1]?._payload as Record<string, unknown>;
+    expect(payload).not.toHaveProperty("backgroundId");
+    expect(payload["body"]).toBe("Quiet night");
+  });
   it("does not acknowledge malformed persisted results", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: { saved: false, id }, error: null });
     await expect(

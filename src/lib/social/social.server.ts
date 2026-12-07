@@ -43,7 +43,14 @@ export async function loadSocialPage(
     _admin: input.admin,
   });
   if (!error) return pageSchema.parse(data);
-  if (!isMissingContract(error)) throw new Error("This section could not be loaded. Please retry.");
+  if (!isMissingContract(error)) {
+    console.error("[social_page] failed", {
+      section: input.section,
+      code: error.code ?? null,
+      message: error.message.slice(0, 120),
+    });
+    throw new Error("This section could not be loaded. Please retry.");
+  }
   const result = emptyPage(
     "This service is not available yet. Your existing data has not been changed.",
   );
@@ -86,11 +93,19 @@ export async function executeSocialAction(client: Client, action: SocialAction) 
       ["competition", "announcement", "live"].includes(checked.kind ?? ""))
   )
     await requirePlatformAdmin(client);
+  // The live social_execute payload whitelist has no backgroundId until proposal 07 is approved;
+  // sending the key (even null) is rejected as invalid_payload, so it is withheld at this boundary.
+  const { backgroundId: _unsavedBackground, ...payload } = checked;
   const { data, error } = await socialRpc(client, "social_execute", {
     _action: checked.action,
-    _payload: checked,
+    _payload: payload,
   });
   if (error) {
+    console.error("[social_execute] failed", {
+      action: checked.action,
+      code: error.code ?? null,
+      message: error.message.slice(0, 120),
+    });
     if (isMissingContract(error))
       return {
         ok: false as const,

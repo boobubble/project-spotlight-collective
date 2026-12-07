@@ -59,7 +59,11 @@ import { Switch } from "@/components/ui/switch";
 import { getSocialPage, changeSocial } from "@/lib/social/social.functions";
 import { useSocialIdentity } from "@/lib/social/identity";
 import { useOptionalChat } from "@/components/chat/chat-context";
-import { findPoetryBackground, resolvePoetryBackground, overlayOpacity } from "@/lib/social/poetry-backgrounds";
+import {
+  findPoetryBackground,
+  resolvePoetryBackground,
+  overlayOpacity,
+} from "@/lib/social/poetry-backgrounds";
 import { PoetryBackgroundGallery } from "./poetry-background-gallery";
 import { PoetryPreview } from "./poetry-preview";
 import {
@@ -282,7 +286,11 @@ function WorkspaceData({
         setError(r.error);
         return;
       }
-      setNotice("Saved.");
+      setNotice(
+        r.backgroundSaved === false
+          ? "Saved. The poem was published without its background, because background saving isn't switched on yet."
+          : "Saved.",
+      );
       setError(null);
       if (["create", "edit", "announce"].includes(value.action)) {
         setCompose(false);
@@ -899,11 +907,23 @@ function EntryRow({
           {e.kind === "poem" && resolvePoetryBackground(e) ? (
             <div
               className="mt-3 overflow-hidden rounded-xl border border-border bg-cover bg-center p-6 text-center shadow-inner"
-              style={{ backgroundImage: resolvePoetryBackground(e)!.image, backgroundColor: resolvePoetryBackground(e)!.color }}
+              style={{
+                backgroundImage: resolvePoetryBackground(e)!.image,
+                backgroundColor: resolvePoetryBackground(e)!.color,
+              }}
             >
-              <div className="rounded-lg p-4" style={{ backgroundColor: `rgba(0,0,0,${overlayOpacity(resolvePoetryBackground(e)!.brightness)})` }}>
-                {e.title ? <h2 className="break-words text-xl font-bold text-white">{e.title}</h2> : null}
-                <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-white">{e.body}</p>
+              <div
+                className="rounded-lg p-4"
+                style={{
+                  backgroundColor: `rgba(0,0,0,${overlayOpacity(resolvePoetryBackground(e)!.brightness)})`,
+                }}
+              >
+                {e.title ? (
+                  <h2 className="break-words text-xl font-bold text-white">{e.title}</h2>
+                ) : null}
+                <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-white">
+                  {e.body}
+                </p>
                 <p className="mt-4 text-xs text-white/80">— {e.authorName}</p>
               </div>
             </div>

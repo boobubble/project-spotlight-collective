@@ -35,19 +35,39 @@ describe("social service truth and authorization", () => {
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith("current_user_has_role", { _role: "admin" });
   });
-  it("withholds the unsaved poetry background so publishing a poem is not rejected", async () => {
+  const poem = {
+    action: "create" as const,
+    kind: "poem" as const,
+    title: "Moon",
+    body: "Quiet night",
+    backgroundId: "love-rose-bokeh",
+    requestId: id,
+  };
+  it("sends the chosen poetry background with the save", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: { id, saved: true }, error: null });
-    await executeSocialAction(asClient({ rpc }), {
-      action: "create",
-      kind: "poem",
-      title: "Moon",
-      body: "Quiet night",
-      backgroundId: "love-rose-bokeh",
-      requestId: id,
-    });
-    const payload = rpc.mock.calls[0]?.[1]?._payload as Record<string, unknown>;
-    expect(payload).not.toHaveProperty("backgroundId");
-    expect(payload["body"]).toBe("Quiet night");
+    const result = await executeSocialAction(asClient({ rpc }), poem);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc.mock.calls[0]?.[1]?._payload).toMatchObject({ backgroundId: "love-rose-bokeh" });
+    expect(result).toMatchObject({ ok: true, backgroundSaved: true });
+  });
+  it("publishes without the background and says so when the database cannot store it yet", async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: null, error: { message: "invalid_payload", code: "P0001" } })
+      .mockResolvedValueOnce({ data: { id, saved: true }, error: null });
+    const result = await executeSocialAction(asClient({ rpc }), poem);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc.mock.calls[1]?.[1]?._payload).not.toHaveProperty("backgroundId");
+    expect(result).toMatchObject({ ok: true, backgroundSaved: false });
+  });
+  it("does not retry a rejected invalid background", async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValue({ data: null, error: { message: "invalid_poetry_background" } });
+    await expect(executeSocialAction(asClient({ rpc }), poem)).rejects.toThrow(
+      "could not be saved",
+    );
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
   it("does not acknowledge malformed persisted results", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: { saved: false, id }, error: null });

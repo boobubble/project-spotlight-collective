@@ -93,13 +93,18 @@ export async function executeSocialAction(client: Client, action: SocialAction) 
       ["competition", "announcement", "live"].includes(checked.kind ?? ""))
   )
     await requirePlatformAdmin(client);
-  // The live social_execute payload whitelist has no backgroundId until proposal 07 is approved;
-  // sending the key (even null) is rejected as invalid_payload, so it is withheld at this boundary.
-  const { backgroundId: _unsavedBackground, ...payload } = checked;
-  const { data, error } = await socialRpc(client, "social_execute", {
-    _action: checked.action,
-    _payload: payload,
-  });
+  // backgroundId is sent so poems keep their background once proposal 07 is applied. The live
+  // contract before that rejects the key as invalid_payload (raised before any write or idempotency
+  // record), so the save is retried once without it and reported as backgroundSaved: false.
+  const call = (payload: Record<string, unknown>) =>
+    socialRpc(client, "social_execute", { _action: checked.action, _payload: payload });
+  let backgroundSaved: boolean | null = "backgroundId" in checked ? true : null;
+  let { data, error } = await call(checked);
+  if (error && backgroundSaved && error.message === "invalid_payload") {
+    const { backgroundId: _withheld, ...payload } = checked;
+    ({ data, error } = await call(payload));
+    backgroundSaved = false;
+  }
   if (error) {
     console.error("[social_execute] failed", {
       action: checked.action,
@@ -116,5 +121,6 @@ export async function executeSocialAction(client: Client, action: SocialAction) 
   return {
     ok: true as const,
     data: z.object({ id: z.string().uuid().nullable(), saved: z.literal(true) }).parse(data),
+    backgroundSaved,
   };
 }

@@ -1,3 +1,4 @@
+-- Proposal 08, Revision 4 set (also drops the revision 4 trigger social_competition_owner_truncate; revision 4 added no function).
 -- REVIEW ONLY. Step 2 of 2. Reverses proposal 08 and nothing else. Run as the database owner.
 --
 -- Kept: every social_ledger row (XP already earned stays earned), social_entries.winner_id and

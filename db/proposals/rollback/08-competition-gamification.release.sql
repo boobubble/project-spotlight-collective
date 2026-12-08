@@ -1,3 +1,4 @@
+-- Proposal 08, Revision 4 set (unchanged since revision 3).
 -- REVIEW ONLY. Use instead of the rollback to abandon a preserve, or before preserving again when
 -- an archive from an earlier rollback still exists. Run as the database owner.
 --

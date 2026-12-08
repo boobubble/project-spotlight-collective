@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Proposal 08, Revision 4 validation set. Local disposable database only.
 # Fixture only: real parallel sessions against the disposable Unix-socket cluster (proposals 01 + 08
 # applied). Called by run-local.sh with the psql connection arguments. Data is committed on purpose;
 # the later preserve + rollback steps use it.
@@ -79,7 +80,7 @@ for n in 1 2 3 4; do as $(( n % 2 + 1 )) "SELECT public.social_execute('calculat
 test "$(grep -l results_unavailable "$out"/calc.* | wc -l)" = 3 || fail "automatic race: expected three refusals: $(cat "$out"/calc.*)"
 test "$(q "SELECT count(*)||':'||sum(amount) FROM public.social_ledger WHERE event_key LIKE 'competition_win:$c:%'")" = 3:10000 || fail "automatic race: winner XP not issued exactly once"
 pass "4 simultaneous automatic result requests: one finalization, winner XP issued exactly once"
-# ---- Revision 3: canonical participant identity under parallel direct writes ----
+# ---- Introduced in revision 3, kept in revision 4: canonical participant identity under parallel direct writes ----
 direct() { # direct <user-number> <competition>: entry row + owner row written straight to the tables in one transaction
   psql "${args[@]}" -q -c "DO \$\$DECLARE _id uuid;BEGIN INSERT INTO public.social_entries(kind,title,body,author_id,author_name,parent_id) VALUES('post','Competition submission','direct','$(u "$1")','Racer','$2') RETURNING id INTO _id;INSERT INTO public.social_entry_owners VALUES(_id,'$(u "$1")');END\$\$"
 }

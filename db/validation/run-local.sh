@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Proposal 08, Revision 4 validation set. Local disposable database only.
 set -euo pipefail
 # Execute with a packaged PostgreSQL installation, e.g. nix shell nixpkgs#postgresql_16 -c bash db/validation/run-local.sh.
 # All database connections explicitly use a temporary Unix socket; no hosted credentials are read.

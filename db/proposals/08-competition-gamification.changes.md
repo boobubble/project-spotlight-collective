@@ -46,7 +46,7 @@ Start date, end date and community live on the competition row: the existing edi
 - Entry and mission XP use `ON CONFLICT DO NOTHING`. Winner XP does not: a conflict means the reward was already issued, so the whole finalization is rolled back (results, winner, notifications).
 - Every reason names the competition id. Existing ledger rows and balances are not touched. There is no wallet or coin feature.
 
-## Revision 3 corrections
+## Corrections carried over from revision 3 (all still in revision 4)
 
 ### Audit of the submission and owner-row path (read-only)
 
@@ -118,8 +118,8 @@ bunx vitest run --maxWorkers=2
 | File | What it runs |
 |------|--------------|
 | `db/validation/run-local.sh` | Creates the throwaway cluster, applies proposals 01-05 and 08, runs everything below |
-| `db/validation/competition-regressions.sql` | Rule checks in one transaction, sections A-E (E is revision 3) |
-| `db/validation/competition-concurrency.sh` | Real parallel sessions, tests 1-9 (6-9 are revision 3) |
+| `db/validation/competition-regressions.sql` | Rule checks in one transaction, sections A-E plus the "Revision 4" block (148 checks) |
+| `db/validation/competition-concurrency.sh` | Real parallel sessions, tests 1-16 (10-16 are revision 4) |
 | `db/validation/competition-preserve-rollback.sh` | Preserve, refused writes, tampering by insert/update/delete, rollback; then release, abandon, discard |
 | `db/validation/competition-rollback-check.sql`, `snapshot.sql` | Catalog comparison with the pre-08 snapshot and the pre-08 workflow after rollback |
 
@@ -168,7 +168,7 @@ The two new safeguards were each removed in a scratch copy and the run repeated:
 - A banned winner is not excluded automatically; the existing vote ordering has no such rule either.
 - Ties are broken by submission time then id, as in the existing action.
 - The poetry rule (two non-empty lines) is a minimal structural check, not a quality check.
-- A privileged role can still hard-delete a competition entry row itself; its owner row goes with it (existing cascade, unchanged in revision 4). That frees the slot and lets the person enter again; entry XP is still issued only once per person and competition.
+- **Unresolved integrity risk:** a privileged role can still hard-delete a competition entry row itself; its owner row goes with it (existing cascade, deliberately unchanged in revision 4, and covered by the test "cascade: privileged hard delete of an entry row still removes its owner row"). Closing it needs a separate decision, because it would change how an administrator removes content. That frees the slot and lets the person enter again; entry XP is still issued only once per person and competition.
 - An ownerless entry written directly by a privileged role still occupies a slot and can still be picked by the existing automatic result; it earns entry XP only once its matching owner row exists.
 - A preserve can deadlock with a transaction that already wrote one history table and then needs another; PostgreSQL aborts one of them and nothing is half-written. Run the preserve in a quiet window.
 - A role that can switch triggers off can bypass the maintenance lock; the rollback's own comparison is what catches that.

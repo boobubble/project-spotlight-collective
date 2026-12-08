@@ -1,3 +1,4 @@
+-- Proposal 08, Revision 4 set (unchanged since revision 3).
 -- REVIEW ONLY. Step 1 of 2 of the proposal 08 rollback. Run as the database owner.
 --
 -- In ONE transaction this file: waits for every in-flight write to the three history tables to

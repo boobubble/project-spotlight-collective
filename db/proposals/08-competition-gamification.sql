@@ -4,14 +4,14 @@
 -- Additive: four tables, fifteen functions, fifteen triggers. No existing function, table
 -- definition, policy or grant is replaced; social_execute is left byte-for-byte unchanged.
 --
--- PARTICIPANT IDENTITY (revision 3)
+-- PARTICIPANT IDENTITY (introduced in revision 3; delete and truncate protection added in revision 4)
 --  The canonical participant of a competition entry is its social_entry_owners.user_id. For a
 --  competition entry that owner must equal social_entries.author_id; the author can never be NULL
 --  or change, and the owner row can never be reassigned or deleted (revision 4). A person has taken part once EITHER
 --  column names them, so a NULL or mismatched author, an entry written without its owner row, and
 --  a direct database write are all counted. Checks run under the competition row lock.
 --
--- MAINTENANCE LOCK (revision 3)
+-- MAINTENANCE LOCK (introduced in revision 3, unchanged in revision 4)
 --  social_competition_maintenance holds one row. While locked=true every insert, update, delete
 --  and truncate on the three history tables, and every new competition entry, is refused with
 --  competition_maintenance. The preserve script sets it in the transaction that copies the

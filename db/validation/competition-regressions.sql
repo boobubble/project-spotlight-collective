@@ -1,3 +1,4 @@
+-- Proposal 08, Revision 4 validation set. Local disposable database only.
 -- Run ONLY in the isolated fixture after proposals 01 and 08. Rolls back every test record.
 BEGIN;
 INSERT INTO public.profiles(id,display_name) SELECT ('30000000-0000-4000-8000-0000000000'||lpad(n::text,2,'0'))::uuid,'User '||n FROM generate_series(1,40) n;
@@ -202,7 +203,7 @@ SELECT cv.act(12,'like',cv.sub(16,'l'));
 SELECT cv.assert(cv.xp(16)=300 AND cv.n(format('SELECT count(*) FROM public.social_ledger WHERE event_key=%L',format('competition_likes10:%s',cv.u(16))))=1,'XP ledger idempotency: mission XP issued once');
 SELECT cv.as_user(16);
 SELECT cv.assert((public.social_competition_progress()->'missions'->>'likes10')::boolean,'progress reports the likes mission');
--- ===== E. Revision 3: canonical participant identity and entry reward validation =====
+-- ===== E. Introduced in revision 3, kept in revision 4: canonical participant identity and entry reward validation =====
 SELECT cv.mk('i','{"maxParticipants":3,"entryXp":250}');
 SELECT cv.fails($q$SELECT cv.raw(format('INSERT INTO public.social_entries(kind,title,body,author_id,author_name,parent_id) VALUES(''post'',''x'',''no author'',NULL,''Ghost'',%L)',cv.c('i')))$q$,'invalid_submission_owner','identity: a competition entry without an author is rejected');
 SELECT cv.direct(17,'i');

@@ -1,3 +1,4 @@
+-- Proposal 08, Revision 4 validation set. Local disposable database only.
 -- Fixture only. Captures every public function, trigger, table grant, column and policy so a
 -- rollback can be compared with the state before a proposal. Usage: psql -v name=before -f snapshot.sql
 CREATE TABLE public.fixture_snapshot_:name AS

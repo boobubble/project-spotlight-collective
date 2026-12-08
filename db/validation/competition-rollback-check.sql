@@ -1,3 +1,4 @@
+-- Proposal 08, Revision 4 validation set. Local disposable database only.
 -- Fixture only. Run after preserve + rollback of proposal 08, with snapshots 'before' and 'after'.
 DO $$
 DECLARE _d text;_n bigint;

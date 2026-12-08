@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Proposal 08, Revision 4 validation set. Local disposable database only.
 # Fixture only: preserve / rollback consistency for proposal 08 against the disposable Unix-socket
 # cluster. Called by run-local.sh:  competition-preserve-rollback.sh <cycle1|cycle2> <psql args...>
 #  cycle1: preserve -> writes refused -> archive tampering detected in both directions -> rollback.

@@ -131,3 +131,4 @@
 - [x] Owner row of a competition entry cannot be deleted or truncated away, for every writer; other owner rows, the entry cascade and withdrawal unchanged.
 - [x] Local disposable run exit 0: 148 rule checks, 16 parallel-session checks, preserve/rollback and catalog restore; both new safeguards fail the run when removed.
 - [ ] Apply proposal 08 — needs owner approval, after a staging-copy check of hosted roles and RLS. Nothing hosted was touched.
+- [x] Review collection corrected (prompt127hub1095): Revision 4 set relabelled in every file, re-run exit 0, checksums refreshed; Revision 3 copies renamed as superseded.

@@ -143,7 +143,6 @@ export const badgeIds = [
   "first-entry",
   "rising-creator",
   "poetry-master",
-  "storyteller",
   "competition-champion",
   "three-time-winner",
   "seven-day-streak",
@@ -166,7 +165,8 @@ export const competitionProgressSchema = z.object({
   settings: z.array(
     z.object({
       competitionId: z.string().uuid(),
-      entryType: z.enum(["text", "poem"]),
+      entryType: z.enum(["text", "poetry"]),
+      resultMode: z.enum(["votes", "manual"]),
       rules: z.string(),
       maxParticipants: z.number().int().positive().nullable(),
       winnerCount: z.number().int().min(1).max(3),
@@ -186,6 +186,7 @@ export const competitionProgressSchema = z.object({
       userId: z.string().uuid(),
       name: z.string().nullable(),
       xp: z.number().int().nonnegative(),
+      method: z.enum(["votes", "manual"]),
     }),
   ),
 });

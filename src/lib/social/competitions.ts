@@ -105,7 +105,6 @@ export const badgeLabels: Record<CompetitionProgress["badges"][number]["badge"],
   "first-entry": "First Entry",
   "rising-creator": "Rising Creator",
   "poetry-master": "Poetry Master",
-  storyteller: "Storyteller",
   "competition-champion": "Competition Champion",
   "three-time-winner": "Three-Time Winner",
   "seven-day-streak": "Seven-Day Streak",
@@ -116,14 +115,14 @@ export const badgeLabels: Record<CompetitionProgress["badges"][number]["badge"],
 export function missionRows(progress: CompetitionProgress | null) {
   const m = progress?.missions;
   return [
-    { label: "Submit a competition entry", reward: "+250 XP", done: !!m?.entry, detail: null },
+    { label: "Submit a competition entry", reward: "Entry XP", done: !!m?.entry, detail: null },
     {
       label: "Enter three competitions",
       reward: "Rising Creator badge",
       done: (m?.threeEntries ?? 0) >= 3,
       detail: m ? `${m.threeEntries}/3` : null,
     },
-    { label: "Get 10 likes on your entry", reward: "+300 XP", done: !!m?.likes10, detail: null },
+    { label: "Get 10 likes on your entry", reward: "Bonus XP", done: !!m?.likes10, detail: null },
     {
       label: "Win your first competition",
       reward: "Champion badge",

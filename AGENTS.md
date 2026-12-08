@@ -59,3 +59,5 @@ use the editor.
 - Feed support widgets use existing caller-scoped social page functions and auth-revision query keys; unavailable data is never replaced with reference screenshot balances or activity.
 
 - Competition levels, streaks, badges and missions are derived from server records (ledger XP, `social_competition_progress`); an absent contract renders locked states, never client-computed rewards.
+
+- Competition finalization is the single NULL-to-user transition of `winner_id`; proposals record placements and XP from that event with deterministic ledger keys and enforce caps, entry types and settings locks in triggers for every writer, never by replacing `social_execute` — one model keeps the existing automatic results intact.

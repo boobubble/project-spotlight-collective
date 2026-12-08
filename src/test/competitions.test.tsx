@@ -70,6 +70,7 @@ const progress = competitionProgressSchema.parse({
     {
       competitionId: id(3),
       entryType: "text",
+      resultMode: "votes",
       rules: "",
       maxParticipants: null,
       winnerCount: 3,
@@ -116,6 +117,26 @@ describe("competition listing and filters", () => {
     expect(featuredCompetition(all, now)?.id).toBe(id(2));
     expect(featuredCompetition(all, now, new Set([id(3)]))?.id).toBe(id(3));
     expect(featuredCompetition([ended, settled], now)).toBeUndefined();
+  });
+});
+
+describe("proposal 08 progress contract", () => {
+  const withSetting = (patch: Record<string, unknown>) =>
+    competitionProgressSchema.safeParse({
+      ...progress,
+      settings: [{ ...progress.settings[0], ...patch }],
+    }).success;
+  it("accepts only the entry types and result modes the service enforces", () => {
+    expect(withSetting({ entryType: "poetry", resultMode: "manual" })).toBe(true);
+    for (const entryType of ["image", "audio", "poem"]) expect(withSetting({ entryType })).toBe(false);
+    expect(withSetting({ resultMode: "judges" })).toBe(false);
+  });
+  it("rejects a badge the service cannot verify", () => {
+    const parsed = competitionProgressSchema.safeParse({
+      ...progress,
+      badges: [{ badge: "storyteller", earnedAt: iso(0) }],
+    });
+    expect(parsed.success).toBe(false);
   });
 });
 

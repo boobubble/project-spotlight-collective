@@ -108,3 +108,14 @@
 - [ ] Apply proposal 08 — needs owner approval.
 - [ ] Admin screen for competition settings and picking 1st–3rd — after proposal 08 is approved.
 - [ ] Signed-in browser verification of the hub — no authorized session available.
+
+## Proposal 08 corrections (hub_prompt8020)
+- [x] Cap race: competition row lock in the entry guard; parallel-session tests (burst, overlapping transactions, duplicate person).
+- [x] One result model: votes (existing action, unchanged pick) or manual (admin 1st-3rd); finalize once; winner XP once.
+- [x] Entry types text/poetry enforced in the database; image/audio rejected.
+- [x] Settings lock by state, for every writer; dates/community locked once an entry exists.
+- [x] Badges from verified records only; storyteller removed; duplicates impossible; history kept.
+- [x] Rollback: preserve file, refusal without archive, catalog identical to pre-08 snapshot on the fixture.
+- [x] Local fixture: 90 rule checks + 5 parallel-session checks + 7 rollback checks pass; 164 app tests pass.
+- [ ] Apply proposal 08 — needs owner approval, after a staging-copy check of hosted roles and RLS.
+- [ ] Admin screen for competition settings and picking 1st-3rd — after approval.

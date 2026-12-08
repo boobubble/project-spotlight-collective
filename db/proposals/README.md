@@ -30,10 +30,10 @@ Before approval, export the existing schema and take the provider's supported da
 ## Verification still required
 SQL syntax and contract tests are local checks, not proof that these functions execute on the hosted database. Check timestamps, triggers, invoker RLS, anonymous-ID isolation, aggregate visibility, direct mutation denial, moderation rank, idempotency replay, parallel vote attempts, competition settlement, negative XP attempts, notification ownership and each enabled feature using real sessions before marking any service complete.
 
-## Proposal 08 — competition gamification (unapplied, revision 2)
+## Proposal 08 — competition gamification (unapplied, revision 3)
 
-Files: `08-competition-gamification.sql`, `rollback/08-competition-gamification.preserve.sql`, `rollback/08-competition-gamification.rollback.sql`, review notes in `08-competition-gamification.changes.md`.
+Files: `08-competition-gamification.sql`, `rollback/08-competition-gamification.preserve.sql`, `rollback/08-competition-gamification.rollback.sql`, `rollback/08-competition-gamification.release.sql`, review notes in `08-competition-gamification.changes.md`.
 
 Status: **review only**. Never executed against the hosted project. Passes the disposable local fixture (rule tests, real parallel-session tests, rollback and restoration tests). The fixture is not the hosted database: hosted roles, RLS and the real `social_execute` body must be re-checked in a staging copy before approval is acted on.
 
-Apply order: after proposal 01. Rollback order: preserve file first, then rollback file.
+Apply order: after proposal 01. Rollback order: preserve file first (sets the maintenance lock and archives history), then rollback file. To abandon a preserve, or before preserving again over an older archive, run the release file; it renames archives and never drops them.

@@ -1,8 +1,21 @@
 -- REVIEW ONLY. Not applied to any hosted project. Requires proposal 01 (social platform).
--- Revision 2 (corrections before approval). XP is the only currency; no coins, wallet or games.
+-- Revision 3 (final security and rollback corrections). XP is the only currency; no coins, wallet or games.
 --
--- Additive: three tables, ten functions, five triggers. No existing function, table definition,
--- policy or grant is replaced; social_execute is left byte-for-byte unchanged.
+-- Additive: four tables, fifteen functions, fourteen triggers. No existing function, table
+-- definition, policy or grant is replaced; social_execute is left byte-for-byte unchanged.
+--
+-- PARTICIPANT IDENTITY (revision 3)
+--  The canonical participant of a competition entry is its social_entry_owners.user_id. For a
+--  competition entry that owner must equal social_entries.author_id; the author can never be NULL
+--  or change, and the owner row can never be reassigned. A person has taken part once EITHER
+--  column names them, so a NULL or mismatched author, an entry written without its owner row, and
+--  a direct database write are all counted. Checks run under the competition row lock.
+--
+-- MAINTENANCE LOCK (revision 3)
+--  social_competition_maintenance holds one row. While locked=true every insert, update, delete
+--  and truncate on the three history tables, and every new competition entry, is refused with
+--  competition_maintenance. The preserve script sets it in the transaction that copies the
+--  history; only the release script clears it. It spans preserve and rollback across sessions.
 --
 -- RESULT MODEL (one finalization event, exactly once)
 --  A competition is finalized when social_entries.winner_id changes from NULL to a user. That
@@ -81,6 +94,42 @@ GRANT ALL ON public.social_user_badges TO service_role;
 ALTER TABLE public.social_user_badges ENABLE ROW LEVEL SECURITY;
 CREATE POLICY social_user_badges_read ON public.social_user_badges FOR SELECT TO authenticated USING(user_id=auth.uid());
 
+-- Maintenance lock: one row, never deleted. No API role can read or write it (no policy, no grant).
+CREATE TABLE public.social_competition_maintenance(
+ id boolean PRIMARY KEY DEFAULT true CHECK(id),
+ locked boolean NOT NULL DEFAULT false,
+ locked_at timestamptz,
+ note text NOT NULL DEFAULT '' CHECK(length(note)<=200));
+INSERT INTO public.social_competition_maintenance(id) VALUES(true);
+REVOKE ALL ON public.social_competition_maintenance FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.social_competition_maintenance TO service_role;
+ALTER TABLE public.social_competition_maintenance ENABLE ROW LEVEL SECURITY;
+
+-- Internal. FOR SHARE makes the check wait for a preserve in progress and, in a REPEATABLE READ or
+-- SERIALIZABLE transaction whose snapshot predates the lock, fail with a serialization error
+-- instead of reading the old value. A missing row counts as locked.
+CREATE FUNCTION public.social_competition_maintenance_check() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE _locked boolean;
+BEGIN
+ SELECT locked INTO _locked FROM public.social_competition_maintenance WHERE id FOR SHARE;
+ IF _locked IS DISTINCT FROM false THEN RAISE EXCEPTION 'competition_maintenance';END IF;
+END$$;
+REVOKE ALL ON FUNCTION public.social_competition_maintenance_check() FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION public.social_competition_maintenance_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+ PERFORM public.social_competition_maintenance_check();
+ IF TG_LEVEL='STATEMENT' THEN RETURN NULL;END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD;END IF;
+ RETURN NEW;
+END$$;
+REVOKE ALL ON FUNCTION public.social_competition_maintenance_guard() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER social_competition_maintenance_row BEFORE INSERT OR UPDATE OR DELETE ON public.social_competition_settings FOR EACH ROW EXECUTE FUNCTION public.social_competition_maintenance_guard();
+CREATE TRIGGER social_competition_maintenance_truncate BEFORE TRUNCATE ON public.social_competition_settings FOR EACH STATEMENT EXECUTE FUNCTION public.social_competition_maintenance_guard();
+CREATE TRIGGER social_competition_maintenance_row BEFORE INSERT OR UPDATE OR DELETE ON public.social_competition_results FOR EACH ROW EXECUTE FUNCTION public.social_competition_maintenance_guard();
+CREATE TRIGGER social_competition_maintenance_truncate BEFORE TRUNCATE ON public.social_competition_results FOR EACH STATEMENT EXECUTE FUNCTION public.social_competition_maintenance_guard();
+CREATE TRIGGER social_competition_maintenance_row BEFORE INSERT OR UPDATE OR DELETE ON public.social_user_badges FOR EACH ROW EXECUTE FUNCTION public.social_competition_maintenance_guard();
+CREATE TRIGGER social_competition_maintenance_truncate BEFORE TRUNCATE ON public.social_user_badges FOR EACH STATEMENT EXECUTE FUNCTION public.social_competition_maintenance_guard();
+
 -- Settings lock, for every writer including service_role. Takes the competition row lock so a
 -- settings change and a submission can never interleave.
 CREATE FUNCTION public.social_competition_settings_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -103,25 +152,59 @@ REVOKE ALL ON FUNCTION public.social_competition_settings_guard() FROM PUBLIC,an
 CREATE TRIGGER social_competition_settings_lock BEFORE INSERT OR UPDATE OR DELETE ON public.social_competition_settings FOR EACH ROW EXECUTE FUNCTION public.social_competition_settings_guard();
 
 -- Every competition entry, whoever writes it: lock the parent competition row, then check
--- entry type, duplicate participation and the participant cap in that same transaction.
--- Every row ever submitted counts towards the cap, including one its author later withdrew.
+-- entry type, participant identity, duplicate participation and the participant cap in that same
+-- transaction. Every row ever submitted counts towards the cap, including one its author later
+-- withdrew and one written without an owner row. An entry cannot be moved into or out of a
+-- competition, and its author cannot change.
 CREATE FUNCTION public.social_competition_submission_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE _c public.social_entries;_s public.social_competition_settings;
 BEGIN
+ IF TG_OP='UPDATE' AND NEW.parent_id IS DISTINCT FROM OLD.parent_id THEN
+  IF EXISTS(SELECT 1 FROM public.social_entries WHERE id IN(OLD.parent_id,NEW.parent_id) AND kind='competition') THEN RAISE EXCEPTION 'submission_unavailable';END IF;
+  RETURN NEW;
+ END IF;
+ IF NEW.parent_id IS NULL THEN RETURN NEW;END IF;
  SELECT * INTO _c FROM public.social_entries WHERE id=NEW.parent_id AND kind='competition' FOR UPDATE;
  IF NOT FOUND THEN RETURN NEW;END IF;
  SELECT * INTO _s FROM public.social_competition_settings WHERE competition_id=_c.id;
  IF NEW.kind<>'post' OR NEW.image_path IS NOT NULL THEN RAISE EXCEPTION 'unsupported_entry_type';END IF;
  IF _s.entry_type='poetry' AND (SELECT count(*) FROM regexp_split_to_table(NEW.body,E'\\r?\\n') l WHERE btrim(l)<>'')<2 THEN RAISE EXCEPTION 'unsupported_entry_type';END IF;
- IF TG_OP='INSERT' THEN
-  IF _c.winner_id IS NOT NULL OR EXISTS(SELECT 1 FROM public.social_competition_results WHERE competition_id=_c.id) THEN RAISE EXCEPTION 'submission_unavailable';END IF;
-  IF NEW.author_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.social_entries e WHERE e.parent_id=_c.id AND e.author_id=NEW.author_id) THEN RAISE EXCEPTION 'submission_unavailable';END IF;
-  IF _s.max_participants IS NOT NULL AND (SELECT count(*) FROM public.social_entries e WHERE e.parent_id=_c.id)>=_s.max_participants THEN RAISE EXCEPTION 'competition_full';END IF;
+ IF TG_OP='UPDATE' THEN
+  IF NEW.author_id IS DISTINCT FROM OLD.author_id THEN RAISE EXCEPTION 'submission_owner_locked';END IF;
+  RETURN NEW;
  END IF;
+ PERFORM public.social_competition_maintenance_check();
+ IF _c.winner_id IS NOT NULL OR EXISTS(SELECT 1 FROM public.social_competition_results WHERE competition_id=_c.id) THEN RAISE EXCEPTION 'submission_unavailable';END IF;
+ IF NEW.author_id IS NULL THEN RAISE EXCEPTION 'invalid_submission_owner';END IF;
+ IF EXISTS(SELECT 1 FROM public.social_entries e LEFT JOIN public.social_entry_owners o ON o.entry_id=e.id WHERE e.parent_id=_c.id AND (e.author_id=NEW.author_id OR o.user_id=NEW.author_id)) THEN RAISE EXCEPTION 'submission_unavailable';END IF;
+ IF _s.max_participants IS NOT NULL AND (SELECT count(*) FROM public.social_entries e WHERE e.parent_id=_c.id)>=_s.max_participants THEN RAISE EXCEPTION 'competition_full';END IF;
  RETURN NEW;
 END$$;
 REVOKE ALL ON FUNCTION public.social_competition_submission_guard() FROM PUBLIC,anon,authenticated;
-CREATE TRIGGER social_competition_submission_check BEFORE INSERT OR UPDATE OF body,image_path,kind,parent_id ON public.social_entries FOR EACH ROW WHEN (NEW.parent_id IS NOT NULL) EXECUTE FUNCTION public.social_competition_submission_guard();
+CREATE TRIGGER social_competition_submission_check BEFORE INSERT ON public.social_entries FOR EACH ROW WHEN (NEW.parent_id IS NOT NULL) EXECUTE FUNCTION public.social_competition_submission_guard();
+CREATE TRIGGER social_competition_submission_change BEFORE UPDATE OF body,image_path,kind,parent_id,author_id ON public.social_entries FOR EACH ROW WHEN (OLD.parent_id IS NOT NULL OR NEW.parent_id IS NOT NULL) EXECUTE FUNCTION public.social_competition_submission_guard();
+
+-- Owner row of a competition entry, whoever writes it: under the competition row lock, the owner
+-- must be the entry's author, the entry must be published, and that person must not already take
+-- part through another entry of the same competition. The owner row can never be reassigned.
+CREATE FUNCTION public.social_competition_owner_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE _e public.social_entries;_competition uuid;
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF NEW.entry_id=OLD.entry_id AND NEW.user_id=OLD.user_id THEN RETURN NEW;END IF;
+  IF EXISTS(SELECT 1 FROM public.social_entries e JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' WHERE e.id=OLD.entry_id) THEN RAISE EXCEPTION 'submission_owner_locked';END IF;
+ END IF;
+ SELECT c.id INTO _competition FROM public.social_entries e JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' WHERE e.id=NEW.entry_id;
+ IF _competition IS NULL THEN RETURN NEW;END IF;
+ PERFORM 1 FROM public.social_entries WHERE id=_competition FOR UPDATE;
+ SELECT * INTO _e FROM public.social_entries WHERE id=NEW.entry_id;
+ IF _e.kind<>'post' OR _e.author_id IS NULL OR _e.author_id<>NEW.user_id THEN RAISE EXCEPTION 'invalid_submission_owner';END IF;
+ IF _e.status<>'published' THEN RAISE EXCEPTION 'submission_not_published';END IF;
+ IF EXISTS(SELECT 1 FROM public.social_entries x LEFT JOIN public.social_entry_owners o ON o.entry_id=x.id WHERE x.parent_id=_competition AND x.id<>_e.id AND (x.author_id=NEW.user_id OR o.user_id=NEW.user_id)) THEN RAISE EXCEPTION 'submission_unavailable';END IF;
+ RETURN NEW;
+END$$;
+REVOKE ALL ON FUNCTION public.social_competition_owner_guard() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER social_competition_owner_check BEFORE INSERT OR UPDATE ON public.social_entry_owners FOR EACH ROW EXECUTE FUNCTION public.social_competition_owner_guard();
 
 -- Competition row: finalization is immutable, respects the result mode, and the winner must own
 -- an eligible entry. Dates and community cannot move once an entry exists.
@@ -140,7 +223,7 @@ CREATE TRIGGER social_competition_integrity BEFORE UPDATE OF winner_id,starts_at
 
 -- Internal: consecutive-day streak of published competition entries (UTC days).
 CREATE FUNCTION public.social_competition_streak(_user uuid) RETURNS TABLE(current_streak integer,best_streak integer) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
- WITH days AS(SELECT DISTINCT (e.created_at AT TIME ZONE 'UTC')::date d FROM public.social_entries e JOIN public.social_entry_owners o ON o.entry_id=e.id JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' WHERE o.user_id=_user AND e.status='published'),
+ WITH days AS(SELECT DISTINCT (e.created_at AT TIME ZONE 'UTC')::date d FROM public.social_entries e JOIN public.social_entry_owners o ON o.entry_id=e.id JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' WHERE o.user_id=_user AND e.author_id=o.user_id AND e.status='published'),
  runs AS(SELECT d,d-(row_number() OVER(ORDER BY d))::int g FROM days),
  islands AS(SELECT max(d) last_day,count(*)::int len FROM runs GROUP BY g)
  SELECT coalesce((SELECT len FROM islands WHERE last_day>=(now() AT TIME ZONE 'UTC')::date-1 ORDER BY last_day DESC LIMIT 1),0),coalesce((SELECT max(len) FROM islands),0)$$;
@@ -149,30 +232,37 @@ REVOKE ALL ON FUNCTION public.social_competition_streak(uuid) FROM PUBLIC,anon,a
 -- Internal: grants each badge whose condition holds right now. Conditions use only validated
 -- records: published entries, the configured entry type (never the free-text category), recorded
 -- results, entry days and real likes. Insert-only and idempotent; a badge is never taken back.
+-- Only entries whose owner row matches their author count, and only a badge not yet held is
+-- written, so activity that earns nothing new never touches the badge table.
 CREATE FUNCTION public.social_award_badges(_user uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE _entries int;_poems int;_firsts int;_best int;_fav boolean;
 BEGIN
- SELECT count(*),count(*) FILTER(WHERE s.entry_type='poetry') INTO _entries,_poems FROM public.social_entries e JOIN public.social_entry_owners o ON o.entry_id=e.id JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' LEFT JOIN public.social_competition_settings s ON s.competition_id=c.id WHERE o.user_id=_user AND e.status='published';
+ SELECT count(*),count(*) FILTER(WHERE s.entry_type='poetry') INTO _entries,_poems FROM public.social_entries e JOIN public.social_entry_owners o ON o.entry_id=e.id JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' LEFT JOIN public.social_competition_settings s ON s.competition_id=c.id WHERE o.user_id=_user AND e.author_id=o.user_id AND e.status='published';
  SELECT count(*) INTO _firsts FROM public.social_competition_results WHERE user_id=_user AND place=1;
  SELECT best_streak INTO _best FROM public.social_competition_streak(_user);
- _fav:=EXISTS(SELECT 1 FROM public.social_entries e JOIN public.social_entry_owners o ON o.entry_id=e.id JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' WHERE o.user_id=_user AND e.status='published' AND (SELECT count(*) FROM public.social_interactions i WHERE i.entry_id=e.id AND i.kind='like' AND i.user_id<>_user)>=10);
+ _fav:=EXISTS(SELECT 1 FROM public.social_entries e JOIN public.social_entry_owners o ON o.entry_id=e.id JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' WHERE o.user_id=_user AND e.author_id=o.user_id AND e.status='published' AND (SELECT count(*) FROM public.social_interactions i WHERE i.entry_id=e.id AND i.kind='like' AND i.user_id<>_user)>=10);
  INSERT INTO public.social_user_badges(user_id,badge)
-  SELECT _user,b FROM (VALUES('first-entry',_entries>=1),('rising-creator',_entries>=3),('poetry-master',_poems>=5),('competition-champion',_firsts>=1),('three-time-winner',_firsts>=3),('seven-day-streak',_best>=7),('community-favourite',_fav)) v(b,ok) WHERE ok
+  SELECT _user,b FROM (VALUES('first-entry',_entries>=1),('rising-creator',_entries>=3),('poetry-master',_poems>=5),('competition-champion',_firsts>=1),('three-time-winner',_firsts>=3),('seven-day-streak',_best>=7),('community-favourite',_fav)) v(b,ok) WHERE ok AND NOT EXISTS(SELECT 1 FROM public.social_user_badges h WHERE h.user_id=_user AND h.badge=v.b)
   ON CONFLICT DO NOTHING;
 END$$;
 REVOKE ALL ON FUNCTION public.social_award_badges(uuid) FROM PUBLIC,anon,authenticated;
 
 -- Entry accepted: entry XP once per user per competition, amount read from the settings row.
--- A competition without settings awards nothing, as before this proposal.
+-- A competition without settings awards nothing, as before this proposal. The trigger validates
+-- the owner row itself and does not rely on the guard above: the entry must be a 'post' of this
+-- competition, published, and authored by the owner being recorded. Anything else raises, so the
+-- owner row is not stored and no XP or badge is issued.
 CREATE FUNCTION public.social_competition_on_entry() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE _competition uuid;_xp int;
+DECLARE _e public.social_entries;_xp int;
 BEGIN
- SELECT c.id INTO _competition FROM public.social_entries e JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' WHERE e.id=NEW.entry_id;
- IF _competition IS NULL THEN RETURN NEW;END IF;
- _xp:=coalesce((SELECT entry_xp FROM public.social_competition_settings WHERE competition_id=_competition),0);
+ SELECT e.* INTO _e FROM public.social_entries e JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' WHERE e.id=NEW.entry_id;
+ IF NOT FOUND THEN RETURN NEW;END IF;
+ IF _e.kind<>'post' OR _e.author_id IS NULL OR _e.author_id<>NEW.user_id THEN RAISE EXCEPTION 'invalid_submission_owner';END IF;
+ IF _e.status<>'published' THEN RAISE EXCEPTION 'submission_not_published';END IF;
+ _xp:=coalesce((SELECT entry_xp FROM public.social_competition_settings WHERE competition_id=_e.parent_id),0);
  IF _xp>0 THEN
   INSERT INTO public.social_ledger(user_id,actor_id,amount,currency,reason,request_id,event_key)
-   VALUES(NEW.user_id,NEW.user_id,_xp,'xp','Competition entry accepted · competition '||_competition,gen_random_uuid(),'competition_entry:'||_competition||':'||NEW.user_id)
+   VALUES(NEW.user_id,NEW.user_id,_xp,'xp','Competition entry accepted · competition '||_e.parent_id,gen_random_uuid(),'competition_entry:'||_e.parent_id||':'||NEW.user_id)
    ON CONFLICT(event_key) DO NOTHING;
  END IF;
  PERFORM public.social_award_badges(NEW.user_id);
@@ -186,7 +276,7 @@ CREATE FUNCTION public.social_competition_on_like() RETURNS trigger LANGUAGE plp
 DECLARE _owner uuid;_competition uuid;_xp int;
 BEGIN
  IF NEW.kind<>'like' THEN RETURN NEW;END IF;
- SELECT o.user_id,c.id INTO _owner,_competition FROM public.social_entries e JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' JOIN public.social_entry_owners o ON o.entry_id=e.id WHERE e.id=NEW.entry_id AND e.status='published';
+ SELECT o.user_id,c.id INTO _owner,_competition FROM public.social_entries e JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' JOIN public.social_entry_owners o ON o.entry_id=e.id AND o.user_id=e.author_id WHERE e.id=NEW.entry_id AND e.status='published';
  IF _owner IS NULL OR (SELECT count(*) FROM public.social_interactions WHERE entry_id=NEW.entry_id AND kind='like' AND user_id<>_owner)<10 THEN RETURN NEW;END IF;
  _xp:=coalesce((SELECT likes_mission_xp FROM public.social_competition_settings WHERE competition_id=_competition),0);
  IF _xp>0 THEN

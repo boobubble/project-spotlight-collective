@@ -1,6 +1,6 @@
 -- Run ONLY in the isolated fixture after proposals 01 and 08. Rolls back every test record.
 BEGIN;
-INSERT INTO public.profiles(id,display_name) SELECT ('30000000-0000-4000-8000-0000000000'||lpad(n::text,2,'0'))::uuid,'User '||n FROM generate_series(1,25) n;
+INSERT INTO public.profiles(id,display_name) SELECT ('30000000-0000-4000-8000-0000000000'||lpad(n::text,2,'0'))::uuid,'User '||n FROM generate_series(1,40) n;
 INSERT INTO public.fixture_roles VALUES('30000000-0000-4000-8000-000000000001','admin');
 CREATE SCHEMA cv;
 CREATE TABLE cv.ids(k text PRIMARY KEY,v uuid);
@@ -17,6 +17,11 @@ CREATE FUNCTION cv.notrig(_q text) RETURNS void LANGUAGE plpgsql SECURITY DEFINE
 CREATE FUNCTION cv.n(_q text) RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER AS $$DECLARE _r bigint;BEGIN EXECUTE _q INTO _r;RETURN _r;END$$;
 CREATE FUNCTION cv.xp(_n int) RETURNS bigint LANGUAGE sql SECURITY DEFINER AS $$SELECT coalesce(sum(amount),0)::bigint FROM public.social_ledger WHERE user_id=cv.u(_n)$$;
 CREATE FUNCTION cv.sub(_n int,_k text) RETURNS uuid LANGUAGE sql SECURITY DEFINER AS $$SELECT e.id FROM public.social_entries e JOIN public.social_entry_owners o ON o.entry_id=e.id WHERE e.parent_id=cv.c(_k) AND o.user_id=cv.u(_n)$$;
+CREATE FUNCTION cv.ent(_n int,_k text) RETURNS uuid LANGUAGE sql SECURITY DEFINER AS $$SELECT e.id FROM public.social_entries e WHERE e.parent_id=cv.c(_k) AND e.author_id=cv.u(_n)$$;
+CREATE FUNCTION cv.direct(_n int,_k text,_status text DEFAULT 'published') RETURNS void LANGUAGE sql AS $$SELECT cv.raw(format('INSERT INTO public.social_entries(kind,title,body,author_id,author_name,parent_id,status) VALUES(''post'',''x'',''direct entry'',%L,''Direct'',%L,%L)',cv.u(_n),cv.c(_k),_status))$$;
+CREATE FUNCTION cv.own(_entry uuid,_n int) RETURNS void LANGUAGE sql AS $$SELECT cv.raw(format('INSERT INTO public.social_entry_owners VALUES(%L,%L)',_entry,cv.u(_n)))$$;
+CREATE FUNCTION cv.entries(_k text) RETURNS bigint LANGUAGE sql SECURITY DEFINER AS $$SELECT count(*) FROM public.social_entries WHERE parent_id=cv.c(_k)$$;
+CREATE FUNCTION cv.badges(_n int) RETURNS bigint LANGUAGE sql SECURITY DEFINER AS $$SELECT count(*) FROM public.social_user_badges WHERE user_id=cv.u(_n)$$;
 CREATE FUNCTION cv.end_now(_k text) RETURNS void LANGUAGE sql AS $$SELECT cv.notrig(format('UPDATE public.social_entries SET ends_at=now()-interval ''1 minute'' WHERE id=%L',cv.c(_k)))$$;
 CREATE FUNCTION cv.has(_n int,_b text) RETURNS boolean LANGUAGE sql SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.social_user_badges WHERE user_id=cv.u(_n) AND badge=_b)$$;
 -- Admin creates a competition, optionally configures it; leaves the session as the admin.
@@ -187,4 +192,73 @@ SELECT cv.act(12,'like',cv.sub(16,'l'));
 SELECT cv.assert(cv.xp(16)=300 AND cv.n(format('SELECT count(*) FROM public.social_ledger WHERE event_key=%L',format('competition_likes10:%s',cv.u(16))))=1,'XP ledger idempotency: mission XP issued once');
 SELECT cv.as_user(16);
 SELECT cv.assert((public.social_competition_progress()->'missions'->>'likes10')::boolean,'progress reports the likes mission');
+-- ===== E. Revision 3: canonical participant identity and entry reward validation =====
+SELECT cv.mk('i','{"maxParticipants":3,"entryXp":250}');
+SELECT cv.fails($q$SELECT cv.raw(format('INSERT INTO public.social_entries(kind,title,body,author_id,author_name,parent_id) VALUES(''post'',''x'',''no author'',NULL,''Ghost'',%L)',cv.c('i')))$q$,'invalid_submission_owner','identity: a competition entry without an author is rejected');
+SELECT cv.direct(17,'i');
+SELECT cv.assert(cv.xp(17)=0 AND cv.badges(17)=0 AND cv.entries('i')=1,'entry reward: a direct entry without its owner row earns no XP and no badge');
+SELECT cv.fails($q$SELECT cv.own(cv.ent(17,'i'),18)$q$,'invalid_submission_owner','entry reward: owner row for someone other than the author is rejected');
+SELECT cv.assert(cv.xp(18)=0 AND cv.badges(18)=0 AND cv.xp(17)=0 AND cv.n(format('SELECT count(*) FROM public.social_entry_owners WHERE entry_id=%L',cv.ent(17,'i')))=0,'entry reward: rejected owner row stores nothing and issues no XP or badge');
+SELECT cv.fails($q$SELECT cv.submit(17,'i','Second try')$q$,'submission_unavailable','identity: author of an ownerless direct entry cannot enter again through the normal action');
+SELECT cv.own(cv.ent(17,'i'),17);
+SELECT cv.assert(cv.xp(17)=250 AND cv.has(17,'first-entry'),'entry reward: the matching owner row of a published entry earns entry XP and the badge');
+SELECT cv.notrig(format('DELETE FROM public.social_entry_owners WHERE entry_id=%L',cv.ent(17,'i')));
+SELECT cv.fails($q$SELECT cv.direct(17,'i')$q$,'submission_unavailable','identity: still one entry per author when the owner row is gone');
+SELECT cv.own(cv.ent(17,'i'),17);
+SELECT cv.assert(cv.xp(17)=250 AND cv.badges(17)=1 AND cv.n(format('SELECT count(*) FROM public.social_ledger WHERE event_key=%L',format('competition_entry:%s:%s',cv.c('i'),cv.u(17))))=1,'entry reward idempotency: re-recording the owner row issues nothing twice');
+SELECT cv.submit(18,'i','Normal entry');
+SELECT cv.direct(19,'i');
+SELECT cv.fails($q$SELECT cv.own(cv.ent(19,'i'),18)$q$,'invalid_submission_owner','identity: an existing participant cannot be made owner of another author''s entry');
+SELECT cv.assert(cv.xp(18)=250 AND cv.xp(19)=0,'identity: rejected second ownership earns nothing');
+SELECT cv.fails($q$SELECT cv.submit(21,'i','Fourth')$q$,'competition_full','participant cap counts ownerless direct entries too');
+SELECT cv.fails($q$SELECT cv.raw(format('UPDATE public.social_entry_owners SET user_id=%L WHERE entry_id=%L',cv.u(21),cv.sub(18,'i')))$q$,'submission_owner_locked','identity: owner row of a competition entry cannot be reassigned');
+SELECT cv.fails($q$SELECT cv.raw(format('UPDATE public.social_entries SET author_id=%L WHERE id=%L',cv.u(21),cv.sub(18,'i')))$q$,'submission_owner_locked','identity: author of a competition entry cannot be changed');
+SELECT cv.fails($q$SELECT cv.raw(format('UPDATE public.social_entries SET author_id=NULL WHERE id=%L',cv.sub(18,'i')))$q$,'submission_owner_locked','identity: author of a competition entry cannot be cleared');
+SELECT cv.fails($q$SELECT cv.raw(format('UPDATE public.social_entries SET parent_id=NULL WHERE id=%L',cv.sub(18,'i')))$q$,'submission_unavailable','identity: an entry cannot be moved out of its competition');
+SELECT cv.mk('j','{"entryXp":250}');
+SELECT cv.fails($q$SELECT cv.raw(format('UPDATE public.social_entries SET parent_id=%L WHERE id=%L',cv.c('j'),cv.sub(18,'i')))$q$,'submission_unavailable','identity: an entry cannot be moved to another competition');
+SELECT cv.as_user(22);
+INSERT INTO cv.ids VALUES('post22',(public.social_execute('create',jsonb_build_object('requestId',gen_random_uuid(),'kind','post','body','An ordinary post'))->>'id')::uuid);
+SELECT cv.fails($q$SELECT cv.raw(format('UPDATE public.social_entries SET parent_id=%L WHERE id=%L',cv.c('j'),cv.c('post22')))$q$,'submission_unavailable','identity: an ordinary post cannot be moved into a competition');
+SELECT cv.assert(cv.xp(22)=0 AND cv.entries('j')=0,'identity: refused move adds no entry and no XP');
+-- unpublished submission
+SELECT cv.direct(23,'j','draft');
+SELECT cv.fails($q$SELECT cv.own(cv.ent(23,'j'),23)$q$,'submission_not_published','entry reward: owner row of an unpublished entry is rejected');
+SELECT cv.assert(cv.xp(23)=0 AND cv.badges(23)=0,'entry reward: unpublished entry earns no XP and no badge');
+-- the reward trigger validates on its own, with the guard switched off
+SELECT cv.raw('ALTER TABLE public.social_entry_owners DISABLE TRIGGER social_competition_owner_check');
+SELECT cv.fails($q$SELECT cv.own(cv.ent(23,'j'),23)$q$,'submission_not_published','entry reward trigger alone rejects an unpublished entry');
+SELECT cv.fails($q$SELECT cv.own(cv.ent(19,'i'),18)$q$,'invalid_submission_owner','entry reward trigger alone rejects a mismatched owner');
+SELECT cv.fails($q$SELECT cv.own(cv.ent(19,'i'),24)$q$,'invalid_submission_owner','entry reward trigger alone rejects an owner who never wrote the entry');
+SELECT cv.raw('ALTER TABLE public.social_entry_owners ENABLE TRIGGER social_competition_owner_check');
+SELECT cv.assert(cv.xp(23)=0 AND cv.xp(24)=0 AND cv.xp(18)=250 AND cv.badges(23)=0 AND cv.badges(24)=0,'entry reward trigger alone issued no XP or badge for rejected rows');
+-- rows that predate the guards (written with triggers off): mismatched and NULL authors
+SELECT cv.mk('g','{"maxParticipants":10,"entryXp":250}');
+SELECT cv.notrig(format('WITH e AS(INSERT INTO public.social_entries(kind,title,body,author_id,author_name,parent_id) VALUES(''post'',''x'',''mismatch'',%L,''A'',%L) RETURNING id) INSERT INTO public.social_entry_owners SELECT id,%L FROM e',cv.u(25),cv.c('g'),cv.u(26)));
+SELECT cv.notrig(format('WITH e AS(INSERT INTO public.social_entries(kind,title,body,author_id,author_name,parent_id) VALUES(''post'',''x'',''null author'',NULL,''B'',%L) RETURNING id) INSERT INTO public.social_entry_owners SELECT id,%L FROM e',cv.c('g'),cv.u(27)));
+SELECT cv.fails($q$SELECT cv.submit(26,'g')$q$,'submission_unavailable','identity: canonical owner blocks a second entry although author_id names someone else');
+SELECT cv.fails($q$SELECT cv.direct(26,'g')$q$,'submission_unavailable','identity: canonical owner blocks a direct second entry too');
+SELECT cv.fails($q$SELECT cv.submit(25,'g')$q$,'submission_unavailable','identity: the mismatched author is also counted as a participant');
+SELECT cv.fails($q$SELECT cv.submit(27,'g')$q$,'submission_unavailable','identity: owner of a NULL-author entry cannot enter again');
+SELECT cv.fails($q$SELECT cv.direct(27,'g')$q$,'submission_unavailable','identity: owner of a NULL-author entry cannot enter again by direct write');
+SELECT cv.assert(cv.entries('g')=2 AND cv.xp(25)=0 AND cv.xp(26)=0 AND cv.xp(27)=0,'identity: refused attempts add no entry and no XP');
+SELECT cv.raw(format('SELECT public.social_award_badges(%L),public.social_award_badges(%L)',cv.u(26),cv.u(27)));
+SELECT cv.assert(cv.badges(26)=0 AND cv.badges(27)=0,'badges: entries whose owner is not their author earn nothing');
+SELECT cv.submit(28,'g','Clean entry');
+SELECT cv.assert(cv.xp(28)=250 AND cv.has(28,'first-entry') AND cv.entries('g')=3,'identity: a new person still enters normally and is rewarded once');
+-- maintenance lock, inside this transaction
+SELECT cv.raw('UPDATE public.social_competition_maintenance SET locked=true WHERE id');
+SELECT cv.fails($q$SELECT cv.submit(29,'g')$q$,'competition_maintenance','maintenance lock: new entries refused');
+SELECT cv.as_user(1);
+SELECT cv.fails($q$SELECT public.social_competition_configure(cv.c('g'),'{"featured":true}')$q$,'competition_maintenance','maintenance lock: settings changes refused');
+SELECT cv.as_user(29);
+SELECT cv.fails($q$UPDATE public.social_competition_maintenance SET locked=false$q$,'permission denied','maintenance lock cannot be cleared through the API role');
+SELECT cv.fails($q$SELECT locked FROM public.social_competition_maintenance$q$,'permission denied','maintenance lock cannot be read through the API role');
+SELECT cv.act(29,'like',cv.sub(28,'g'));
+SELECT cv.assert(cv.n(format('SELECT count(*) FROM public.social_interactions WHERE entry_id=%L AND kind=''like''',cv.sub(28,'g')))=1,'maintenance lock: activity that changes no competition history still works');
+SELECT cv.raw('UPDATE public.social_competition_maintenance SET locked=false WHERE id');
+SELECT cv.submit(29,'g','After maintenance');
+SELECT cv.assert(cv.xp(29)=250,'maintenance lock released: entries and rewards work again');
+SELECT cv.raw('DELETE FROM public.social_competition_maintenance');
+SELECT cv.fails($q$SELECT cv.submit(30,'g')$q$,'competition_maintenance','maintenance lock fails closed when its row is missing');
 ROLLBACK;

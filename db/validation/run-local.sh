@@ -28,20 +28,22 @@ psql "${args[@]}" -f "$root/db/validation/social-regressions.sql"
 psql "${args[@]}" -f "$root/db/validation/workflow-regressions.sql"
 psql "${args[@]}" -f "$root/db/validation/authorization-regressions.sql"
 # Proposal 08 is additive on top of 01. Snapshot, apply, test (rules, then real parallel sessions),
-# prove the rollback refuses to drop unpreserved history, preserve, roll back, compare with the snapshot.
+# then the preserve/rollback script, then compare the catalog with the snapshot.
 psql "${args[@]}" -v name=before -f "$root/db/validation/snapshot.sql"
 psql "${args[@]}" -f "$root/db/proposals/08-competition-gamification.sql"
 psql "${args[@]}" -f "$root/db/validation/competition-regressions.sql"
 bash "$root/db/validation/competition-concurrency.sh" "${args[@]}"
-psql "${args[@]}" -c "CREATE TABLE public.fixture_p08_counts AS SELECT 'ledger' k,(SELECT count(*) FROM public.social_ledger WHERE event_key LIKE 'competition\_%') v UNION ALL SELECT 'results',(SELECT count(*) FROM public.social_competition_results) UNION ALL SELECT 'badges',(SELECT count(*) FROM public.social_user_badges) UNION ALL SELECT 'settings',(SELECT count(*) FROM public.social_competition_settings) UNION ALL SELECT 'winners',(SELECT count(*) FROM public.social_entries WHERE winner_id IS NOT NULL)"
-if psql "${args[@]}" -f "$root/db/proposals/rollback/08-competition-gamification.rollback.sql" > "$temporary/refused.log" 2>&1; then echo 'FAILED: rollback dropped unpreserved history' >&2; exit 1; fi
-grep -q 'history not preserved' "$temporary/refused.log"
-psql "${args[@]}" -Atc "SELECT CASE WHEN to_regclass('public.social_user_badges') IS NOT NULL THEN 'PASS: rollback refuses to run while history is not preserved' END" | grep PASS
-psql "${args[@]}" -f "$root/db/proposals/rollback/08-competition-gamification.preserve.sql"
-psql "${args[@]}" -f "$root/db/proposals/rollback/08-competition-gamification.rollback.sql"
+# Preserve + rollback consistency (revision 3): lock, refused writes, tampering in both directions.
+bash "$root/db/validation/competition-preserve-rollback.sh" cycle1 "${args[@]}"
 psql "${args[@]}" -v name=after -f "$root/db/validation/snapshot.sql"
 psql "${args[@]}" -f "$root/db/validation/competition-rollback-check.sql"
-psql "${args[@]}" -c "DROP TABLE public.fixture_snapshot_before,public.fixture_snapshot_after,public.fixture_p08_counts;DROP SCHEMA social_archive CASCADE"
+psql "${args[@]}" -c "DROP TABLE public.fixture_snapshot_after,public.fixture_p08_counts"
+# Second cycle: re-apply 08 over the kept archive, then release / abandon / explicit discard.
+psql "${args[@]}" -f "$root/db/proposals/08-competition-gamification.sql"
+bash "$root/db/validation/competition-preserve-rollback.sh" cycle2 "${args[@]}"
+psql "${args[@]}" -v name=after -f "$root/db/validation/snapshot.sql"
+psql "${args[@]}" -c "DO \$\$DECLARE _d text;BEGIN SELECT string_agg(k||' '||n,', ') INTO _d FROM ((SELECT * FROM public.fixture_snapshot_before EXCEPT SELECT * FROM public.fixture_snapshot_after) UNION ALL (SELECT * FROM public.fixture_snapshot_after EXCEPT SELECT * FROM public.fixture_snapshot_before)) x;IF _d IS NOT NULL THEN RAISE EXCEPTION 'FAILED: second rollback did not restore the pre-08 state: %',_d;END IF;RAISE NOTICE 'PASS: second apply + rollback also restores the pre-08 catalog exactly';END\$\$;"
+psql "${args[@]}" -c "DROP TABLE public.fixture_snapshot_before,public.fixture_snapshot_after;DROP SCHEMA social_archive CASCADE"
 # Rollback order check: 05..02 first, then 01, without CASCADE; existing fixture objects must survive.
 # 02 rollback is reviewed separately (known signature defect, see 01-social-platform.changes.md).
 for rollback in 05-global-roles 04-admin-catalog 03-room-management 01-social-platform; do

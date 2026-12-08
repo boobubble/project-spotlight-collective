@@ -119,3 +119,10 @@
 - [x] Local fixture: 90 rule checks + 5 parallel-session checks + 7 rollback checks pass; 164 app tests pass.
 - [ ] Apply proposal 08 — needs owner approval, after a staging-copy check of hosted roles and RLS.
 - [ ] Admin screen for competition settings and picking 1st-3rd — after approval.
+
+## Proposal 08 revision 3 (input4376)
+- [x] Entry reward trigger validates competition, published status and owner = author before any XP or badge.
+- [x] Participant identity: duplicates checked on owner rows and authors; NULL/mismatched authors and direct writes covered; cap lock unchanged.
+- [x] Preserve/rollback: stored maintenance lock, two-way archive comparison, release file, no silent discard.
+- [x] Local fixture run: see `db/proposals/08-competition-gamification.changes.md` (Evidence) for commands.
+- [ ] Staging-copy check of hosted roles, RLS and trigger order — needs a staging copy from the owner.

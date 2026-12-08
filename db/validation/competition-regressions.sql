@@ -31,6 +31,16 @@ CREATE FUNCTION cv.mk(_k text,_settings jsonb DEFAULT NULL,_category text DEFAUL
  IF _settings IS NOT NULL THEN PERFORM public.social_competition_configure(cv.c(_k),_settings);END IF;END$$;
 CREATE FUNCTION cv.submit(_n int,_k text,_body text DEFAULT 'An entry') RETURNS jsonb LANGUAGE plpgsql AS $$BEGIN PERFORM cv.as_user(_n);RETURN public.social_execute('submit',jsonb_build_object('requestId',gen_random_uuid(),'id',cv.c(_k),'body',_body));END$$;
 CREATE FUNCTION cv.act(_n int,_action text,_id uuid) RETURNS jsonb LANGUAGE plpgsql AS $$BEGIN PERFORM cv.as_user(_n);RETURN public.social_execute(_action,jsonb_build_object('requestId',gen_random_uuid(),'id',_id));END$$;
+-- Revision 4: one fingerprint of everything a refused owner-row delete must leave untouched.
+CREATE FUNCTION cv.fp() RETURNS text LANGUAGE sql SECURITY DEFINER AS $$SELECT md5(concat_ws('#',
+ (SELECT string_agg(t::text,'|' ORDER BY t::text) FROM public.social_ledger t),
+ (SELECT string_agg(t::text,'|' ORDER BY t::text) FROM public.social_competition_results t),
+ (SELECT string_agg(t::text,'|' ORDER BY t::text) FROM public.social_user_badges t),
+ (SELECT string_agg(t::text,'|' ORDER BY t::text) FROM public.social_entry_owners t),
+ (SELECT string_agg(concat_ws(':',id,parent_id,status,author_id,winner_id),'|' ORDER BY id) FROM public.social_entries)))$$;
+CREATE FUNCTION cv.owners(_entry uuid) RETURNS bigint LANGUAGE sql SECURITY DEFINER AS $$SELECT count(*) FROM public.social_entry_owners WHERE entry_id=_entry$$;
+CREATE FUNCTION cv.status(_entry uuid) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$SELECT status FROM public.social_entries WHERE id=_entry$$;
+CREATE FUNCTION cv.post(_n int,_title text) RETURNS uuid LANGUAGE plpgsql AS $$BEGIN PERFORM cv.as_user(_n);RETURN (public.social_execute('create',jsonb_build_object('requestId',gen_random_uuid(),'kind','post','title',_title,'body','A plain post, not in any competition'))->>'id')::uuid;END$$;
 GRANT USAGE ON SCHEMA cv TO authenticated;GRANT ALL ON cv.ids TO authenticated;GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA cv TO authenticated;
 SET LOCAL ROLE authenticated;
 
@@ -246,6 +256,59 @@ SELECT cv.raw(format('SELECT public.social_award_badges(%L),public.social_award_
 SELECT cv.assert(cv.badges(26)=0 AND cv.badges(27)=0,'badges: entries whose owner is not their author earn nothing');
 SELECT cv.submit(28,'g','Clean entry');
 SELECT cv.assert(cv.xp(28)=250 AND cv.has(28,'first-entry') AND cv.entries('g')=3,'identity: a new person still enters normally and is rewarded once');
+-- ---- Revision 4: the owner row of a competition entry cannot be deleted ----
+SELECT cv.mk('k','{"resultMode":"manual","winnerCount":2,"firstXp":5000,"secondXp":3000,"thirdXp":0,"entryXp":250,"maxParticipants":4}');
+SELECT cv.submit(31,'k','Entry one');
+SELECT cv.submit(32,'k','Entry two');
+SELECT cv.submit(33,'k','Entry three');
+SELECT cv.assert(cv.entries('k')=3 AND cv.owners(cv.sub(31,'k'))=1 AND cv.xp(31)=250 AND cv.has(31,'first-entry'),'owner delete setup: normal submission stores entry + owner row and rewards once');
+INSERT INTO cv.ids VALUES('k31',cv.sub(31,'k')),('k32',cv.sub(32,'k')),('k33',cv.sub(33,'k'));
+CREATE TEMP TABLE fp_before ON COMMIT DROP AS SELECT cv.fp() f,cv.entries('k') n;
+GRANT SELECT ON fp_before TO authenticated;
+-- direct write by the database owner, triggers active (same path as service_role or the SQL editor)
+SELECT cv.fails($q$SELECT cv.raw(format('DELETE FROM public.social_entry_owners WHERE entry_id=%L',cv.c('k31')))$q$,'submission_owner_locked','owner delete: direct DELETE of a competition entry owner row is refused');
+SELECT cv.fails($q$SELECT cv.raw(format('DELETE FROM public.social_entry_owners WHERE user_id=%L',cv.u(32)))$q$,'submission_owner_locked','owner delete: DELETE by user is refused when it would reach a competition entry');
+SELECT cv.fails($q$SELECT cv.raw('DELETE FROM public.social_entry_owners')$q$,'submission_owner_locked','owner delete: unqualified DELETE of every owner row is refused');
+SELECT cv.fails($q$SELECT cv.raw('TRUNCATE public.social_entry_owners')$q$,'submission_owner_locked','owner delete: TRUNCATE of the owner table is refused while competition entries exist');
+SELECT cv.assert((SELECT f FROM fp_before)=cv.fp() AND (SELECT n FROM fp_before)=cv.entries('k') AND cv.owners(cv.c('k31'))=1 AND cv.xp(31)=250 AND cv.badges(31)=1,'owner delete: refused DELETE leaves participant count, XP ledger, results, badges and owner rows unchanged');
+-- the API role never had DELETE on the table; that stays as it was
+SELECT cv.fails(format('DELETE FROM public.social_entry_owners WHERE entry_id=%L',cv.c('k31')),'permission denied','owner delete: API role still has no DELETE privilege (unchanged)');
+-- cap and duplicate rules after the refused deletes
+SELECT cv.fails($q$SELECT cv.submit(31,'k','Again')$q$,'submission_unavailable','owner delete: a refused delete opens no second entry for that person');
+-- withdrawal: unchanged flow, entry becomes draft, both rows stay, slot and XP stay
+SELECT cv.act(33,'delete',cv.c('k33'));
+SELECT cv.assert(cv.status(cv.c('k33'))='draft' AND cv.owners(cv.c('k33'))=1 AND cv.entries('k')=3 AND cv.xp(33)=250 AND cv.has(33,'first-entry'),'withdrawal: entry becomes draft; entry row, owner row, slot, XP and badge are kept (unchanged)');
+SELECT cv.fails($q$SELECT cv.submit(33,'k','Back again')$q$,'submission_unavailable','withdrawal: the withdrawn person cannot enter again (unchanged)');
+SELECT cv.fails($q$SELECT cv.raw(format('DELETE FROM public.social_entry_owners WHERE entry_id=%L',cv.c('k33')))$q$,'submission_owner_locked','owner delete: owner row of a withdrawn competition entry is refused too');
+SELECT cv.submit(34,'k','Entry four');
+SELECT cv.fails($q$SELECT cv.submit(35,'k','Entry five')$q$,'competition_full','withdrawal: the withdrawn entry still holds its slot under the cap (unchanged)');
+-- finalized competition: history rows keep their owner
+SELECT cv.end_now('k');
+SELECT cv.as_user(1);
+SELECT public.social_competition_finalize(cv.c('k'),cv.c('k31'),cv.c('k32'));
+CREATE TEMP TABLE fp_final ON COMMIT DROP AS SELECT cv.fp() f;
+GRANT SELECT ON fp_final TO authenticated;
+SELECT cv.fails($q$SELECT cv.raw(format('DELETE FROM public.social_entry_owners WHERE entry_id=%L',cv.c('k31')))$q$,'submission_owner_locked','owner delete: owner row of a winning entry is refused after finalization');
+SELECT cv.assert((SELECT f FROM fp_final)=cv.fp() AND cv.xp(31)=5250 AND cv.xp(32)=3250 AND cv.n(format('SELECT count(*) FROM public.social_competition_results WHERE competition_id=%L',cv.c('k')))=2,'owner delete: refused DELETE after finalization leaves results, winner XP and badges unchanged');
+-- entries that are not competition entries: deleting their owner row works exactly as before
+INSERT INTO cv.ids VALUES('plain',cv.post(36,'Plain post'));
+SELECT cv.assert(cv.owners(cv.c('plain'))=1,'non-competition setup: an ordinary post has an owner row');
+CREATE TEMP TABLE fp_plain ON COMMIT DROP AS SELECT (SELECT count(*) FROM cv.ids) x,cv.n('SELECT count(*) FROM public.social_entry_owners') o,cv.n('SELECT count(*) FROM public.social_ledger') l,cv.n('SELECT count(*) FROM public.social_user_badges') b,cv.n('SELECT count(*) FROM public.social_entries') e;
+GRANT SELECT ON fp_plain TO authenticated;
+SELECT cv.raw(format('DELETE FROM public.social_entry_owners WHERE entry_id=%L',cv.c('plain')));
+SELECT cv.assert(cv.owners(cv.c('plain'))=0 AND cv.status(cv.c('plain'))='published' AND cv.n('SELECT count(*) FROM public.social_entry_owners')=(SELECT o-1 FROM fp_plain) AND cv.n('SELECT count(*) FROM public.social_ledger')=(SELECT l FROM fp_plain) AND cv.n('SELECT count(*) FROM public.social_user_badges')=(SELECT b FROM fp_plain) AND cv.n('SELECT count(*) FROM public.social_entries')=(SELECT e FROM fp_plain),'non-competition: DELETE of an ordinary post owner row still succeeds and removes exactly that one row');
+SELECT cv.own(cv.c('plain'),36);
+SELECT cv.assert(cv.owners(cv.c('plain'))=1,'non-competition: the owner row can be written back as before');
+-- the competition's own owner row (its creator) is not a competition entry: unchanged
+SELECT cv.raw(format('DELETE FROM public.social_entry_owners WHERE entry_id=%L',cv.c('j')));
+SELECT cv.assert(cv.owners(cv.c('j'))=0,'non-competition: the owner row of the competition record itself is outside this rule (unchanged)');
+SELECT cv.own(cv.c('j'),1);
+-- hard delete of an entry row by the database owner still cascades to its owner row, as before
+SELECT cv.mk('r4c','{"entryXp":250}');
+SELECT cv.submit(37,'r4c','Cascade entry');
+INSERT INTO cv.ids VALUES('l37',cv.sub(37,'r4c'));
+SELECT cv.raw(format('DELETE FROM public.social_entries WHERE id=%L',cv.c('l37')));
+SELECT cv.assert(cv.entries('r4c')=0 AND cv.owners(cv.c('l37'))=0 AND cv.xp(37)=250,'cascade: privileged hard delete of an entry row still removes its owner row with it (existing ON DELETE CASCADE, unchanged)');
 -- maintenance lock, inside this transaction
 SELECT cv.raw('UPDATE public.social_competition_maintenance SET locked=true WHERE id');
 SELECT cv.fails($q$SELECT cv.submit(29,'g')$q$,'competition_maintenance','maintenance lock: new entries refused');

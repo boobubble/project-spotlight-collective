@@ -12,7 +12,7 @@ fail() { printf 'FAILED: %s\n' "$1" >&2; exit 1; }
 as() { # as <user-number> <sql> : one statement, as that signed-in user, in its own session
   psql "${args[@]}" -qAt -c "SET ROLE authenticated" -c "SELECT set_config('request.jwt.claim.sub','$(u "$1")',false)" -c "$2"
 }
-q "INSERT INTO public.profiles(id,display_name) SELECT ('32000000-0000-4000-8000-0000000000'||lpad(n::text,2,'0'))::uuid,'Racer '||n FROM generate_series(1,60) n" >/dev/null
+q "INSERT INTO public.profiles(id,display_name) SELECT ('32000000-0000-4000-8000-0000000000'||lpad(n::text,2,'0'))::uuid,'Racer '||n FROM generate_series(1,80) n" >/dev/null
 q "INSERT INTO public.fixture_roles VALUES('$(u 1)','admin'),('$(u 2)','admin')" >/dev/null
 mk() { # mk <settings-json|-> : prints the new competition id
   local id
@@ -124,4 +124,121 @@ test "$(owners "$c")" = 1 || fail "ownerless: $(owners "$c") owner rows"
 test "$(q "SELECT count(*)||':'||coalesce(sum(amount),0) FROM public.social_ledger WHERE user_id='$(u 53)'")" = 1:250 || fail "ownerless: entry XP not issued exactly once"
 test "$(grep -l submission_unavailable "$out"/own.s* | wc -l)" = 4 || fail "ownerless: expected 4 refused submissions: $(cat "$out"/own.s*)"
 pass "ownerless entry, 4 owner-row writes and 4 normal submissions at once: 1 entry, 1 owner row, entry XP once"
+
+# ---- Revision 4: deleting the owner row of a competition entry, against parallel sessions ----
+del() { psql "${args[@]}" -q -c "DELETE FROM public.social_entry_owners WHERE entry_id='$1'"; }            # database owner, direct
+del_all() { psql "${args[@]}" -q -c "DELETE FROM public.social_entry_owners WHERE entry_id IN(SELECT id FROM public.social_entries WHERE parent_id='$1')"; }
+fp() { q "SELECT md5(concat_ws('#',(SELECT string_agg(t::text,'|' ORDER BY t::text) FROM public.social_ledger t WHERE event_key LIKE '%:$1:%'),(SELECT string_agg(t::text,'|' ORDER BY t::text) FROM public.social_competition_results t WHERE competition_id='$1'),(SELECT string_agg(t::text,'|' ORDER BY t::text) FROM public.social_user_badges t),(SELECT string_agg(o::text,'|' ORDER BY o::text) FROM public.social_entry_owners o JOIN public.social_entries e ON e.id=o.entry_id WHERE e.parent_id='$1'),(SELECT string_agg(concat_ws(':',id,status,author_id,winner_id),'|' ORDER BY id) FROM public.social_entries WHERE id='$1' OR parent_id='$1')))"; }
+
+# 10. service_role, the role privileged server code uses: direct DELETE refused for a competition
+#     entry, still allowed for an ordinary post.
+c="$(mk x '{"entryXp":250}')"
+submit 61 "$c" >/dev/null
+e="$(q "SELECT id FROM public.social_entries WHERE parent_id='$c'")"
+before="$(fp "$c")"
+if psql "${args[@]}" -q -c "SET ROLE service_role" -c "DELETE FROM public.social_entry_owners WHERE entry_id='$e'" >"$out/svc.log" 2>&1; then fail "service_role: owner row of a competition entry was deleted"; fi
+grep -q submission_owner_locked "$out/svc.log" || fail "service_role: delete failed for another reason: $(cat "$out/svc.log")"
+test "$(fp "$c")" = "$before" || fail "service_role: refused delete changed stored state"
+test "$(owners "$c")" = 1 || fail "service_role: owner row missing"
+plain="$(as 61 "SELECT public.social_execute('create',jsonb_build_object('requestId',gen_random_uuid(),'kind','post','title','Plain','body','An ordinary post'))->>'id'" | tail -n1)"
+test "$(q "SELECT count(*) FROM public.social_entry_owners WHERE entry_id='$plain'")" = 1 || fail "service_role: ordinary post has no owner row"
+psql "${args[@]}" -q -c "SET ROLE service_role" -c "DELETE FROM public.social_entry_owners WHERE entry_id='$plain'" >"$out/svc2.log" 2>&1 || fail "service_role: delete of an ordinary post owner row was refused: $(cat "$out/svc2.log")"
+test "$(q "SELECT count(*) FROM public.social_entry_owners WHERE entry_id='$plain'")" = 0 || fail "service_role: ordinary post owner row still present"
+pass "service_role direct DELETE: refused (submission_owner_locked) for a competition entry, state unchanged; still succeeds for an ordinary post"
+
+# 11. DELETE against a finalization held open. A finalizes and keeps its transaction open for 2s;
+#     B deletes the winning entry's owner row in the middle. B must be refused; A must commit intact.
+c="$(mk x '{"resultMode":"manual","winnerCount":2,"firstXp":5000,"secondXp":3000,"thirdXp":0,"entryXp":250}')"
+submit 62 "$c" >/dev/null; submit 63 "$c" >/dev/null; submit 64 "$c" >/dev/null
+end_now "$c"
+psql "${args[@]}" -q -c "SET ROLE authenticated" -c "SELECT set_config('request.jwt.claim.sub','$(u 1)',false)" -c "BEGIN" -c "SELECT public.social_competition_finalize('$c','$(s 62)','$(s 63)')" -c "SELECT pg_sleep(2)" -c "COMMIT" >"$out/dfin.a" 2>&1 &
+sleep 0.7
+if del "$(s 62)" >"$out/dfin.b" 2>&1; then fail "delete vs finalization: winner's owner row was deleted mid-finalization"; fi
+grep -q submission_owner_locked "$out/dfin.b" || fail "delete vs finalization: delete failed for another reason: $(cat "$out/dfin.b")"
+wait
+grep -q ERROR "$out/dfin.a" && fail "delete vs finalization: finalization failed: $(cat "$out/dfin.a")"
+test "$(owners "$c")" = 3 || fail "delete vs finalization: $(owners "$c") owner rows, expected 3"
+test "$(q "SELECT count(*)||':'||sum(amount) FROM public.social_ledger WHERE event_key LIKE 'competition_win:$c:%'")" = 2:8000 || fail "delete vs finalization: winner XP wrong"
+test "$(q "SELECT string_agg(place||'='||user_id,',' ORDER BY place) FROM public.social_competition_results WHERE competition_id='$c'")" = "1=$(u 62),2=$(u 63)" || fail "delete vs finalization: places wrong"
+after="$(fp "$c")"
+if del "$(s 62)" >"$out/dfin.c" 2>&1; then fail "delete vs finalization: owner row deleted after finalization"; fi
+grep -q submission_owner_locked "$out/dfin.c" || fail "delete vs finalization: late delete failed for another reason"
+test "$(fp "$c")" = "$after" || fail "delete vs finalization: refused delete changed ledger, results, badges or owner rows"
+pass "DELETE during an open finalization: refused, finalization committed intact (2 places, winner XP once, 3 owner rows); later DELETE refused, state unchanged"
+
+# 12. Burst: two administrators finalize while eight sessions try to delete every owner row.
+c="$(mk x '{"resultMode":"manual","winnerCount":2,"firstXp":5000,"secondXp":3000,"thirdXp":0,"entryXp":250}')"
+submit 65 "$c" >/dev/null; submit 66 "$c" >/dev/null; submit 67 "$c" >/dev/null
+end_now "$c"
+for n in 1 2 3 4 5 6 7 8; do del_all "$c" >"$out/bfin.d$n" 2>&1 & done
+as 1 "SELECT public.social_competition_finalize('$c','$(s 65)','$(s 66)')" >"$out/bfin.f1" 2>&1 &
+as 2 "SELECT public.social_competition_finalize('$c','$(s 67)','$(s 65)')" >"$out/bfin.f2" 2>&1 &
+wait
+test "$(grep -l submission_owner_locked "$out"/bfin.d* | wc -l)" = 8 || fail "finalization burst: expected 8 refused deletes: $(cat "$out"/bfin.d*)"
+test "$(grep -l results_unavailable "$out"/bfin.f* | wc -l)" = 1 || fail "finalization burst: expected exactly one refused finalization: $(cat "$out"/bfin.f*)"
+test "$(owners "$c")" = 3 || fail "finalization burst: $(owners "$c") owner rows, expected 3"
+test "$(q "SELECT count(*) FROM public.social_competition_results WHERE competition_id='$c'")" = 2 || fail "finalization burst: wrong number of places"
+test "$(q "SELECT count(*)||':'||sum(amount) FROM public.social_ledger WHERE event_key LIKE 'competition_win:$c:%'")" = 2:8000 || fail "finalization burst: winner XP not issued exactly once"
+test "$(q "SELECT count(*) FROM public.social_competition_results r JOIN public.social_entries e ON e.parent_id=r.competition_id AND e.author_id=r.user_id JOIN public.social_entry_owners o ON o.entry_id=e.id AND o.user_id=r.user_id WHERE r.competition_id='$c'")" = 2 || fail "finalization burst: a placed user lost their owner row"
+pass "8 simultaneous DELETEs against 2 simultaneous finalizations: all 8 refused, one finalization, winner XP once, every placed user keeps their owner row"
+
+# 13. DELETE against submission, same person: four sessions delete a participant's owner row while
+#     four sessions submit again as that participant. No second entry, no second reward.
+c="$(mk x '{"entryXp":250}')"
+submit 68 "$c" >/dev/null
+e="$(q "SELECT id FROM public.social_entries WHERE parent_id='$c'")"
+for n in 1 2 3 4; do del "$e" >"$out/dsub.d$n" 2>&1 & submit 68 "$c" >"$out/dsub.s$n" 2>&1 & done; wait
+test "$(grep -l submission_owner_locked "$out"/dsub.d* | wc -l)" = 4 || fail "delete vs resubmission: expected 4 refused deletes: $(cat "$out"/dsub.d*)"
+test "$(grep -l submission_unavailable "$out"/dsub.s* | wc -l)" = 4 || fail "delete vs resubmission: expected 4 refused submissions: $(cat "$out"/dsub.s*)"
+test "$(count "$c")" = 1 || fail "delete vs resubmission: $(count "$c") entries"
+test "$(owners "$c")" = 1 || fail "delete vs resubmission: $(owners "$c") owner rows"
+test "$(q "SELECT count(*)||':'||coalesce(sum(amount),0) FROM public.social_ledger WHERE user_id='$(u 68)'")" = 1:250 || fail "delete vs resubmission: entry XP not issued exactly once"
+pass "4 DELETEs and 4 resubmissions by the same participant at once: all refused, 1 entry, 1 owner row, entry XP once"
+
+# 14. DELETE against new submissions under a cap: 2 participants exist, cap 3; six new people submit
+#     while six sessions each try three times to delete every owner row of the competition.
+c="$(mk x '{"maxParticipants":3,"entryXp":250}')"
+submit 69 "$c" >/dev/null; submit 70 "$c" >/dev/null
+for n in $(seq 71 76); do submit "$n" "$c" >"$out/dcap2.s$n" 2>&1 & done
+for n in 1 2 3 4 5 6; do ( for t in 1 2 3; do del_all "$c" >"$out/dcap2.d$n.$t" 2>&1 || true; done ) & done
+wait
+test "$(grep -l submission_owner_locked "$out"/dcap2.d* | wc -l)" = 18 || fail "delete vs submission: expected 18 refused deletes, got $(grep -l submission_owner_locked "$out"/dcap2.d* | wc -l): $(cat "$out"/dcap2.d*)"
+test "$(grep -l competition_full "$out"/dcap2.s* | wc -l)" = 5 || fail "delete vs submission: expected 5 rejections as full: $(cat "$out"/dcap2.s*)"
+test "$(count "$c")" = 3 || fail "delete vs submission: cap 3 but $(count "$c") entries"
+test "$(owners "$c")" = 3 || fail "delete vs submission: $(owners "$c") owner rows, expected 3"
+test "$(q "SELECT count(*)||':'||coalesce(sum(amount),0) FROM public.social_ledger WHERE event_key LIKE 'competition_entry:$c:%'")" = 3:750 || fail "delete vs submission: entry XP rows wrong"
+pass "18 DELETE attempts against 6 simultaneous submissions, cap 3: every delete refused, exactly 3 entries, 3 owner rows, 3 XP rows, 5 rejected as full"
+
+# 15. DELETE while a submission transaction is held open on the same competition (it holds the
+#     competition row lock). The delete of an existing participant's owner row is still refused.
+c="$(mk x '{"entryXp":250}')"
+submit 78 "$c" >/dev/null
+e="$(q "SELECT id FROM public.social_entries WHERE parent_id='$c'")"
+psql "${args[@]}" -q -c "BEGIN" -c "DO \$\$DECLARE _id uuid;BEGIN INSERT INTO public.social_entries(kind,title,body,author_id,author_name,parent_id) VALUES('post','Competition submission','held open','$(u 77)','Racer','$c') RETURNING id INTO _id;INSERT INTO public.social_entry_owners VALUES(_id,'$(u 77)');END\$\$" -c "SELECT pg_sleep(2)" -c "COMMIT" >"$out/hold.a" 2>&1 &
+sleep 0.7
+if del "$e" >"$out/hold.b" 2>&1; then fail "delete vs open submission: owner row was deleted"; fi
+grep -q submission_owner_locked "$out/hold.b" || fail "delete vs open submission: delete failed for another reason: $(cat "$out/hold.b")"
+wait
+grep -q ERROR "$out/hold.a" && fail "delete vs open submission: the open submission failed: $(cat "$out/hold.a")"
+test "$(count "$c")" = 2 || fail "delete vs open submission: $(count "$c") entries, expected 2"
+test "$(owners "$c")" = 2 || fail "delete vs open submission: $(owners "$c") owner rows, expected 2"
+test "$(q "SELECT count(*)||':'||coalesce(sum(amount),0) FROM public.social_ledger WHERE event_key LIKE 'competition_entry:$c:%'")" = 2:500 || fail "delete vs open submission: entry XP rows wrong"
+pass "DELETE during an open submission transaction: refused; the submission commits; 2 entries, 2 owner rows, entry XP once each"
+
+# 16. Withdrawal through the normal action, with deletes running against it: the entry becomes a
+#     draft, the owner row stays, nothing is rewarded twice, the person cannot enter again.
+c="$(mk x '{"entryXp":250}')"
+submit 79 "$c" >/dev/null
+e="$(q "SELECT id FROM public.social_entries WHERE parent_id='$c'")"
+for n in 1 2 3; do del "$e" >"$out/wd.d$n" 2>&1 & done
+as 79 "SELECT public.social_execute('delete',jsonb_build_object('requestId',gen_random_uuid(),'id','$e'))" >"$out/wd.w" 2>&1 &
+wait
+grep -q ERROR "$out/wd.w" && fail "withdrawal: the normal withdraw action failed: $(cat "$out/wd.w")"
+test "$(grep -l submission_owner_locked "$out"/wd.d* | wc -l)" = 3 || fail "withdrawal: expected 3 refused deletes"
+test "$(q "SELECT status FROM public.social_entries WHERE id='$e'")" = draft || fail "withdrawal: entry is not a draft"
+test "$(owners "$c")" = 1 || fail "withdrawal: owner row missing"
+test "$(q "SELECT count(*)||':'||coalesce(sum(amount),0) FROM public.social_ledger WHERE user_id='$(u 79)'")" = 1:250 || fail "withdrawal: entry XP changed"
+if submit 79 "$c" >"$out/wd.r" 2>&1; then fail "withdrawal: withdrawn person entered again"; fi
+grep -q submission_unavailable "$out/wd.r" || fail "withdrawal: re-entry failed for another reason"
+pass "normal withdrawal with 3 simultaneous DELETEs: withdrawal succeeds (draft), deletes refused, owner row and entry XP kept, no re-entry"
 rm -rf "$out"

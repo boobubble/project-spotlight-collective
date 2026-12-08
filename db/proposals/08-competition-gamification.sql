@@ -1,13 +1,13 @@
 -- REVIEW ONLY. Not applied to any hosted project. Requires proposal 01 (social platform).
--- Revision 3 (final security and rollback corrections). XP is the only currency; no coins, wallet or games.
+-- Revision 4 (owner integrity: the owner row of a competition entry cannot be deleted). XP is the only currency; no coins, wallet or games.
 --
--- Additive: four tables, fifteen functions, fourteen triggers. No existing function, table
+-- Additive: four tables, fifteen functions, fifteen triggers. No existing function, table
 -- definition, policy or grant is replaced; social_execute is left byte-for-byte unchanged.
 --
 -- PARTICIPANT IDENTITY (revision 3)
 --  The canonical participant of a competition entry is its social_entry_owners.user_id. For a
 --  competition entry that owner must equal social_entries.author_id; the author can never be NULL
---  or change, and the owner row can never be reassigned. A person has taken part once EITHER
+--  or change, and the owner row can never be reassigned or deleted (revision 4). A person has taken part once EITHER
 --  column names them, so a NULL or mismatched author, an entry written without its owner row, and
 --  a direct database write are all counted. Checks run under the competition row lock.
 --
@@ -187,9 +187,24 @@ CREATE TRIGGER social_competition_submission_change BEFORE UPDATE OF body,image_
 -- Owner row of a competition entry, whoever writes it: under the competition row lock, the owner
 -- must be the entry's author, the entry must be published, and that person must not already take
 -- part through another entry of the same competition. The owner row can never be reassigned.
+-- Revision 4: it can never be deleted on its own either. The check is a row trigger, so it holds
+-- for every writer (service role, SQL editor, any future function), not only social_execute.
+-- Unchanged on purpose: deleting the owner row of an entry that is not a competition entry, and
+-- the ON DELETE CASCADE that removes an owner row together with its entry (the entry row is
+-- already gone when the cascade reaches this trigger, so nothing is found and it passes).
+-- Withdrawal never deletes anything: social_execute('delete') sets the entry to draft and keeps
+-- both rows, see "Withdrawal flow" in 08-competition-gamification.changes.md.
 CREATE FUNCTION public.social_competition_owner_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE _e public.social_entries;_competition uuid;
 BEGIN
+ IF TG_OP='TRUNCATE' THEN
+  IF EXISTS(SELECT 1 FROM public.social_entry_owners o JOIN public.social_entries e ON e.id=o.entry_id JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition') THEN RAISE EXCEPTION 'submission_owner_locked';END IF;
+  RETURN NULL;
+ END IF;
+ IF TG_OP='DELETE' THEN
+  IF EXISTS(SELECT 1 FROM public.social_entries e JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' WHERE e.id=OLD.entry_id) THEN RAISE EXCEPTION 'submission_owner_locked';END IF;
+  RETURN OLD;
+ END IF;
  IF TG_OP='UPDATE' THEN
   IF NEW.entry_id=OLD.entry_id AND NEW.user_id=OLD.user_id THEN RETURN NEW;END IF;
   IF EXISTS(SELECT 1 FROM public.social_entries e JOIN public.social_entries c ON c.id=e.parent_id AND c.kind='competition' WHERE e.id=OLD.entry_id) THEN RAISE EXCEPTION 'submission_owner_locked';END IF;
@@ -204,7 +219,10 @@ BEGIN
  RETURN NEW;
 END$$;
 REVOKE ALL ON FUNCTION public.social_competition_owner_guard() FROM PUBLIC,anon,authenticated;
-CREATE TRIGGER social_competition_owner_check BEFORE INSERT OR UPDATE ON public.social_entry_owners FOR EACH ROW EXECUTE FUNCTION public.social_competition_owner_guard();
+CREATE TRIGGER social_competition_owner_check BEFORE INSERT OR UPDATE OR DELETE ON public.social_entry_owners FOR EACH ROW EXECUTE FUNCTION public.social_competition_owner_guard();
+-- TRUNCATE fires no row trigger, so the same function also guards it: refused while the table
+-- holds the owner row of any competition entry, allowed otherwise.
+CREATE TRIGGER social_competition_owner_truncate BEFORE TRUNCATE ON public.social_entry_owners FOR EACH STATEMENT EXECUTE FUNCTION public.social_competition_owner_guard();
 
 -- Competition row: finalization is immutable, respects the result mode, and the winner must own
 -- an eligible entry. Dates and community cannot move once an entry exists.

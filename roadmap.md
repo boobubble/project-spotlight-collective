@@ -126,3 +126,8 @@
 - [x] Preserve/rollback: stored maintenance lock, two-way archive comparison, release file, no silent discard.
 - [x] Local fixture run: see `db/proposals/08-competition-gamification.changes.md` (Evidence) for commands.
 - [ ] Staging-copy check of hosted roles, RLS and trigger order — needs a staging copy from the owner.
+
+## Proposal 08 revision 4 (prompt4006)
+- [x] Owner row of a competition entry cannot be deleted or truncated away, for every writer; other owner rows, the entry cascade and withdrawal unchanged.
+- [x] Local disposable run exit 0: 148 rule checks, 16 parallel-session checks, preserve/rollback and catalog restore; both new safeguards fail the run when removed.
+- [ ] Apply proposal 08 — needs owner approval, after a staging-copy check of hosted roles and RLS. Nothing hosted was touched.

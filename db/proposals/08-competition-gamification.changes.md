@@ -1,4 +1,4 @@
-# Proposal 08 — revision 3 review notes
+# Proposal 08 — revision 4 review notes
 
 Review only. Nothing here has been run on the hosted project (`eryvhdthinvdhsbmvwyj`).
 
@@ -79,6 +79,33 @@ Start date, end date and community live on the competition row: the existing edi
 
 `invalid_submission_owner`, `submission_not_published`, `submission_owner_locked`, `competition_maintenance`. The app has no per-message handling for competition actions, so no application code changed in this revision.
 
+## Revision 4: owner rows of competition entries cannot be deleted
+
+Targeted change only. `social_competition_owner_guard()` now also handles `DELETE`, and the trigger `social_competition_owner_check` is `BEFORE INSERT OR UPDATE OR DELETE`. Nothing else in the migration changed; `social_execute` is still untouched.
+
+| Write | Result |
+|-------|--------|
+| `DELETE` of the owner row of a competition entry (published, withdrawn or in a finalized competition) | Refused with `submission_owner_locked` |
+| `DELETE` of the owner row of any other entry (ordinary post, poem, community, the competition record itself) | Unchanged: succeeds for a role that holds the privilege |
+| `TRUNCATE` of `social_entry_owners` while it holds the owner row of a competition entry | Refused with `submission_owner_locked` (see below) |
+| `DELETE` by the API role (`authenticated`, `anon`) | Unchanged: `permission denied`, that role never had `DELETE` on the table |
+| Hard `DELETE` of the entry row itself by a privileged role | Unchanged: the existing `ON DELETE CASCADE` still removes the owner row with it |
+
+The rule is a row trigger on the table, so it applies to `service_role`, the SQL editor and any future function, not only to the application RPC. The delete branch takes no lock: it only ever refuses, so it cannot wait on, or deadlock with, a submission or a finalization.
+
+One addition beyond the literal wording, needed for "direct database writes": a row trigger does not fire on `TRUNCATE`, so the same function is also attached as `social_competition_owner_truncate` (statement level). No new function. The rollback file drops this trigger with the others. Side effect to know about: `TRUNCATE public.social_entries CASCADE` by the database owner is now refused while competition entries with owner rows exist, because it cascades to the owner table.
+
+### Withdrawal flow (documented, not changed)
+
+Withdrawal is the existing `social_execute('delete')` action called by the entry's owner. It was read, not edited:
+
+1. It refuses when the entry is settled (`settled_content`).
+2. It sets the entry's `status` to `draft`. It deletes no row.
+3. The entry row and its owner row both stay. So the person still counts as a participant: the slot under the cap stays taken, they cannot enter that competition again (`submission_unavailable`), and entry XP and badges already earned stay.
+4. A draft entry is not eligible to win and stops counting towards new badges.
+
+Because withdrawal never deleted the owner row, the new rule does not touch it. The tests confirm the flow end to end, including with deletes running against it in parallel. Whether a withdrawn person should get their slot back is a product decision and is left as it was.
+
 ## Evidence (all local, disposable database on a Unix socket)
 
 Reproduce from the project root:
@@ -98,6 +125,40 @@ bunx vitest run --maxWorkers=2
 
 Each new safeguard was also removed in a scratch copy to confirm a test fails without it: owner column in the duplicate check, the reverse comparison in the rollback, the reward trigger's own validation, and `FOR SHARE` in the lock check.
 
+### Revision 4 evidence
+
+Command (from the project root, local packages only):
+
+```
+nix shell nixpkgs#postgresql_16 -c bash db/validation/run-local.sh > p08-rev4-validation.log 2>&1; echo "exit=$?"
+```
+
+Result: `exit=0`. 148 rule checks (129 before, 19 new), 16 parallel-session checks (9 before, 7 new), preserve/rollback checks unchanged and passing, pre-08 catalog restored exactly after rollback (the new trigger included). The full output is saved as `p08-rev4-validation.log` beside the review copies.
+
+New rule checks, `db/validation/competition-regressions.sql`, block "Revision 4" (each line is one assertion that raises `FAILED:` and stops the run when false):
+
+- direct `DELETE` by entry id, by user id, unqualified, and `TRUNCATE`: all refused with `submission_owner_locked`
+- after the refused writes, one fingerprint over the XP ledger, results, badges, owner rows and entries is identical, and the participant count is unchanged
+- API role: still `permission denied`
+- refused delete opens no second entry for that person
+- withdrawal: entry becomes draft; entry row, owner row, slot, XP and badge kept; no re-entry; the slot still counts under the cap; owner row of a withdrawn entry cannot be deleted
+- after finalization: owner row of the winning entry cannot be deleted; results, winner XP and badges identical
+- ordinary post: owner row delete succeeds and removes exactly one row; can be written back
+- owner row of the competition record itself: outside the rule
+- privileged hard delete of an entry row still cascades to its owner row
+
+New parallel-session checks, `db/validation/competition-concurrency.sh`, numbers 10 to 16:
+
+- 10 `service_role` direct delete: refused for a competition entry, state identical; allowed for an ordinary post
+- 11 delete while a finalization transaction is held open: refused; finalization commits with 2 places, winner XP once, 3 owner rows; a later delete is refused and the fingerprint is identical
+- 12 eight deletes against two simultaneous finalizations: all 8 refused, one finalization, winner XP once
+- 13 four deletes and four resubmissions by the same participant: all refused, 1 entry, 1 owner row, entry XP once
+- 14 eighteen delete attempts against six simultaneous submissions, cap 3: all refused, 3 entries, 3 owner rows, 3 XP rows
+- 15 delete while a submission transaction is held open: refused; the submission commits
+- 16 normal withdrawal with three simultaneous deletes: withdrawal succeeds, deletes refused
+
+The two new safeguards were each removed in a scratch copy and the run repeated: without the delete check the run stops with `FAILED: owner delete: direct DELETE of a competition entry owner row is refused, unexpectedly succeeded` (exit 3); without the truncate trigger it stops with `FAILED: owner delete: TRUNCATE of the owner table is refused while competition entries exist, unexpectedly succeeded` (exit 3).
+
 ## Known limitations
 
 - No admin screen yet for settings or picking winners; the two functions exist only in this proposal.
@@ -107,6 +168,7 @@ Each new safeguard was also removed in a scratch copy to confirm a test fails wi
 - A banned winner is not excluded automatically; the existing vote ordering has no such rule either.
 - Ties are broken by submission time then id, as in the existing action.
 - The poetry rule (two non-empty lines) is a minimal structural check, not a quality check.
+- A privileged role can still hard-delete a competition entry row itself; its owner row goes with it (existing cascade, unchanged in revision 4). That frees the slot and lets the person enter again; entry XP is still issued only once per person and competition.
 - An ownerless entry written directly by a privileged role still occupies a slot and can still be picked by the existing automatic result; it earns entry XP only once its matching owner row exists.
 - A preserve can deadlock with a transaction that already wrote one history table and then needs another; PostgreSQL aborts one of them and nothing is half-written. Run the preserve in a quiet window.
 - A role that can switch triggers off can bypass the maintenance lock; the rollback's own comparison is what catches that.

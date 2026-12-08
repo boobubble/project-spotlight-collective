@@ -30,7 +30,7 @@ Before approval, export the existing schema and take the provider's supported da
 ## Verification still required
 SQL syntax and contract tests are local checks, not proof that these functions execute on the hosted database. Check timestamps, triggers, invoker RLS, anonymous-ID isolation, aggregate visibility, direct mutation denial, moderation rank, idempotency replay, parallel vote attempts, competition settlement, negative XP attempts, notification ownership and each enabled feature using real sessions before marking any service complete.
 
-## Proposal 08 — competition gamification (unapplied, revision 3)
+## Proposal 08 — competition gamification (unapplied, revision 4)
 
 Files: `08-competition-gamification.sql`, `rollback/08-competition-gamification.preserve.sql`, `rollback/08-competition-gamification.rollback.sql`, `rollback/08-competition-gamification.release.sql`, review notes in `08-competition-gamification.changes.md`.
 

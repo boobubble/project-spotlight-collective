@@ -63,3 +63,5 @@ use the editor.
 - Competition finalization is the single NULL-to-user transition of `winner_id`; proposals record placements and XP from that event with deterministic ledger keys and enforce caps, entry types and settings locks in triggers for every writer, never by replacing `social_execute` — one model keeps the existing automatic results intact.
 
 - A proposal rollback that drops stored history requires a stored maintenance lock set by its preserve step and a two-way archive comparison before any drop; a session-only lock or a one-way check lets writes between the two steps be lost.
+
+- A proposal row trigger that forbids deleting stored rows gets a statement-level TRUNCATE twin and a test for both; a row trigger alone lets a privileged TRUNCATE remove them.

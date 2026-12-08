@@ -33,7 +33,7 @@ psql "${args[@]}" -v name=before -f "$root/db/validation/snapshot.sql"
 psql "${args[@]}" -f "$root/db/proposals/08-competition-gamification.sql"
 psql "${args[@]}" -f "$root/db/validation/competition-regressions.sql"
 bash "$root/db/validation/competition-concurrency.sh" "${args[@]}"
-# Preserve + rollback consistency (revision 3): lock, refused writes, tampering in both directions.
+# Preserve + rollback consistency (revision 3, unchanged in 4): lock, refused writes, tampering in both directions.
 bash "$root/db/validation/competition-preserve-rollback.sh" cycle1 "${args[@]}"
 psql "${args[@]}" -v name=after -f "$root/db/validation/snapshot.sql"
 psql "${args[@]}" -f "$root/db/validation/competition-rollback-check.sql"

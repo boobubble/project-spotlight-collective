@@ -36,6 +36,7 @@ BEGIN
  END LOOP;
 END$$;
 DROP TRIGGER IF EXISTS social_competition_owner_check ON public.social_entry_owners;
+DROP TRIGGER IF EXISTS social_competition_owner_truncate ON public.social_entry_owners;
 DROP TRIGGER IF EXISTS social_competition_submission_change ON public.social_entries;
 DROP TRIGGER IF EXISTS social_competition_result_record ON public.social_entries;
 DROP TRIGGER IF EXISTS social_competition_integrity ON public.social_entries;

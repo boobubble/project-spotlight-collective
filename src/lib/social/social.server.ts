@@ -4,6 +4,8 @@ import { z } from "zod";
 import {
   actionSchema,
   canPerformAction,
+  competitionProgressSchema,
+  type CompetitionProgress,
   emptyPage,
   isMissingContract,
   pageSchema,
@@ -123,4 +125,16 @@ export async function executeSocialAction(client: Client, action: SocialAction) 
     data: z.object({ id: z.string().uuid().nullable(), saved: z.literal(true) }).parse(data),
     backgroundSaved,
   };
+}
+
+/** Caller-scoped competition progress. Null while proposal 08 is unapplied; never a made-up value. */
+export async function loadCompetitionProgress(client: Client): Promise<CompetitionProgress | null> {
+  const { data, error } = await socialRpc(client, "social_competition_progress", {});
+  if (!error) return competitionProgressSchema.parse(data);
+  if (isMissingContract(error)) return null;
+  console.error("[social_competition_progress] failed", {
+    code: error.code ?? null,
+    message: error.message.slice(0, 120),
+  });
+  throw new Error("Competition progress could not be loaded. Please retry.");
 }

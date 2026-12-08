@@ -100,3 +100,11 @@
 - [x] 142 tests pass (12 new), TypeScript clean, changed-file lint clean, build OK, all 25 scenes and preview cards browser-inspected.
 - [ ] Store the chosen background with the poem — needs the documented `social_entries` change approved; cards already render a stored id.
 - [ ] Signed-in poetry dialog verification — no authorized session can be minted for this user-managed backend.
+
+## Competitions hub (context7650)
+- [x] Hub UI on existing data: stats, featured, filters, search, sort, cards, leaderboard, level bar; participation through the existing dialog.
+- [x] Proposal 08 + rollback written and passing 18 local fixture checks; app reads `social_competition_progress` and stays locked while absent.
+- [x] 162 tests pass, typecheck/lint clean, build OK, signed-out desktop/mobile browser check.
+- [ ] Apply proposal 08 — needs owner approval.
+- [ ] Admin screen for competition settings and picking 1st–3rd — after proposal 08 is approved.
+- [ ] Signed-in browser verification of the hub — no authorized session available.

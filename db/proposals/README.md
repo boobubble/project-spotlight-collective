@@ -29,3 +29,6 @@ Before approval, export the existing schema and take the provider's supported da
 
 ## Verification still required
 SQL syntax and contract tests are local checks, not proof that these functions execute on the hosted database. Check timestamps, triggers, invoker RLS, anonymous-ID isolation, aggregate visibility, direct mutation denial, moderation rank, idempotency replay, parallel vote attempts, competition settlement, negative XP attempts, notification ownership and each enabled feature using real sessions before marking any service complete.
+
+## Proposal 08 — competition gamification (unapplied)
+`08-competition-gamification.sql` is additive on proposal 01: admin-set competition settings, entry XP once per user per competition, manual 1st–3rd finalization with XP awarded exactly once through `social_ledger` event keys, validated badges, streaks, missions and the caller-scoped `social_competition_progress()` read. No existing function is replaced. Rollback: `rollback/08-competition-gamification.rollback.sql` (ledger rows are kept). Local checks: `db/validation/competition-regressions.sql`.

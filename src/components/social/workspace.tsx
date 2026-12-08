@@ -85,6 +85,7 @@ import { ConfirmAction } from "./confirm-action";
 import { ProfilePicker } from "./profile-picker";
 import { SectionHeading } from "./section-heading";
 import { FeedComposer } from "./feed-composer";
+import { CompetitionHub } from "./competition-hub";
 import { FeedAccountPrompt, type ComposeMode, FeedDashboard, FeedFilters } from "./feed-dashboard";
 import {
   isoDateTime,
@@ -168,10 +169,10 @@ export function CommunityWorkspace({
       className={
         section === "feed"
           ? "social-workspace feed-workspace flex min-w-0 flex-col gap-4"
-          : "social-workspace mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pb-8 sm:px-7"
+          : `social-workspace mx-auto flex w-full ${section === "competitions" && !admin ? "max-w-7xl" : "max-w-5xl"} flex-col gap-6 px-4 pb-8 sm:px-7`
       }
     >
-      {section !== "feed" ? (
+      {section !== "feed" && !(section === "competitions" && !admin && id) ? (
         <SectionHeading
           section={section}
           title={section === "home" ? "Welcome to Yaarzo" : title}
@@ -341,8 +342,26 @@ function WorkspaceData({
         replace: true,
       });
   }
+  const hub = section === "competitions" && !admin;
   return (
     <>
+      {hub ? (
+        <Suspense fallback={<LoadingWorkspace />}>
+          <CompetitionHub
+            data={data}
+            userId={userId}
+            revision={revision}
+            canCreate={canCreate}
+            busy={mutation.isPending}
+            run={run}
+            onOpen={openDetail}
+            onCreate={() => {
+              setEditing(null);
+              setCompose(true);
+            }}
+          />
+        </Suspense>
+      ) : null}
       {section === "feed" ? (
         <div className="feed-composer rounded-lg border border-border bg-card p-3">
           <Button
@@ -367,9 +386,11 @@ function WorkspaceData({
           setPage(0);
         }}
         className={
-          section === "feed"
-            ? "feed-search grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2"
-            : "flex flex-wrap items-center gap-2"
+          hub
+            ? "hidden"
+            : section === "feed"
+              ? "feed-search grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2"
+              : "flex flex-wrap items-center gap-2"
         }
       >
         <div className="relative min-w-0 flex-1 basis-48">
@@ -415,7 +436,7 @@ function WorkspaceData({
           </Button>
         ) : null}
       </form>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className={hub ? "hidden" : "flex flex-wrap items-center gap-3"}>
         {[
           "feed",
           "poetry",
@@ -485,7 +506,7 @@ function WorkspaceData({
           </Select>
         ) : null}
       </div>
-      {data.entries.length > 1 && section !== "trending" ? (
+      {data.entries.length > 1 && section !== "trending" && !hub ? (
         <Select
           value={sort}
           onValueChange={(value) => {
@@ -628,28 +649,31 @@ function WorkspaceData({
         </p>
       ) : null}
       <div className="social-items">
-        {(section === "trending" ? data.entries : sortEntries(data.entries, sort)).map((entry) => (
-          <EntryRow
-            key={entry.id}
-            entry={entry}
-            userId={userId}
-            admin={admin}
-            available={data.ready}
-            busy={mutation.isPending}
-            run={run}
-            detail={() => openDetail(entry.id)}
-            edit={() => {
-              setEditing(entry);
-              setCompose(true);
-            }}
-          />
-        ))}
+        {(hub ? [] : section === "trending" ? data.entries : sortEntries(data.entries, sort)).map(
+          (entry) => (
+            <EntryRow
+              key={entry.id}
+              entry={entry}
+              userId={userId}
+              admin={admin}
+              available={data.ready}
+              busy={mutation.isPending}
+              run={run}
+              detail={() => openDetail(entry.id)}
+              edit={() => {
+                setEditing(entry);
+                setCompose(true);
+              }}
+            />
+          ),
+        )}
       </div>
       {!data.entries.length &&
       !data.profiles.length &&
       !data.notifications.length &&
       !data.transactions.length &&
-      data.ready ? (
+      data.ready &&
+      !hub ? (
         <p className="py-10 text-center text-sm text-muted-foreground">No results yet.</p>
       ) : null}
       <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
@@ -699,8 +723,10 @@ function WorkspaceData({
       >
         <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Conversation</DialogTitle>
-            <DialogDescription>Comments and replies</DialogDescription>
+            <DialogTitle>{hub ? "Competition" : "Conversation"}</DialogTitle>
+            <DialogDescription>
+              {hub ? "Details, entries, voting and results" : "Comments and replies"}
+            </DialogDescription>
           </DialogHeader>
           {detail ? (
             <Suspense fallback={<LoadingWorkspace />}>

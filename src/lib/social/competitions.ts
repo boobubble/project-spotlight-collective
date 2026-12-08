@@ -1,4 +1,4 @@
-import type { SocialEntry, SocialProfile } from "./contracts";
+import type { CompetitionProgress, SocialEntry, SocialProfile } from "./contracts";
 
 /** Client-safe helpers for the Competitions hub. They only shape data the server already returned. */
 export type CompetitionStatus = "live" | "upcoming" | "completed" | "draft";
@@ -26,7 +26,8 @@ export function filterCompetitions(
   return entries.filter((e) => {
     if (e.kind !== "competition") return false;
     const s = competitionStatus(e, now);
-    if (filter === "mine" ? !participated.has(e.id) : filter !== "all" && s !== filter) return false;
+    if (filter === "mine" ? !participated.has(e.id) : filter !== "all" && s !== filter)
+      return false;
     if (filter === "all" && s === "draft") return false;
     return !q || `${e.title} ${e.body} ${e.category}`.toLowerCase().includes(q);
   });
@@ -39,14 +40,25 @@ export function sortCompetitions(entries: SocialEntry[], sort: CompetitionSort) 
       sort === "ending"
         ? end(a) - end(b)
         : sort === "popular"
-          ? b.votes + b.comments - (a.votes + a.comments)
+          ? b.likes + b.comments - (a.likes + a.comments)
           : Date.parse(b.createdAt) - Date.parse(a.createdAt);
     return d || a.id.localeCompare(b.id);
   });
 }
 
 /** Featured: the live competition closing soonest, else the next upcoming one. */
-export function featuredCompetition(entries: SocialEntry[], now: number) {
+export function featuredCompetition(
+  entries: SocialEntry[],
+  now: number,
+  featuredIds: ReadonlySet<string> = new Set(),
+) {
+  const open = (e: SocialEntry) =>
+    e.kind === "competition" && ["live", "upcoming"].includes(competitionStatus(e, now));
+  const chosen = sortCompetitions(
+    entries.filter((e) => featuredIds.has(e.id) && open(e)),
+    "ending",
+  )[0];
+  if (chosen) return chosen;
   const live = sortCompetitions(
     entries.filter((e) => e.kind === "competition" && competitionStatus(e, now) === "live"),
     "ending",
@@ -84,6 +96,46 @@ export function timeLabel(e: SocialEntry, now: number) {
   const ms = Date.parse(target) - now;
   const days = Math.floor(ms / 86400000);
   const hours = Math.floor(ms / 3600000);
-  const span = days >= 1 ? `${days} day${days === 1 ? "" : "s"}` : hours >= 1 ? `${hours} h` : "under an hour";
+  const span =
+    days >= 1 ? `${days} day${days === 1 ? "" : "s"}` : hours >= 1 ? `${hours} h` : "under an hour";
   return s === "upcoming" ? `Starts in ${span}` : `Ends in ${span}`;
+}
+
+export const badgeLabels: Record<CompetitionProgress["badges"][number]["badge"], string> = {
+  "first-entry": "First Entry",
+  "rising-creator": "Rising Creator",
+  "poetry-master": "Poetry Master",
+  storyteller: "Storyteller",
+  "competition-champion": "Competition Champion",
+  "three-time-winner": "Three-Time Winner",
+  "seven-day-streak": "Seven-Day Streak",
+  "community-favourite": "Community Favourite",
+};
+
+/** Mission rows from verified server progress; every row is pending while progress is unavailable. */
+export function missionRows(progress: CompetitionProgress | null) {
+  const m = progress?.missions;
+  return [
+    { label: "Submit a competition entry", reward: "+250 XP", done: !!m?.entry, detail: null },
+    {
+      label: "Enter three competitions",
+      reward: "Rising Creator badge",
+      done: (m?.threeEntries ?? 0) >= 3,
+      detail: m ? `${m.threeEntries}/3` : null,
+    },
+    { label: "Get 10 likes on your entry", reward: "+300 XP", done: !!m?.likes10, detail: null },
+    {
+      label: "Win your first competition",
+      reward: "Champion badge",
+      done: !!m?.firstWin,
+      detail: null,
+    },
+  ];
+}
+
+/** Winner reward text: reviewed settings first, then the competition's own reward, never invented. */
+export function rewardLabel(e: SocialEntry, progress: CompetitionProgress | null) {
+  const s = progress?.settings.find((x) => x.competitionId === e.id);
+  if (s) return `Up to ${s.firstXp.toLocaleString()} XP`;
+  return e.reward && e.reward > 0 ? `${e.reward.toLocaleString()} XP` : "Reputation";
 }

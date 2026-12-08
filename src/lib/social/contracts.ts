@@ -65,6 +65,7 @@ export const entrySchema = z.object({
   startsAt: z.string().nullable(),
   endsAt: z.string().nullable(),
   winnerId: z.string().uuid().nullable(),
+  reward: z.number().int().nonnegative().optional(),
   parentId: z.string().uuid().nullable(),
   imagePath: z.string().nullable(),
   backgroundId: z.string().max(80).nullable().default(null),
@@ -138,6 +139,57 @@ export const pageSchema = z.object({
     .default([]),
 });
 export type SocialPage = z.infer<typeof pageSchema>;
+export const badgeIds = [
+  "first-entry",
+  "rising-creator",
+  "poetry-master",
+  "storyteller",
+  "competition-champion",
+  "three-time-winner",
+  "seven-day-streak",
+  "community-favourite",
+] as const;
+/** Proposal 08 contract (`social_competition_progress`). Null in the app until it is applied. */
+export const competitionProgressSchema = z.object({
+  participated: z.array(z.string().uuid()),
+  participations: z.number().int().nonnegative(),
+  wins: z.number().int().nonnegative(),
+  streak: z.number().int().nonnegative(),
+  bestStreak: z.number().int().nonnegative(),
+  badges: z.array(z.object({ badge: z.enum(badgeIds), earnedAt: z.string() })),
+  missions: z.object({
+    entry: z.boolean(),
+    threeEntries: z.number().int().min(0).max(3),
+    likes10: z.boolean(),
+    firstWin: z.boolean(),
+  }),
+  settings: z.array(
+    z.object({
+      competitionId: z.string().uuid(),
+      entryType: z.enum(["text", "poem"]),
+      rules: z.string(),
+      maxParticipants: z.number().int().positive().nullable(),
+      winnerCount: z.number().int().min(1).max(3),
+      entryXp: z.number().int().nonnegative(),
+      firstXp: z.number().int().nonnegative(),
+      secondXp: z.number().int().nonnegative(),
+      thirdXp: z.number().int().nonnegative(),
+      featured: z.boolean(),
+      participants: z.number().int().nonnegative(),
+    }),
+  ),
+  results: z.array(
+    z.object({
+      competitionId: z.string().uuid(),
+      place: z.number().int().min(1).max(3),
+      submissionId: z.string().uuid(),
+      userId: z.string().uuid(),
+      name: z.string().nullable(),
+      xp: z.number().int().nonnegative(),
+    }),
+  ),
+});
+export type CompetitionProgress = z.infer<typeof competitionProgressSchema>;
 export function emptyPage(message: string | null = null): SocialPage {
   return {
     ready: false,
@@ -217,7 +269,12 @@ export const actionSchema = z
     endsAt: z.iso.datetime().optional(),
     preferences: z.record(z.string(), z.boolean()).optional(),
     imagePath: z.string().max(300).optional(),
-    backgroundId: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80).nullable().optional(),
+    backgroundId: z
+      .string()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .max(80)
+      .nullable()
+      .optional(),
     role: z.enum(["moderator", "member"]).optional(),
   })
   .strict()

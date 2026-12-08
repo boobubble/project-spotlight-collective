@@ -7,6 +7,7 @@ import {
   Bookmark,
   CalendarDays,
   Camera,
+  Check,
   Crown,
   Feather,
   Flame,
@@ -31,13 +32,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getSocialPage } from "@/lib/social/social.functions";
-import type { SocialAction, SocialEntry, SocialPage } from "@/lib/social/contracts";
+import { getCompetitionProgress, getSocialPage } from "@/lib/social/social.functions";
+import type {
+  CompetitionProgress,
+  SocialAction,
+  SocialEntry,
+  SocialPage,
+} from "@/lib/social/contracts";
 import {
   competitionStatus,
   featuredCompetition,
   filterCompetitions,
+  badgeLabels,
   levelFromXp,
+  missionRows,
+  rewardLabel,
   rankOf,
   sortCompetitions,
   timeLabel,
@@ -58,23 +67,16 @@ const categoryIcon = (c: string) => {
 
 const statusLabel = { live: "Live", upcoming: "Upcoming", completed: "Completed", draft: "Draft" };
 
-/** Badges and missions need proposal 08; shown locked, never as earned. */
-const badges = [
-  "First Entry",
-  "Rising Creator",
-  "Poetry Master",
-  "Storyteller",
-  "Competition Champion",
-  "Three-Time Winner",
-  "Seven-Day Streak",
-  "Community Favourite",
-];
-const missions = [
-  ["Join a competition", "+100 XP"],
-  ["Submit an entry", "+250 XP"],
-  ["Get 10 likes on your entry", "+300 XP"],
-  ["Win your first competition", "Badge"],
-] as const;
+function useProgress(userId: string, revision: number) {
+  const load = useServerFn(getCompetitionProgress);
+  return useSuspenseQuery({
+    queryKey: ["social", userId, revision, "competition-progress"],
+    queryFn: () => load(),
+    retry: false,
+    staleTime: 15000,
+  }).data;
+}
+const pending = "Starts once the competition rewards update is approved.";
 
 export function CompetitionHub({
   data,
@@ -99,11 +101,25 @@ export function CompetitionHub({
   const [filter, setFilter] = useState<CompetitionFilter>("all");
   const [sort, setSort] = useState<CompetitionSort>("ending");
   const [search, setSearch] = useState("");
+  const progress = useProgress(userId, revision);
   const level = levelFromXp(data.xp);
-  const featured = featuredCompetition(data.entries, now);
+  const joined = useMemo(() => new Set(progress?.participated ?? []), [progress]);
+  const featured = featuredCompetition(
+    data.entries,
+    now,
+    new Set(progress?.settings.filter((s) => s.featured).map((s) => s.competitionId)),
+  );
+  const participants = (id: string) =>
+    progress?.settings.find((s) => s.competitionId === id)?.participants ?? null;
   const list = useMemo(
-    () => sortCompetitions(filterCompetitions(data.entries, filter, search, now), sort),
-    [data.entries, filter, search, now, sort],
+    () => sortCompetitions(filterCompetitions(data.entries, filter, search, now, joined), sort),
+    [data.entries, filter, search, now, sort, joined],
+  );
+  const earned = new Set(progress?.badges.map((b) => b.badge) ?? []);
+  const [allBadges, setAllBadges] = useState(false);
+  const badgeList = (Object.keys(badgeLabels) as (keyof typeof badgeLabels)[]).slice(
+    0,
+    allBadges ? undefined : 4,
   );
   const chips: [CompetitionFilter, string][] = [
     ["all", "All Competitions"],
@@ -122,34 +138,51 @@ export function CompetitionHub({
           <div className="min-w-0">
             <h2 className="text-2xl font-extrabold sm:text-3xl">Competitions</h2>
             <p className="text-sm text-muted-foreground">
-              Participate, compete and earn XP and reputation on Yaarzo.
+              Participate, compete and earn XP, badges and reputation on Yaarzo.
             </p>
           </div>
         </header>
 
-        <Suspense fallback={<StatsRow xp={data.xp} level={level.level} rank={undefined} />}>
-          <RankedStats userId={userId} revision={revision} xp={data.xp} level={level.level} />
+        <Suspense
+          fallback={
+            <StatsRow xp={data.xp} level={level.level} rank={undefined} progress={progress} />
+          }
+        >
+          <RankedStats
+            userId={userId}
+            revision={revision}
+            xp={data.xp}
+            level={level.level}
+            progress={progress}
+          />
         </Suspense>
 
         {featured ? (
-          <section className="comp-featured rounded-2xl p-5 sm:p-7" aria-label="Featured competition">
+          <section
+            className="comp-featured rounded-2xl p-5 sm:p-7"
+            aria-label="Featured competition"
+          >
             <span className="comp-pill comp-pill-live">
               <Flame className="size-3.5" />
               {competitionStatus(featured, now) === "live" ? "Live Competition" : "Coming Soon"}
             </span>
-            <h3 className="mt-3 break-words text-2xl font-extrabold sm:text-4xl">{featured.title}</h3>
+            <h3 className="mt-3 break-words text-2xl font-extrabold sm:text-4xl">
+              {featured.title}
+            </h3>
             <p className="mt-2 line-clamp-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
               {featured.body}
             </p>
             <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
               <span className="flex items-center gap-1.5">
                 <Trophy className="size-4 text-amber" />
-                Winner: {featured.votes >= 0 ? rewardText(featured) : ""}
+                Winner: {rewardLabel(featured, progress)}
               </span>
-              <span className="flex items-center gap-1.5">
-                <Users className="size-4 text-primary" />
-                {featured.comments} entries
-              </span>
+              {participants(featured.id) !== null ? (
+                <span className="flex items-center gap-1.5">
+                  <Users className="size-4 text-primary" />
+                  {participants(featured.id)} participants
+                </span>
+              ) : null}
               <span className="flex items-center gap-1.5">
                 <CalendarDays className="size-4 text-highlight" />
                 {timeLabel(featured, now)}
@@ -161,7 +194,11 @@ export function CompetitionHub({
           </section>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Competition filters">
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="toolbar"
+          aria-label="Competition filters"
+        >
           {chips.map(([value, label]) => (
             <Button
               key={value}
@@ -176,12 +213,14 @@ export function CompetitionHub({
           ))}
           <Button
             size="sm"
-            variant="outline"
+            variant={filter === "mine" ? "default" : "outline"}
+            aria-pressed={filter === "mine"}
             className="rounded-full"
-            disabled
-            title="Needs the competition progress update (proposal 08)"
+            disabled={!progress}
+            title={progress ? undefined : pending}
+            onClick={() => setFilter("mine")}
           >
-            <Lock />
+            {progress ? null : <Lock />}
             My Participations
           </Button>
           {canCreate ? (
@@ -222,6 +261,9 @@ export function CompetitionHub({
               entry={e}
               now={now}
               busy={busy || !data.ready}
+              reward={rewardLabel(e, progress)}
+              participants={participants(e.id)}
+              entered={joined.has(e.id)}
               onOpen={() => onOpen(e.id)}
               onBookmark={() => void run({ action: "bookmark", id: e.id })}
             />
@@ -261,6 +303,12 @@ export function CompetitionHub({
               </div>
             </div>
           </div>
+          {progress ? (
+            <p className="mt-4 text-sm text-muted-foreground">
+              {progress.participations} participations · {progress.wins} wins · best streak{" "}
+              {progress.bestStreak} days
+            </p>
+          ) : null}
         </section>
         <Suspense fallback={<div className="comp-panel h-60 animate-pulse rounded-2xl" />}>
           <Leaderboard userId={userId} revision={revision} />
@@ -271,55 +319,85 @@ export function CompetitionHub({
             Competition Missions
           </h3>
           <ul className="mt-3 flex flex-col gap-2">
-            {missions.map(([label, reward]) => (
-              <li key={label} className="comp-mission grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-3 py-2.5">
-                <span className="size-5 rounded-full border-2 border-muted-foreground/50" aria-hidden />
-                <span className="min-w-0 text-sm">{label}</span>
-                <span className="text-sm font-bold text-success">{reward}</span>
+            {missionRows(progress).map((m) => (
+              <li
+                key={m.label}
+                className="comp-mission grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-3 py-2.5"
+              >
+                {m.done ? (
+                  <span className="grid size-5 place-items-center rounded-full bg-success text-background">
+                    <Check className="size-3.5" />
+                    <span className="sr-only">Completed</span>
+                  </span>
+                ) : (
+                  <span
+                    className="size-5 rounded-full border-2 border-muted-foreground/50"
+                    aria-hidden
+                  />
+                )}
+                <span className="min-w-0 text-sm">
+                  {m.label}
+                  {m.detail ? (
+                    <span className="ml-2 text-xs text-muted-foreground">{m.detail}</span>
+                  ) : null}
+                </span>
+                <span className="text-xs font-bold text-success">{m.reward}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Mission tracking starts once the competition progress update is approved.
-          </p>
+          {progress ? null : <p className="mt-3 text-xs text-muted-foreground">{pending}</p>}
         </section>
         <section className="comp-panel rounded-2xl p-5">
-          <h3 className="flex items-center gap-2 font-bold">
-            <Award className="size-5 text-amber" />
-            Your Badges (0)
-          </h3>
-          <div className="mt-4 grid grid-cols-4 gap-3">
-            {badges.map((b) => (
-              <div key={b} title={`${b} — locked`} className="comp-badge grid aspect-square place-items-center rounded-xl">
-                <Lock className="size-4 text-muted-foreground" />
-                <span className="sr-only">{b}, locked</span>
-              </div>
-            ))}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <h3 className="flex items-center gap-2 font-bold">
+              <Award className="size-5 text-amber" />
+              Your Badges ({earned.size})
+            </h3>
+            <Button size="sm" variant="ghost" onClick={() => setAllBadges((v) => !v)}>
+              {allBadges ? "Show less" : "View All"}
+            </Button>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Badges unlock from verified results once the competition progress update is approved.
-          </p>
+          <ul className="mt-4 grid grid-cols-2 gap-3">
+            {badgeList.map((b) => (
+              <li
+                key={b}
+                className={`comp-badge grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-xl p-2.5 text-xs ${earned.has(b) ? "comp-badge-earned" : "text-muted-foreground"}`}
+              >
+                {earned.has(b) ? (
+                  <Award className="size-4 text-amber" />
+                ) : (
+                  <Lock className="size-4" />
+                )}
+                <span className="min-w-0">
+                  {badgeLabels[b]}
+                  <span className="sr-only">{earned.has(b) ? ", earned" : ", locked"}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {progress ? null : <p className="mt-3 text-xs text-muted-foreground">{pending}</p>}
         </section>
       </aside>
     </div>
   );
 }
 
-function rewardText(e: SocialEntry) {
-  const r = (e as SocialEntry & { reward?: number }).reward;
-  return typeof r === "number" && r > 0 ? `${r.toLocaleString()} XP` : "XP reward";
-}
-
 function CompetitionCard({
   entry,
   now,
   busy,
+  reward,
+  participants,
+  entered,
   onOpen,
   onBookmark,
 }: {
   entry: SocialEntry;
   now: number;
   busy: boolean;
+  reward: string;
+  participants: number | null;
+  entered: boolean;
   onOpen: () => void;
   onBookmark: () => void;
 }) {
@@ -327,28 +405,34 @@ function CompetitionCard({
   const Icon = categoryIcon(entry.category);
   return (
     <article className="comp-card grid grid-cols-[auto_minmax(0,1fr)] gap-4 rounded-2xl p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-      <div className={`comp-thumb comp-thumb-${status} grid size-20 place-items-center rounded-xl sm:size-24`}>
+      <div
+        className={`comp-thumb comp-thumb-${status} grid size-20 place-items-center rounded-xl sm:size-24`}
+      >
         <Icon className="size-9" />
       </div>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="min-w-0 break-words text-lg font-bold">{entry.title}</h3>
           <span className={`comp-pill comp-pill-${status}`}>{statusLabel[status]}</span>
+          {entered ? <span className="comp-pill">Entered</span> : null}
         </div>
         <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{entry.body}</p>
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
           <span className="capitalize">{entry.category}</span>
-          <span className="flex items-center gap-1">
-            <Users className="size-3.5" />
-            {entry.comments} entries
-          </span>
+          {participants !== null ? (
+            <span className="flex items-center gap-1">
+              <Users className="size-3.5" />
+              {participants} participants
+            </span>
+          ) : null}
           <span className="flex items-center gap-1">
             <CalendarDays className="size-3.5" />
             {timeLabel(entry, now)}
           </span>
           {entry.startsAt && entry.endsAt ? (
             <span>
-              {new Date(entry.startsAt).toLocaleDateString()} – {new Date(entry.endsAt).toLocaleDateString()}
+              {new Date(entry.startsAt).toLocaleDateString()} –{" "}
+              {new Date(entry.endsAt).toLocaleDateString()}
             </span>
           ) : null}
         </div>
@@ -365,10 +449,14 @@ function CompetitionCard({
           <Bookmark className={entry.bookmarked ? "fill-current text-primary" : ""} />
         </Button>
         <span className="comp-reward rounded-lg px-3 py-1.5 text-xs">
-          Rewards <b className="block text-amber">{rewardText(entry)}</b>
+          Rewards <b className="block text-amber">{reward}</b>
         </span>
         <Button size="sm" className="comp-cta rounded-full" onClick={onOpen}>
-          {status === "live" ? "Participate" : status === "completed" ? "View Result" : "View details"}
+          {status === "completed"
+            ? "View Result"
+            : status === "live" && !entered
+              ? "Participate"
+              : "View details"}
         </Button>
       </div>
     </article>
@@ -380,23 +468,38 @@ function useLeaderboard(userId: string, revision: number, period: "all" | "month
   return useSuspenseQuery({
     queryKey: ["social", userId, revision, "leaderboard", "", 0, "all", period, false],
     queryFn: () =>
-      load({ data: { section: "leaderboard", search: "", page: 0, filter: "all", period, admin: false } }),
+      load({
+        data: { section: "leaderboard", search: "", page: 0, filter: "all", period, admin: false },
+      }),
     staleTime: 30000,
   }).data;
 }
 
-function StatsRow({ xp, level, rank }: { xp: number; level: number; rank: number | null | undefined }) {
+function StatsRow({
+  xp,
+  level,
+  rank,
+  progress,
+}: {
+  xp: number;
+  level: number;
+  rank: number | null | undefined;
+  progress: CompetitionProgress | null;
+}) {
   const items = [
     [Star, "Your XP", xp.toLocaleString()],
     [BarChart3, "Level", String(level)],
-    [Flame, "Streak", "Locked"],
-    [Award, "Badges", "0"],
+    [Flame, "Streak", progress ? `${progress.streak} days` : "—"],
+    [Award, "Badges", progress ? String(progress.badges.length) : "—"],
     [Crown, "Rank (Overall)", rank === undefined ? "…" : rank === null ? "30+" : `#${rank}`],
   ] as const;
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {items.map(([Icon, label, value]) => (
-        <div key={label} className="comp-stat grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl p-3">
+        <div
+          key={label}
+          className="comp-stat grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl p-3"
+        >
           <Icon className="size-7 text-amber" />
           <div className="min-w-0">
             <p className="truncate text-xs text-muted-foreground">{label}</p>
@@ -408,9 +511,23 @@ function StatsRow({ xp, level, rank }: { xp: number; level: number; rank: number
   );
 }
 
-function RankedStats({ userId, revision, xp, level }: { userId: string; revision: number; xp: number; level: number }) {
+function RankedStats({
+  userId,
+  revision,
+  xp,
+  level,
+  progress,
+}: {
+  userId: string;
+  revision: number;
+  xp: number;
+  level: number;
+  progress: CompetitionProgress | null;
+}) {
   const board = useLeaderboard(userId, revision, "all");
-  return <StatsRow xp={xp} level={level} rank={rankOf(board.profiles, userId)} />;
+  return (
+    <StatsRow xp={xp} level={level} rank={rankOf(board.profiles, userId)} progress={progress} />
+  );
 }
 
 function Leaderboard({ userId, revision }: { userId: string; revision: number }) {
@@ -438,7 +555,9 @@ function Leaderboard({ userId, revision }: { userId: string; revision: number })
             key={p.id}
             className={`grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-1.5 ${p.id === userId ? "comp-mission" : ""}`}
           >
-            <span className={`comp-rank comp-rank-${i + 1} grid size-7 place-items-center rounded-full text-xs font-bold`}>
+            <span
+              className={`comp-rank comp-rank-${i + 1} grid size-7 place-items-center rounded-full text-xs font-bold`}
+            >
               {i + 1}
             </span>
             {p.avatarUrl ? (
@@ -458,11 +577,13 @@ function Leaderboard({ userId, revision }: { userId: string; revision: number })
           </li>
         ))}
         {!board.profiles.length ? (
-          <li className="py-4 text-center text-sm text-muted-foreground">No XP earned in this period yet.</li>
+          <li className="py-4 text-center text-sm text-muted-foreground">
+            No XP earned in this period yet.
+          </li>
         ) : null}
       </ol>
       <p className="mt-3 text-xs text-muted-foreground">
-        Your rank: {mine === null ? "outside the top 30" : `#${mine}`} · Wins tracking needs proposal 08.
+        Your rank: {mine === null ? "outside the top 30" : `#${mine}`}
       </p>
     </section>
   );

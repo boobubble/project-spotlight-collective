@@ -57,3 +57,5 @@ use the editor.
 - Apply platform presentation through shared semantic tokens, design-system controls and the social section heading; this keeps existing service and authorization behavior unchanged across all screens.
 
 - Feed support widgets use existing caller-scoped social page functions and auth-revision query keys; unavailable data is never replaced with reference screenshot balances or activity.
+
+- Competition levels, streaks, badges and missions are derived from server records (ledger XP, `social_competition_progress`); an absent contract renders locked states, never client-computed rewards.

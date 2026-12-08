@@ -18,3 +18,10 @@ export const changeSocial = createServerFn({ method: "POST" })
     const { executeSocialAction } = await import("./social.server");
     return executeSocialAction(context.supabase, data);
   });
+export const getCompetitionProgress = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { loadCompetitionProgress } = await import("./social.server");
+    return loadCompetitionProgress(context.supabase);
+  });

@@ -27,6 +27,10 @@ done
 psql "${args[@]}" -f "$root/db/validation/social-regressions.sql"
 psql "${args[@]}" -f "$root/db/validation/workflow-regressions.sql"
 psql "${args[@]}" -f "$root/db/validation/authorization-regressions.sql"
+# Proposal 08 is additive on top of 01: apply, test, then roll back before the 01 rollback check.
+psql "${args[@]}" -f "$root/db/proposals/08-competition-gamification.sql"
+psql "${args[@]}" -f "$root/db/validation/competition-regressions.sql"
+psql "${args[@]}" -f "$root/db/proposals/rollback/08-competition-gamification.rollback.sql"
 # Rollback order check: 05..02 first, then 01, without CASCADE; existing fixture objects must survive.
 # 02 rollback is reviewed separately (known signature defect, see 01-social-platform.changes.md).
 for rollback in 05-global-roles 04-admin-catalog 03-room-management 01-social-platform; do

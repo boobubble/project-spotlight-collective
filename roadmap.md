@@ -133,8 +133,9 @@
 - [ ] Apply proposal 08 — needs owner approval, after a staging-copy check of hosted roles and RLS. Nothing hosted was touched.
 - [x] Review collection corrected (prompt127hub1095): Revision 4 set relabelled in every file, re-run exit 0, checksums refreshed; Revision 3 copies renamed as superseded.
 
-## Snake & Ladder compatibility audit (request7773)
+## Snake & Ladder separate-deployment compatibility audit
 - [x] Verify Yaarzo project configuration, Auth/profile identity and XP contracts from source only; no SQL or hosted changes.
-- [x] Record the user's explicit Snake & Ladder exception; all other games and coins remain excluded.
-- [ ] Inspect the isolated Snake & Ladder schema, Auth and reward settlement — blocked until its source ZIP is uploaded.
-- [ ] Complete exact player mapping, required tables and implementation sequence after source inspection; audit remains read-only.
+- [x] Record Snake & Ladder as the sole game exception; all other games and coins remain excluded.
+- [x] Audit the planned games.yaarzo.com boundary: separate code/routes/assets, origin-scoped sessions, profile visibility and the missing ordinary-player XP settlement contract.
+- [ ] Obtain only the listed game interface details or narrowly scoped source access separately if needed; never merge the game into the main repository.
+- [ ] Complete exact player mapping, required tables and settlement review after game-side evidence; audit remains read-only.

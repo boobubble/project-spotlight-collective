@@ -65,3 +65,5 @@ use the editor.
 - A proposal rollback that drops stored history requires a stored maintenance lock set by its preserve step and a two-way archive comparison before any drop; a session-only lock or a one-way check lets writes between the two steps be lost.
 
 - A proposal row trigger that forbids deleting stored rows gets a statement-level TRUNCATE twin and a test for both; a row trigger alone lets a privileged TRUNCATE remove them.
+
+- Snake & Ladder is a separate deployment at games.yaarzo.com with its own code/routes/assets; share Yaarzo Supabase Auth/profiles/XP through reviewed interfaces, never merge the game into the main app or create duplicate identity/XP systems.

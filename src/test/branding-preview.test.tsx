@@ -5,6 +5,7 @@ vi.mock("@/lib/branding.functions", () => ({ getBrandingAccess: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 import { LogoPreview } from "@/components/branding/branding-settings";
 import { BrandLogo } from "@/components/branding/brand-logo";
+import { DEFAULT_BRAND } from "@/lib/branding";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -42,12 +43,19 @@ describe("local logo preview", () => {
     fireEvent.change(input, { target: { files: [imageFile("wide.png")] } });
     await screen.findByText("wide.png");
     expect(container.querySelectorAll('img[src="blob:first"]')).toHaveLength(3);
-    expect(container.querySelector("article")?.querySelector("img")).toBeNull();
+    expect(container.querySelector("article")?.querySelector("img")).toHaveAttribute(
+      "src",
+      DEFAULT_BRAND.logoUrl,
+    );
     fireEvent.change(input, { target: { files: [imageFile("replacement.png")] } });
     await screen.findByText("replacement.png");
     expect(revoke).toHaveBeenCalledWith("blob:first");
     fireEvent.click(screen.getByRole("button", { name: "Clear preview" }));
-    await waitFor(() => expect(container.querySelectorAll("img")).toHaveLength(0));
+    await waitFor(() => expect(container.querySelectorAll('img[src^="blob:"]')).toHaveLength(0));
+    expect(container.querySelector("article")?.querySelector("img")).toHaveAttribute(
+      "src",
+      DEFAULT_BRAND.logoUrl,
+    );
     expect(revoke).toHaveBeenCalledWith("blob:second");
     unmount();
   });

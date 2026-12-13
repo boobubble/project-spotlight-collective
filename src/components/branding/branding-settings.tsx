@@ -137,7 +137,8 @@ export function LogoPreview() {
           <BrandLogo />
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          Current default Yaarzo mark. The requested glossy logo file has not been supplied.
+          Your supplied glossy Yaarzo logo is the default. Replacement previews stay local until
+          logo storage and settings are separately approved.
         </p>
         <h2 className="mt-7 font-bold">Choose a replacement</h2>
         <label htmlFor="brand-logo-file" className="mt-3 block text-sm text-muted-foreground">

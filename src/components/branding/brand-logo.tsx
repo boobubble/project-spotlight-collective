@@ -25,8 +25,8 @@ export function BrandLogo({
         <img
           src={source}
           alt=""
-          width={180}
-          height={44}
+          width={1954}
+          height={805}
           fetchPriority={priority ? "high" : "auto"}
           onError={() => setFailed(source)}
         />

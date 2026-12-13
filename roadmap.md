@@ -159,6 +159,6 @@
 - [x] Inspect admin role checks/catalog/storage; hosted catalog RPCs absent and only private chat attachment storage exists.
 - [x] Polish existing landing sections with cinematic glass styling and centralize supported brand locations without changing app behavior.
 - [x] Add server-verified administrator-only local logo preview; global saving/restoring remain disabled until separately approved infrastructure exists.
-- [ ] Supply Glossy 3D Yaarzo Logo.webp — missing from the uploaded files.
+- [x] Supplied Glossy 3D Yaarzo Logo.png; shared default uses the uploaded image and the browser-tab icon uses a padded square copy.
 - [ ] Approve branding persistence and logo-only storage — existing chat storage is not a public branding mechanism.
 - [x] Verify logo validation, administrator denial, previews, layouts and regressions: 198 tests pass, changed-file lint clean, automatic build OK, desktop and 693/390/320px browser checks pass. Registered-admin uploads and global save/restore remain blocked; details in yaarzo-premium-branding-report.md.

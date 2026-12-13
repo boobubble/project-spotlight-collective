@@ -49,14 +49,14 @@ describe("local logo preview", () => {
     );
     fireEvent.change(input, { target: { files: [imageFile("replacement.png")] } });
     await screen.findByText("replacement.png");
-    expect(revoke).toHaveBeenCalledWith("blob:first");
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:first"));
     fireEvent.click(screen.getByRole("button", { name: "Clear preview" }));
     await waitFor(() => expect(container.querySelectorAll('img[src^="blob:"]')).toHaveLength(0));
     expect(container.querySelector("article")?.querySelector("img")).toHaveAttribute(
       "src",
       DEFAULT_BRAND.logoUrl,
     );
-    expect(revoke).toHaveBeenCalledWith("blob:second");
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:second"));
     unmount();
   });
   it("retains default branding if the image fails to load", () => {

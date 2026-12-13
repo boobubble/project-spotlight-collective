@@ -705,19 +705,21 @@ export function useYaarzoChat() {
         const result = await leave();
         if (result?.ok === false) {
           setError("Sign-out failed. Please retry.");
-          return;
+          return false;
         }
       } else {
         const { error: logoutError } = await supabase.auth.signOut();
         if (logoutError) {
           setError("Sign-out failed. Please retry.");
-          return;
+          return false;
         }
       }
       setTarget(null);
       await refreshMe();
+      return true;
     } catch {
       setError("Sign-out failed. Please retry.");
+      return false;
     }
   }, [me.kind, leave, refreshMe]);
 

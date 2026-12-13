@@ -1,5 +1,12 @@
 # Roadmap
 
+## Chatrooms-first entry (input2862)
+- [x] Inspect existing provider, routes, account forms and secure logout; preserve server authorization and valid deep links.
+- [x] Add session-verified public entry redirects and reuse existing forms on a public account page; Chatrooms guest menus offer Create account, not Sign In.
+- [x] Clear private queries on logout and replace navigation with the public homepage; preserve guest exit behavior.
+- [x] Final suite: 210 tests pass across 40 files; automatic compilation clean; changed-file lint has 0 errors and 2 existing fast-refresh warnings. Desktop/mobile public account navigation and guest send/reload/delete/exit pass; exact files and limits in yaarzo-chatrooms-entry-report.md.
+- [ ] Live registered login/signup email completion, logout/back/refresh and messaging verification — requires an authorized registered session and inbox access; no accounts or credentials created on the owner's behalf.
+
 ## Authenticated real-time delivery (request5139)
 - [x] Inspect existing V5 Broadcast subscriptions and hosted delivery configuration without changing infrastructure; private policies and enabled trigger confirmed, Postgres Changes publication empty.
 - [x] Implement safe post-acknowledgment private hints and authorized-read delivery evidence with room/DM regression tests; preserve social/admin modules.

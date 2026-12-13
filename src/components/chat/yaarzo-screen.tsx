@@ -359,7 +359,7 @@ function ProfilePanel({
   initialMode,
 }: {
   onClose: () => void;
-  initialMode?: "signin" | "signup" | undefined;
+  initialMode?: "guest" | "signin" | "signup" | undefined;
 }) {
   return (
     <aside className="premium-panel flex h-full w-[300px] max-w-[88vw] shrink-0 flex-col border-l border-border bg-sidebar">
@@ -380,7 +380,7 @@ function ProfilePanel({
         <div className="profile-ring relative mb-4 flex size-20 items-center justify-center overflow-hidden rounded-full border-2 border-highlight/70 bg-highlight/10 shadow-highlight">
           <CircleUser className="size-8 text-highlight" />
         </div>
-        <ProfileAccount initialMode={initialMode} />
+        <ProfileAccount key={initialMode} initialMode={initialMode} />
         <div className="mt-5 grid w-full grid-cols-3 gap-1.5">
           {[
             ["—", "Posts"],
@@ -615,6 +615,15 @@ function YaarzoChatScreen({
   const [navDesktop, setNavDesktop] = useState(true);
   const [membersDesktop, setMembersDesktop] = useState(true);
   const [profile, setProfile] = useState(!!initialAccount);
+  const [profileMode, setProfileMode] = useState<"guest" | "signup">(
+    initialAccount === "signup" ? "signup" : "guest",
+  );
+  useEffect(() => {
+    if (chat.me.kind === "user") {
+      setProfile(false);
+      if (initialAccount) void navigate({ to: "/chatroom", search: {}, replace: true });
+    }
+  }, [chat.me.kind, initialAccount, navigate]);
   const [isDesktop, setIsDesktop] = useState(true);
   const [wide, setWide] = useState(true);
   const layout = useRef<HTMLDivElement>(null);
@@ -715,6 +724,7 @@ function YaarzoChatScreen({
     setMembersOpen(next);
   };
   const openProfile = () => {
+    setProfileMode("guest");
     if (!isDesktop) {
       setLeftOpen(false);
       setMembersOpen(false);
@@ -852,6 +862,7 @@ function YaarzoChatScreen({
                 className="gap-1 px-1"
                 aria-label="Open account"
                 title="Open account"
+                disabled={!chat.meLoaded}
               >
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-xs font-bold text-primary">
                   {chat.me.kind === "none" ? (
@@ -864,9 +875,14 @@ function YaarzoChatScreen({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem onSelect={openProfile}>
+              <DropdownMenuItem
+                onSelect={() => {
+                  openProfile();
+                  if (chat.me.kind !== "user") setProfileMode("signup");
+                }}
+              >
                 <CircleUser />
-                {chat.me.kind === "none" ? "Sign in / Join" : "My account"}
+                {chat.me.kind !== "user" ? "Create account" : "My account"}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => selectNavigationWithChat("My Profile")}>
                 <PenLine />
@@ -883,7 +899,9 @@ function YaarzoChatScreen({
               {chat.me.kind !== "none" ? (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => void chat.signOut()}>Sign out</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void chat.signOut()}>
+                    {chat.me.kind === "user" ? "Logout" : "End guest session"}
+                  </DropdownMenuItem>
                 </>
               ) : null}
             </DropdownMenuContent>
@@ -909,7 +927,7 @@ function YaarzoChatScreen({
           <MembersPanel onClose={() => setMembersDesktop(false)} onOpenDm={openDm} />
         ) : null}
         {showProfileInline && profile ? (
-          <ProfilePanel onClose={() => setProfile(false)} initialMode={initialAccount} />
+          <ProfilePanel onClose={() => setProfile(false)} initialMode={profileMode} />
         ) : null}
       </div>
 
@@ -930,7 +948,7 @@ function YaarzoChatScreen({
             ) : membersOpen ? (
               <MembersPanel onClose={closeDrawers} onOpenDm={openDm} />
             ) : profile ? (
-              <ProfilePanel onClose={closeDrawers} initialMode={initialAccount} />
+              <ProfilePanel onClose={closeDrawers} initialMode={profileMode} />
             ) : null}
           </div>
         </div>

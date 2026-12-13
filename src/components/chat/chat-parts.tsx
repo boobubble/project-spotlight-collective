@@ -4,7 +4,6 @@ import {
   CheckCheck,
   LogOut,
   MessageCircle,
-  MoreHorizontal,
   Paperclip,
   RotateCw,
   Send,
@@ -79,29 +78,18 @@ export function ChatAccountCard({ onOpenProfile }: { onOpenProfile?: (() => void
           <p className="truncate text-[8px] text-muted-foreground">{sub}</p>
         </div>
       </Button>
-      {me.kind === "none" ? (
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onOpenProfile}
-          aria-label="Sign in or join as guest"
-          title="Sign in or join as guest"
-          className="size-8 text-muted-foreground"
-        >
-          <MoreHorizontal />
-        </Button>
-      ) : (
+      {me.kind !== "none" ? (
         <Button
           variant="ghost"
           size="icon"
           onClick={() => void signOut()}
-          aria-label="Sign out"
-          title="Sign out"
+          aria-label={me.kind === "user" ? "Logout" : "End guest session"}
+          title={me.kind === "user" ? "Logout" : "End guest session"}
           className="size-8 text-muted-foreground"
         >
           <LogOut />
         </Button>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -109,8 +97,9 @@ export function ChatAccountCard({ onOpenProfile }: { onOpenProfile?: (() => void
 /* ---------- Profile panel body: sign in, sign up, guest ---------- */
 export function ProfileAccount({
   initialMode = "guest",
-}: { initialMode?: "guest" | "signin" | "signup" | undefined } = {}) {
-  const { me, joinAsGuest, signOut } = useChat();
+  publicAccount = false,
+}: { initialMode?: "guest" | "signin" | "signup" | undefined; publicAccount?: boolean } = {}) {
+  const { me, meLoaded, joinAsGuest, signOut } = useChat();
   const [mode, setMode] = useState<"guest" | "signin" | "signup" | "forgot">(initialMode);
   const [nickname, setNickname] = useState("");
   const [gender, setGender] = useState<"male" | "female" | "other">("other");
@@ -120,7 +109,14 @@ export function ProfileAccount({
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
-  if (me.kind !== "none") {
+  if (meLoaded === false)
+    return (
+      <p role="status" className="text-xs text-muted-foreground">
+        Checking account…
+      </p>
+    );
+
+  if (me.kind === "user" || (me.kind === "guest" && mode !== "signup" && !publicAccount)) {
     return (
       <>
         <h2 className="max-w-full truncate text-sm font-extrabold text-foreground">{me.name}</h2>
@@ -132,7 +128,7 @@ export function ProfileAccount({
           onClick={() => void signOut()}
           className="accent-button mt-4 h-8 w-full text-[10px]"
         >
-          {me.kind === "user" ? "Sign out" : "End guest session"}
+          {me.kind === "user" ? "Logout" : "End guest session"}
         </Button>
       </>
     );
@@ -165,11 +161,14 @@ export function ProfileAccount({
           password,
           options: {
             data: { display_name: displayName || email.split("@")[0] },
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: `${window.location.origin}/chatroom`,
           },
         });
         if (error) setNote(error.message);
-        else if (!data.session) setNote("Check your email to confirm your account, then sign in.");
+        else if (!data.session)
+          setNote(
+            "Check your email to confirm your account. Once confirmed, open Yaarzo from the homepage.",
+          );
       }
     } catch {
       setNote("Unable to connect. Please try again.");
@@ -185,23 +184,25 @@ export function ProfileAccount({
         <BrandLogo />
       </div>
       <h2 className="text-center text-sm font-extrabold text-foreground">Join Yaarzo</h2>
-      <div className="mt-3 grid grid-cols-3 gap-1">
-        {(["guest", "signin", "signup"] as const).map((m) => (
-          <Button
-            key={m}
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              setMode(m);
-              setNote(null);
-            }}
-            data-on={mode === m}
-            className="h-7 rounded-md border border-border px-1 text-[9px] font-bold text-muted-foreground data-[on=true]:bg-secondary data-[on=true]:text-primary"
-          >
-            {m === "guest" ? "Guest" : m === "signin" ? "Sign in" : "Sign up"}
-          </Button>
-        ))}
-      </div>
+      {publicAccount ? (
+        <div className="mt-3 grid grid-cols-2 gap-1">
+          {(["signin", "signup"] as const).map((m) => (
+            <Button
+              key={m}
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setMode(m);
+                setNote(null);
+              }}
+              data-on={mode === m}
+              className="h-7 rounded-md border border-border px-1 text-[9px] font-bold text-muted-foreground data-[on=true]:bg-secondary data-[on=true]:text-primary"
+            >
+              {m === "signin" ? "Sign in" : "Sign up"}
+            </Button>
+          ))}
+        </div>
+      ) : null}
       <div className="mt-3 space-y-2">
         {mode === "guest" ? (
           <>
@@ -309,7 +310,7 @@ export function MembersList({ onOpenDm }: { onOpenDm: (userId: string, name: str
         </h3>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">
           {me.kind === "none"
-            ? "Sign in or join as a guest."
+            ? "Join as a guest from your profile."
             : "Open a chatroom to see who's online."}
         </p>
       </div>
@@ -376,7 +377,9 @@ export function RoomChips({ showDms }: { showDms: boolean }) {
   if (showDms) {
     if (me.kind !== "user")
       return (
-        <span className="text-[10px] text-muted-foreground">Sign in to use direct messages.</span>
+        <span className="text-[10px] text-muted-foreground">
+          A registered account is required for direct messages.
+        </span>
       );
     if (!conversations.length)
       return (
@@ -577,7 +580,7 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
         </div>
         <h2 className="text-base font-extrabold text-foreground">Join the conversation</h2>
         <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
-          Sign in or join as a guest from your profile to read and send messages.
+          Join as a guest from your profile to read and send messages.
         </p>
       </div>
     );
@@ -819,7 +822,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
           aria-label="Message"
           placeholder={
             me.kind === "none"
-              ? "Sign in or join as a guest to chat"
+              ? "Join as a guest to chat"
               : target
                 ? `Message ${target.title}`
                 : "Choose a room"

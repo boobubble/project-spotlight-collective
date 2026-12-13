@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { YaarzoLanding } from "@/components/landing/yaarzo-landing";
+import { PublicEntry } from "@/components/chat/public-entry";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -27,5 +28,13 @@ export const Route = createFileRoute("/")({
       },
     ],
   }),
-  component: YaarzoLanding,
+  component: HomePage,
 });
+
+function HomePage() {
+  return (
+    <PublicEntry>
+      <YaarzoLanding />
+    </PublicEntry>
+  );
+}

@@ -51,7 +51,7 @@ function AccountLink({
   className?: string;
 }) {
   return (
-    <Link to="/chatroom" search={{ account: mode }} className={className}>
+    <Link to="/account" search={{ mode }} className={className}>
       {children}
     </Link>
   );

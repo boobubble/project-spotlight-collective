@@ -247,6 +247,13 @@ export function RoomTools() {
                     onCheckedChange={setPrivateRoom}
                   />
                 </div>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="disappearing-messages">Disappearing messages</Label>
+                  <Switch id="disappearing-messages" checked={false} disabled />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Unavailable until secure room expiry is approved.
+                </p>
               </>
             ) : null}
             {mode === "join" ? (

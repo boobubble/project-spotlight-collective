@@ -37,3 +37,7 @@ Files: `08-competition-gamification.sql`, `rollback/08-competition-gamification.
 Status: **review only**. Never executed against the hosted project. Passes the disposable local fixture (rule tests, real parallel-session tests, rollback and restoration tests). The fixture is not the hosted database: hosted roles, RLS and the real `social_execute` body must be re-checked in a staging copy before approval is acted on.
 
 Apply order: after proposal 01. Rollback order: preserve file first (sets the maintenance lock and archives history), then rollback file. To abandon a preserve, or before preserving again over an older archive, run the release file; it renames archives and never drops them.
+
+## Proposal 09 — chat sprint (request6410, unapplied)
+
+`09-chat-postgres-changes.sql` is an approval-only additive publication proposal; it has not been executed or locally SQL-validated. `09-chat-sprint-review.md` records the current read-only hosted evidence and conflicts: the private 5MiB image bucket already exists, V5 still rejects non-images, and room TTL infrastructure is absent. Existing message/reaction hints and polling stay active until authenticated CDC delivery is verified. Broader attachments and expiry need separately approved secure interfaces; no V5 RPC or storage policy is replaced.

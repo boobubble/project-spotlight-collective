@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chatErrorMessage } from "./chat-errors";
+import { messageSearchInput, searchAuthorizedHistory, SEARCH_PAGE_SIZE } from "./message-search";
 import { acknowledgeMutation } from "./mutation-ack";
 import { attachmentBrowserUrl } from "./attachment-url";
 import {
@@ -362,6 +363,48 @@ export const listChatMessages = createServerFn({ method: "GET" })
     if (!r.ok) return friendly(r);
     return { ok: true, data: await withReactions(r.data ?? [], a.userId) };
   });
+
+export const searchChatMessages = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => messageSearchInput.parse(input))
+  .handler(
+    async ({
+      data,
+    }): Promise<
+      Result<{ messages: ChatMessage[]; nextBeforeSeq: number | null; scanned: number }>
+    > => {
+      const actor = await resolveActor(false);
+      if (actor.kind === "none") return fail(chatErrorMessage("not_signed_in"));
+      try {
+        const result = await searchAuthorizedHistory(
+          async (beforeSeq) => {
+            const page = await rpc<DbMessage[]>("chat_list_messages", {
+              _room_id: data.target.roomId,
+              _conversation_id: data.target.conversationId,
+              _user_id: actor.userId,
+              _guest_id: actor.guestId,
+              _before_seq: beforeSeq,
+              _after_seq: null,
+              _limit: SEARCH_PAGE_SIZE,
+            });
+            if (!page.ok) throw new Error(chatErrorMessage(page.error));
+            return page.data ?? [];
+          },
+          data.query,
+          data.beforeSeq,
+        );
+        return {
+          ok: true,
+          data: {
+            messages: await withReactions(result.rows, actor.userId),
+            nextBeforeSeq: result.nextBeforeSeq,
+            scanned: result.scanned,
+          },
+        };
+      } catch {
+        return fail("Messages could not be searched. Check your access and try again.");
+      }
+    },
+  );
 
 export const listChatMessageUpdates = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) =>

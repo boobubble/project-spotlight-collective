@@ -1,3 +1,4 @@
+import { MessageSearch } from "./message-search";
 import { useEffect, useState } from "react";
 import {
   Bell,
@@ -417,7 +418,9 @@ function EmptyChat({
   openingDm: boolean;
   entryId?: string | undefined;
 }) {
-  const { target, connection, me, realtime } = useChat();
+  const { target, connection, me, realtime, searchScope } = useChat();
+  const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => setSearchOpen(false), [searchScope, active]);
   const isDm = active === "Direct Messages";
   const isChat = active === "Chatrooms" || isDm;
   const iconBtn =
@@ -476,10 +479,12 @@ function EmptyChat({
           <Button
             variant="ghost"
             size="icon"
-            disabled
+            disabled={!isChat || !target || me.kind === "none"}
+            onClick={() => setSearchOpen((value) => !value)}
+            aria-pressed={searchOpen}
             aria-label="Search conversation"
-            title="Search conversation"
-            className="hidden size-8 text-muted-foreground sm:inline-flex"
+            title="Search messages"
+            className="size-8 shrink-0 text-muted-foreground"
           >
             <Search />
           </Button>
@@ -527,7 +532,11 @@ function EmptyChat({
         className={`chat-canvas flex min-h-0 flex-1 overflow-y-auto ${isChat ? "px-2 py-3 sm:px-4" : ""}`}
       >
         {isChat ? (
-          <ChatFeed showDms={isDm} />
+          searchOpen ? (
+            <MessageSearch key={searchScope} onClose={() => setSearchOpen(false)} />
+          ) : (
+            <ChatFeed showDms={isDm} />
+          )
         ) : (
           <CommunityWorkspace
             section={

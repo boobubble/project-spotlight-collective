@@ -26,6 +26,8 @@ import { useChat } from "./chat-context";
 import { MessageActions, ProfileSettings } from "./chat-tools";
 import { MessageAttachment } from "./message-attachment";
 import { useAttachmentQueue } from "@/hooks/use-attachment-queue";
+import { EmojiPicker } from "./emoji-picker";
+import { insertComposerEmoji } from "@/lib/chat/composer-emoji";
 import { DraftImages } from "./draft-images";
 import { useChatAuthState } from "./auth-state";
 import { nextScrollPosition, type ScrollSnapshot } from "@/lib/chat/scroll-anchor";
@@ -627,6 +629,9 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
     useChat();
   const [text, setText] = useState("");
   const textRef = useRef("");
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [emojiError, setEmojiError] = useState<string | null>(null);
   const [available, setAvailable] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const { revision } = useChatAuthState();
@@ -634,6 +639,8 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
   const upload = useServerFn(uploadChatAttachment);
   const discard = useServerFn(discardChatAttachment);
   const targetKey = `${revision}:${me.kind === "none" ? "none" : me.id}:${target?.roomId ?? target?.conversationId ?? "none"}`;
+  const currentTarget = useRef(targetKey);
+  currentTarget.current = targetKey;
   const queue = useAttachmentQueue({
     scope: targetKey,
     upload: async (file) => {
@@ -649,6 +656,8 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
     let cancelled = false;
     setText("");
     textRef.current = "";
+    setEmojiOpen(false);
+    setEmojiError(null);
     setAvailable(false);
     if (me.kind === "user")
       void checkStorage()
@@ -733,6 +742,11 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
           {error}
         </p>
       ) : null}
+      {emojiError ? (
+        <p role="alert" className="mx-auto max-w-4xl text-xs text-alert">
+          {emojiError}
+        </p>
+      ) : null}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -740,6 +754,34 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         }}
         className="mx-auto flex max-w-4xl items-end gap-1.5 rounded-lg border border-border bg-surface-raised p-1.5 shadow-brand focus-within:border-primary/60"
       >
+        <EmojiPicker
+          disabled={disabled}
+          open={emojiOpen}
+          onOpenChange={setEmojiOpen}
+          onSelect={(emoji) => {
+            const input = textarea.current;
+            const next = insertComposerEmoji(
+              textRef.current,
+              emoji,
+              input?.selectionStart ?? textRef.current.length,
+              input?.selectionEnd ?? textRef.current.length,
+            );
+            if (!next.inserted) {
+              setEmojiError("Messages can contain at most 2,000 characters.");
+              return;
+            }
+            setEmojiError(null);
+            textRef.current = next.text;
+            setText(next.text);
+            notifyTyping();
+            const scope = targetKey;
+            requestAnimationFrame(() => {
+              if (currentTarget.current !== scope) return;
+              textarea.current?.focus();
+              textarea.current?.setSelectionRange(next.cursor, next.cursor);
+            });
+          }}
+        />
         <Button
           type="button"
           variant="ghost"
@@ -766,6 +808,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
           onChange={(event) => void selectFiles(event.target.files)}
         />
         <textarea
+          ref={textarea}
           disabled={disabled}
           aria-label="Message"
           placeholder={
@@ -779,6 +822,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
           maxLength={2000}
           value={text}
           onChange={(e) => {
+            setEmojiError(null);
             textRef.current = e.target.value;
             setText(e.target.value);
             notifyTyping();

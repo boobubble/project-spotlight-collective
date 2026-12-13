@@ -49,7 +49,7 @@ use the editor.
 - Keep live-media adapters provider-independent and unavailable until a real authorized transport is supplied; never mint client rewards or simulated connections.
 - Coins are out of scope: no coin action, currency, balance or reward exists in contracts, UI or proposals; XP is the only ledger currency.
 - Keep social workflow helpers client-safe and sort/filter only explicitly labeled loaded-page results; pending service adapters remain the authority for persistence and access.
-- Chat doorbells are batched hints for V5-authorized cursor/ID reads; only observed valid message events reduce polling, because a subscribed socket does not prove hosted trigger delivery.
+- Chat Broadcast and filtered INSERT/UPDATE CDC events are batched hints for V5-authorized cursor/ID reads; only an authorized read returning an observed ID reduces polling, because a subscribed socket does not prove hosted delivery.
 - Keep the personal chat channel identity-scoped and receipts off the message receive loop; room switches must not reconnect the personal channel or block delivery on read acknowledgments.
 - A text send acknowledges the authoritative V5 row without enrichment, and hot chat RPCs may omit display-name lookups; persistence and current access remain verified by existing V5 RPCs, never by profile caching or broadcast content.
 - Publish only persisted message identifiers on an already joined private V5 topic after a current-target send acknowledgment; reduce fallback polling only when the authorized receiver read returns a hinted row, because client hints are not persistence or delivery proof.
@@ -67,3 +67,7 @@ use the editor.
 - A proposal row trigger that forbids deleting stored rows gets a statement-level TRUNCATE twin and a test for both; a row trigger alone lets a privileged TRUNCATE remove them.
 
 - Snake & Ladder is a separate deployment at games.yaarzo.com with its own code/routes/assets; share Yaarzo Supabase Auth/profiles/XP through reviewed interfaces, never merge the game into the main app or create duplicate identity/XP systems.
+
+- Search through bounded V5 pages with continuation and auth/target/query fencing; admin queries bypass current access and blocks.
+- Derive attachment kind from MIME; retain V5 upload limits because bucket settings cannot widen its send contract.
+- Insert emoji at the scoped textarea selection within the message limit; prevent split emoji and cross-target edits.

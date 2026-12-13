@@ -9,6 +9,7 @@ import {
   guestLeave,
   listChatConversations,
   listChatMessages,
+  searchChatMessages,
   listChatMessageUpdates,
   listChatRooms,
   markChatRead,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/chat/chat.functions";
 import { mergeMessages } from "@/lib/chat/merge-messages";
 import { chatDoorbell, isChatDoorbell } from "@/lib/chat/realtime-events";
+import { postgresMessageId } from "@/lib/chat/postgres-wakeup";
 import { publishPersistedHint } from "@/lib/chat/persisted-hint";
 import { useChatAuthState } from "@/components/chat/auth-state";
 import type { UploadedAttachment } from "@/lib/chat/attachments";
@@ -46,6 +48,7 @@ export function useYaarzoChat() {
   const fetchRooms = useServerFn(listChatRooms);
   const fetchConvs = useServerFn(listChatConversations);
   const fetchMessages = useServerFn(listChatMessages);
+  const searchMessages = useServerFn(searchChatMessages);
   const fetchUpdates = useServerFn(listChatMessageUpdates);
   const send = useServerFn(sendChatMessage);
   const beat = useServerFn(chatHeartbeat);
@@ -435,6 +438,22 @@ export function useYaarzoChat() {
       await supabase.realtime.setAuth(data.session.access_token);
       if (cancelled || identity !== identityRequest.current) return;
       channel = supabase.channel(topic, { config: { private: true, broadcast: { self: false } } });
+      // CDC is an additional wake-up until hosted publication/delivery is verified.
+      // Explicit events avoid DELETE feeds, which do not enforce row filters/RLS.
+      const filter = target.roomId
+        ? `room_id=eq.${target.roomId}`
+        : `conversation_id=eq.${target.conversationId}`;
+      for (const event of ["INSERT", "UPDATE"] as const) {
+        channel.on(
+          "postgres_changes",
+          { event, schema: "public", table: "chat_messages", filter },
+          (payload) => {
+            if (cancelled || identity !== identityRequest.current) return;
+            const id = postgresMessageId(payload.eventType, payload.new, target);
+            if (id) wakeRef.current(id, id);
+          },
+        );
+      }
       channel.on("broadcast", { event: "message" }, ({ payload }) => {
         const event = chatDoorbell("message", payload);
         if (!cancelled && identity === identityRequest.current && event) {
@@ -705,6 +724,8 @@ export function useYaarzoChat() {
   return {
     me,
     meLoaded,
+    searchMessages,
+    searchScope: key,
     rooms,
     conversations,
     target,

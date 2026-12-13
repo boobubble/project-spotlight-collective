@@ -139,3 +139,13 @@
 - [x] Audit the planned games.yaarzo.com boundary: separate code/routes/assets, origin-scoped sessions, profile visibility and the missing ordinary-player XP settlement contract.
 - [ ] Obtain only the listed game interface details or narrowly scoped source access separately if needed; never merge the game into the main repository.
 - [ ] Complete exact player mapping, required tables and settlement review after game-side evidence; audit remains read-only.
+
+## Chat performance and feature sprint (request6410)
+- [x] Add scoped INSERT/UPDATE wake-ups without weakening V5 reads, reactions, guests, or fallback; publication remains approval-only and Broadcast hints stay redundant.
+- [x] Audit broader attachments against hosted V5; add safe type-aware rendering without accepting unsupported uploads. Private 5MiB image bucket confirmed present; no Storage changes.
+- [x] Add cursor-aware emoji insertion and session/target/query-fenced V5 history search with bounded scans and older-history continuation.
+- [x] Document approval-only publication, attachment and disappearing-message dependencies in proposal 09; no V5 contracts changed or destructive cleanup enabled.
+- [x] Run regressions and real guest chat/search/emoji checks; 185 tests pass. Real guest send, persisted reload, history search, missing query, deletion exclusion and sign-out verified; mobile has no horizontal overflow. See yaarzo-chat-sprint-report.md.
+- [ ] Enable and benchmark hosted CDC — blocked by separate publication approval and two authorized registered-user sessions; guests have no CDC identity and retain polling.
+- [ ] Enable 50MB video/audio/document sends — blocked by the unchanged image-only V5 contract and separately approved secure association/storage changes.
+- [ ] Enable room disappearing timers — blocked by missing expiry/read/setting interfaces and separate infrastructure approval; current control is honestly unavailable.

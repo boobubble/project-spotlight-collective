@@ -49,3 +49,28 @@ export function imageSignatureMatches(bytes: Uint8Array, mime: string): boolean 
     return starts([71, 73, 70, 56, 55, 97]) || starts([71, 73, 70, 56, 57, 97]);
   return false;
 }
+
+// Rendering derives kind from persisted MIME, not a new database column.
+export function attachmentKind(mime: string): "image" | "video" | "audio" | "file" {
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("video/")) return "video";
+  if (mime.startsWith("audio/")) return "audio";
+  return "file";
+}
+export function attachmentLabel(mime: string): string {
+  const labels: Record<string, string> = {
+    "image/png": "PNG image",
+    "image/jpeg": "JPEG image",
+    "image/webp": "WebP image",
+    "image/gif": "GIF image",
+    "video/mp4": "MP4 video",
+    "video/webm": "WebM video",
+    "video/quicktime": "MOV video",
+    "audio/mpeg": "MP3 audio",
+    "audio/ogg": "OGG audio",
+    "audio/wav": "WAV audio",
+    "application/pdf": "PDF document",
+    "application/zip": "ZIP archive",
+  };
+  return labels[mime] ?? "File attachment";
+}

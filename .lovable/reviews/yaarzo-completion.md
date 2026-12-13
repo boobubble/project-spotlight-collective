@@ -1,5 +1,11 @@
 # Yaarzo restoration and Chat V5 — completion report
 
+## Chat sprint — 2026-12-13 (request6410)
+- Added filtered INSERT/UPDATE CDC wake-ups while keeping existing Broadcast/reaction hints, personal channels, guests, authorization, history reconciliation and adaptive polling. Publication is currently empty; proposal 09 is review-only and unapplied, not a hosted latency improvement claim.
+- Cursor-aware emoji insertion and selection replacement respect 2,000 characters. Search uses verified user/guest V5 pages, 320ms debounce, auth/target/query fencing, literal matching, deleted-body exclusion, bounded 500-row scans and older-history continuation.
+- Type-aware private attachment rendering derives MIME kind; image upload allowlist and 5MiB V5 limit remain unchanged. The private bucket exists. Room TTL is absent and unavailable; no insecure direct search, hard-delete expiry or Storage policy was added.
+- 185 tests pass; real guest send/reload/search/missing-query/delete/search-exclusion/sign-out verified at 949×551 and mobile 390×844, with no runtime errors or horizontal overflow. No authenticated hosted CDC or real non-image upload claimed. See yaarzo-chat-sprint-report.md.
+
 ## Current Feed reference + security review — 2026-12-06 (task6287)
 - Three-column Feed, 70px top navigation, compact 112px welcome, composer/filter bands, right-side caller-scoped social widgets and mobile expandable highlights implemented. Existing mutation and authorization handlers preserved. Games/wallet still excluded; no reference balances or fake activity introduced.
 - 127 tests pass; changed-source lint zero errors/warnings; automatic build OK. Full lint remains 1,705 generated integration formatting errors plus eight warnings.

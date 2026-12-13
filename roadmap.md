@@ -174,3 +174,11 @@
 - [x] Compact shared header, remove duplicate chat navigation toggle, and let messages/composer fill the flexible parent.
 - [x] Mobile/tablet overlays reserve no sidebar width; viewport height and safe-area insets protect the composer.
 - [x] All eight requested widths and all sidebar states pass; real guest send/reload, wrapping, full-width history, own deletion, sign-out and reduced-height composer checked. 198 tests pass; build and changed-file lint clean. Full-project lint remains blocked by unrelated existing violations (including generated files); physical mobile keyboard and registered-user actions remain unverified.
+
+## Social login provider management (task9511)
+- [x] Read actual external Supabase Auth provider flags; all four disabled at inspection.
+- [x] Add admin-only Settings → Authentication → Social Login Providers, callback copying, setup guidance and real status rechecks.
+- [x] Integrate real enabled flags and rechecked OAuth initiation into existing login/signup, retaining existing identities and Chatrooms-first routing.
+- [x] Verify 220 tests across 43 files, compilation, changed-file lint (zero errors; one existing warning), desktop/mobile account/admin-denial and guest-account browser checks.
+- [ ] In-app credential saving/enable-disable and configuration audit — requires an approved secure Supabase management connection; no production secrets or configuration changes authorized.
+- [ ] Verify actual provider credentials, OAuth callbacks and returning-user linking — needs external provider-console configuration and authorized accounts.

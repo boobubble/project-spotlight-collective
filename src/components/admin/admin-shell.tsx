@@ -140,6 +140,12 @@ const adminNavigation: NavGroup[] = [
       { label: "Backup", slug: "backup", icon: FileText, accent: "text-muted-foreground" },
       { label: "Activity Logs", slug: "activity-logs", icon: Activity, accent: "text-cyan" },
       { label: "Settings", slug: "settings", icon: Settings, accent: "text-primary" },
+      {
+        label: "Authentication / Social Login",
+        slug: "social-login",
+        icon: ShieldCheck,
+        accent: "text-primary",
+      },
     ],
   },
 ];

@@ -19,6 +19,7 @@ vi.mock("@/lib/chat/chat.functions", () => ({ saveChatProfile: vi.fn() }));
 vi.mock("@/components/chat/room-manager", () => ({ RoomManager: () => null }));
 vi.mock("@/components/social/admin-catalog", () => ({ AdminCatalog: () => null }));
 vi.mock("@/lib/branding.functions", () => ({ getBrandingAccess: vi.fn() }));
+vi.mock("@/lib/social-login.functions", () => ({ getAdminSocialLogin: vi.fn() }));
 import { AdminWorkbench } from "@/components/social/admin-workspace";
 
 function open() {

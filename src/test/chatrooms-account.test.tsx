@@ -24,6 +24,14 @@ vi.mock("@/components/chat/chat-tools", () => ({
 }));
 vi.mock("@/components/branding/brand-logo", () => ({ BrandLogo: () => <span>Yaarzo</span> }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/social-login.functions", () => ({
+  getSocialLoginAvailability: vi.fn(async () => ({
+    checked: true,
+    providers: [],
+    callbackUrl: null,
+  })),
+  checkSocialLoginInitiation: vi.fn(),
+}));
 vi.mock("@/lib/chat/chat.functions", () => ({
   discardChatAttachment: vi.fn(),
   getChatAttachmentAvailability: vi.fn(),

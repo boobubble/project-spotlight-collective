@@ -1,0 +1,3 @@
+# Social login configuration
+- Social login availability comes from Supabase Auth settings with an initiation-time recheck; only explicit enabled booleans permit login, never local settings.
+- Provider administration verifies caller-scoped platform-admin access and returns allowlisted non-secret DTOs; absent approved management transport means configuration stays dashboard-managed, not stored in app tables.

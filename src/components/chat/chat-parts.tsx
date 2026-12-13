@@ -1,4 +1,5 @@
 import { BrandLogo } from "@/components/branding/brand-logo";
+import { SocialLoginButtons } from "./social-login-buttons";
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   CheckCheck,
@@ -277,6 +278,7 @@ export function ProfileAccount({
               ? "Send reset link"
               : "Create account"}
       </Button>
+      {mode === "signin" || mode === "signup" ? <SocialLoginButtons /> : null}
       {mode === "signin" ? (
         <Button
           type="button"

@@ -1,4 +1,5 @@
 import { BrandingSettings } from "@/components/branding/branding-settings";
+import { SocialLoginSettings } from "@/components/admin/social-login-settings";
 import { Suspense, useRef, useState } from "react";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -51,6 +52,18 @@ const socialSections = new Set([
 export function AdminWorkbench({ section, title }: { section: string; title?: string }) {
   const identity = useSocialIdentity();
   if (section === "branding") return <BrandingSettings />;
+  if (section === "social-login") return <SocialLoginSettings />;
+  if (section === "settings")
+    return (
+      <div className="space-y-5">
+        <Button asChild variant="outline">
+          <Link to="/admin/$section" params={{ section: "social-login" }}>
+            Authentication → Social Login Providers
+          </Link>
+        </Button>
+        <CommunityWorkspace section={section} admin />
+      </div>
+    );
   if (catalogSections.some((catalog) => catalog === section))
     return (
       <AdminCatalog

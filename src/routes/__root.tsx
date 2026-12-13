@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
@@ -13,6 +14,9 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ChatAuthState } from "@/components/chat/auth-state";
+import { ThemeProvider } from "@/components/theme/theme-provider";
+import { getThemeBootstrap } from "@/lib/themes.functions";
+import { resolveTheme, themeArea } from "@/lib/themes";
 
 function NotFoundComponent() {
   return (
@@ -75,6 +79,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  loader: () => getThemeBootstrap(),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -108,8 +113,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const initial = Route.useLoaderData();
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  const area = themeArea(path);
+  const theme = resolveTheme(
+    initial?.personal[area] ?? (area === "application" ? initial?.personal.public : null),
+    initial?.defaults[area],
+  );
   return (
-    <html lang="en" className="dark theme-neon">
+    <html lang="en" className={`${theme} theme-neon`} style={{ colorScheme: theme }}>
       <head>
         <HeadContent />
       </head>
@@ -123,12 +135,15 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const initial = Route.useLoaderData();
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <ChatAuthState>
-        <Outlet />
+        <ThemeProvider initial={initial}>
+          <Outlet />
+        </ThemeProvider>
       </ChatAuthState>
     </QueryClientProvider>
   );

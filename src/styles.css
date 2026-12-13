@@ -2663,3 +2663,74 @@ a {
     padding: 6px;
   }
 }
+
+/* Intentional premium light palette. No inversion; existing semantic surfaces inherit it. */
+html.light {
+  color-scheme: light;
+  --background: oklch(0.976 0.008 285);
+  --foreground: oklch(0.24 0.035 280);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.035 280);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.24 0.035 280);
+  --primary: oklch(0.48 0.22 292);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.94 0.02 285);
+  --secondary-foreground: oklch(0.3 0.04 280);
+  --muted: oklch(0.945 0.013 285);
+  --muted-foreground: oklch(0.45 0.04 280);
+  --accent: oklch(0.93 0.04 300);
+  --accent-foreground: oklch(0.35 0.12 292);
+  --border: oklch(0.84 0.025 285);
+  --input: oklch(0.84 0.025 285);
+  --ring: oklch(0.5 0.22 292);
+  --destructive: oklch(0.52 0.22 25);
+  --sidebar: oklch(0.99 0.006 285);
+  --sidebar-foreground: oklch(0.28 0.03 280);
+  --sidebar-primary: oklch(0.48 0.22 292);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.935 0.032 292);
+  --sidebar-accent-foreground: oklch(0.35 0.1 292);
+  --sidebar-border: oklch(0.85 0.02 285);
+  --sidebar-ring: oklch(0.5 0.22 292);
+  --surface-raised: oklch(0.955 0.016 285);
+  --overlay: oklch(0.2 0.03 280 / 40%);
+  --highlight: oklch(0.48 0.22 335);
+  --cyan: oklch(0.43 0.1 225);
+  --success: oklch(0.44 0.13 158);
+  --amber: oklch(0.46 0.11 70);
+  --alert: oklch(0.5 0.23 350);
+  --button-start: oklch(0.5 0.24 335);
+  --button-end: oklch(0.46 0.23 290);
+  --panel-sheen: oklch(0.65 0.16 292 / 3%);
+  --canvas-glow: oklch(0.65 0.16 292 / 5%);
+  --panel-depth: oklch(0.4 0.04 285 / 8%);
+}
+html.light .yaarzo-landing {
+  --lp-background: oklch(0.976 0.008 285);
+  --lp-base: oklch(0.96 0.012 285);
+  --lp-surface: oklch(1 0 0);
+  --lp-card: oklch(0.99 0.006 285);
+  --lp-text: oklch(0.24 0.035 280);
+  --lp-secondary: oklch(0.4 0.035 280);
+  --lp-muted: oklch(0.46 0.04 280);
+  --lp-rose: oklch(0.48 0.2 5);
+  --lp-violet: oklch(0.48 0.22 292);
+  --lp-cyan: oklch(0.43 0.1 225);
+  --lp-amber: oklch(0.46 0.11 70);
+  --lp-green: oklch(0.44 0.13 163);
+  --lp-border: oklch(0.83 0.025 285);
+  --lp-glass-shadow: 0 14px 40px oklch(0.4 0.04 285 / 8%);
+}
+html.light .yaarzo-landing .lp-primary {
+  color: white;
+}
+html.light .yaarzo-landing .lp-gradient-text {
+  text-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.light *,
+  html.dark * {
+    scroll-behavior: auto;
+  }
+}

@@ -1,4 +1,5 @@
 import { BrandLogo } from "@/components/branding/brand-logo";
+import { ThemeIcon } from "@/components/theme/theme-provider";
 import { MessageSearch } from "./message-search";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -13,7 +14,6 @@ import {
   PanelLeft,
   MessageCircle,
   MoreHorizontal,
-  Palette,
   Paperclip,
   PenLine,
   Radio,
@@ -38,13 +38,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ChatProvider, useChat } from "@/components/chat/chat-context";
 import {
   ChatAccountCard,
@@ -71,52 +64,6 @@ type NavItem = {
   badge?: string;
   tone?: "violet" | "pink" | "cyan" | "amber" | "green";
 };
-
-type YaarzoTheme = "glass" | "cyber" | "neon" | "black";
-const themeLabels: Record<YaarzoTheme, string> = {
-  glass: "Midnight Violet",
-  cyber: "Electric Blue",
-  neon: "Neon Magenta",
-  black: "Deep Black",
-};
-
-function ThemePicker({
-  value,
-  onChange,
-  compact = false,
-}: {
-  value: YaarzoTheme;
-  onChange: (theme: YaarzoTheme) => void;
-  compact?: boolean;
-}) {
-  return (
-    <div className={compact ? "w-9" : "w-full"}>
-      <Select value={value} onValueChange={(next) => onChange(next as YaarzoTheme)}>
-        <SelectTrigger
-          aria-label="Choose visual theme"
-          className={`${compact ? "w-9 px-2 [&>span]:hidden [&>svg:last-child]:hidden" : "w-full"} theme-trigger h-8 border-border bg-secondary/70 text-[9px] shadow-brand`}
-        >
-          <Palette className="size-3.5 shrink-0 text-highlight" />
-          <SelectValue />
-          {!compact ? (
-            <span className="ml-auto flex items-center gap-0.5" aria-hidden="true">
-              <i className="size-1.5 rounded-full bg-highlight" />
-              <i className="size-1.5 rounded-full bg-cyan" />
-              <i className="size-1.5 rounded-full bg-amber" />
-            </span>
-          ) : null}
-        </SelectTrigger>
-        <SelectContent>
-          {Object.entries(themeLabels).map(([theme, label]) => (
-            <SelectItem key={theme} value={theme}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
 
 const primaryNavigation: NavItem[] = [
   { label: "Home", icon: Home, tone: "cyan" },
@@ -233,8 +180,6 @@ function LeftSidebar({
   onSelect,
   mobile,
   onClose,
-  theme,
-  onThemeChange,
   onOpenProfile,
   onCreatePost,
 }: {
@@ -243,8 +188,6 @@ function LeftSidebar({
   onSelect: (label: string) => void;
   mobile?: boolean;
   onClose?: () => void;
-  theme: YaarzoTheme;
-  onThemeChange: (theme: YaarzoTheme) => void;
   onOpenProfile?: () => void;
 }) {
   const { me } = useChat();
@@ -308,9 +251,6 @@ function LeftSidebar({
           <Settings />
           Settings & account
         </Button>
-        <div className="flex items-center gap-1.5">
-          <ThemePicker value={theme} onChange={onThemeChange} />
-        </div>
         {feed ? (
           <Button onClick={onCreatePost} className="h-11 w-full">
             <Plus />
@@ -663,39 +603,6 @@ function YaarzoChatScreen({
       wideQuery.removeEventListener("change", sync);
     };
   }, []);
-  const [theme, setTheme] = useState<YaarzoTheme>("neon");
-
-  useEffect(() => {
-    const savedTheme = window.localStorage.getItem("yaarzo-theme");
-    if (
-      savedTheme === "glass" ||
-      savedTheme === "cyber" ||
-      savedTheme === "neon" ||
-      savedTheme === "black"
-    )
-      setTheme(savedTheme);
-    window.localStorage.setItem("yaarzo-appearance", "dark");
-  }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.remove(
-      "light",
-      "dark",
-      "theme-glass",
-      "theme-cyber",
-      "theme-neon",
-      "theme-black",
-    );
-    root.classList.add("dark", `theme-${theme}`);
-    root.style.colorScheme = "dark";
-  }, [theme]);
-
-  const changeTheme = (nextTheme: YaarzoTheme) => {
-    setTheme(nextTheme);
-    window.localStorage.setItem("yaarzo-theme", nextTheme);
-  };
-
   const closeDrawers = () => {
     setLeftOpen(false);
     setMembersOpen(false);
@@ -800,8 +707,6 @@ function YaarzoChatScreen({
   const sidebarProps = {
     active,
     onSelect: selectNavigationWithChat,
-    theme,
-    onThemeChange: changeTheme,
     onOpenProfile: openProfile,
     onCreatePost: () => setComposeRequest((value) => value + 1),
   };
@@ -809,7 +714,7 @@ function YaarzoChatScreen({
   return (
     <div
       ref={layout}
-      className={`${!initialSection ? "chatroom-layout" : ""} dark theme-${theme} flex h-dvh flex-col overflow-hidden bg-background text-foreground transition-colors duration-200`}
+      className={`${!initialSection ? "chatroom-layout" : ""} flex h-dvh flex-col overflow-hidden bg-background text-foreground transition-colors duration-200`}
     >
       <header
         className={`${active !== "Chatrooms" && active !== "Direct Messages" ? "feed-topbar" : ""} platform-topbar grid h-[70px] shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border px-4 sm:flex sm:justify-between sm:px-6`}
@@ -837,6 +742,7 @@ function YaarzoChatScreen({
           />
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          <ThemeIcon />
           <Button
             variant="ghost"
             size="icon"

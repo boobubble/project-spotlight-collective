@@ -182,3 +182,11 @@
 - [x] Verify 220 tests across 43 files, compilation, changed-file lint (zero errors; one existing warning), desktop/mobile account/admin-denial and guest-account browser checks.
 - [ ] In-app credential saving/enable-disable and configuration audit — requires an approved secure Supabase management connection; no production secrets or configuration changes authorized.
 - [ ] Verify actual provider credentials, OAuth callbacks and returning-user linking — needs external provider-console configuration and authorized accounts.
+
+## Icon themes and admin defaults (request3658)
+- [x] Replace old theme selectors with one Sun/Moon icon in each main landing/application header; central light/dark palette covers social pages, Chatrooms and account screens.
+- [x] Add Settings → Appearance → Theme Settings, secured saves into existing social_configuration; no schema, RLS or secrets changes.
+- [x] Persist visitor/guest preference in non-secret cookies and registered application preference in existing social_preferences; preserve independent registered/public selections and merge unrelated settings safely.
+- [x] Server-render public preference/default and defer registered content until its scoped preference resolves; preserve chat dimensions, drawers and logo.
+- [x] Browser checks at 1280/390/320 verify one icon, both modes, refresh, guest navigation, no old selector/overflow/page errors and signed-out admin denial. 237 tests / 48 files passed; compilation clean, changed-file lint zero errors.
+- [ ] Live administrator save and registered-account cross-device checks — require an authorized external Supabase session; no live records were changed for testing.

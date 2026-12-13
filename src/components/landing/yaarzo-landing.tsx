@@ -1,4 +1,5 @@
 import { BrandLogo } from "@/components/branding/brand-logo";
+import { ThemeIcon } from "@/components/theme/theme-provider";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -162,6 +163,7 @@ export function YaarzoLanding() {
             ))}
           </nav>
           <div className="lp-nav-actions">
+            <ThemeIcon />
             <AccountLink mode="signin" className="lp-button lp-ghost lp-signin">
               Sign In
             </AccountLink>

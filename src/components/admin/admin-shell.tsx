@@ -141,6 +141,12 @@ const adminNavigation: NavGroup[] = [
       { label: "Activity Logs", slug: "activity-logs", icon: Activity, accent: "text-cyan" },
       { label: "Settings", slug: "settings", icon: Settings, accent: "text-primary" },
       {
+        label: "Appearance / Theme Settings",
+        slug: "theme-settings",
+        icon: Palette,
+        accent: "text-primary",
+      },
+      {
         label: "Authentication / Social Login",
         slug: "social-login",
         icon: ShieldCheck,
@@ -265,7 +271,7 @@ export function AdminShell() {
   }, [mobileOpen]);
 
   return (
-    <div className="admin-root dark min-h-screen bg-background text-foreground">
+    <div className="admin-root min-h-screen bg-background text-foreground">
       <aside
         className={cn(
           "premium-panel fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex",

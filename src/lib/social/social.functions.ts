@@ -15,6 +15,11 @@ export const changeSocial = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => actionSchema.parse(d))
   .handler(async ({ context, data }) => {
     setResponseHeader("Cache-Control", "private, no-store");
+    if (data.action === "preferences") {
+      const { mergeVerifiedUserPreferences } = await import("../themes.server");
+      await mergeVerifiedUserPreferences(context.supabase, context.userId, data.preferences ?? {});
+      return { ok: true as const, data: { id: null, saved: true as const }, backgroundSaved: null };
+    }
     const { executeSocialAction } = await import("./social.server");
     return executeSocialAction(context.supabase, data);
   });

@@ -1,6 +1,6 @@
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { MessageSearch } from "./message-search";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   Compass,
@@ -429,9 +429,9 @@ function EmptyChat({
   const iconBtn =
     "size-8 text-muted-foreground data-[on=true]:bg-secondary data-[on=true]:text-primary";
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header
-        className={`${!isChat ? "feed-subheader" : ""} premium-panel grid h-[60px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card/80 px-2.5 lg:h-[68px] lg:px-3.5`}
+        className={`${!isChat ? "feed-subheader" : "chat-room-toolbar"} premium-panel grid h-[60px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card/80 px-2.5 lg:h-[68px] lg:px-3.5`}
       >
         <Button
           variant="ghost"
@@ -440,7 +440,7 @@ function EmptyChat({
           data-on={controls.navOpen}
           aria-label="Toggle navigation"
           title="Toggle navigation"
-          className={iconBtn}
+          className={`${iconBtn} ${isChat ? "chat-secondary-nav" : ""}`}
         >
           <PanelLeft />
         </Button>
@@ -471,7 +471,7 @@ function EmptyChat({
               : "Yaarzo social space"}
           </p>
         </div>
-        <div className="flex items-center gap-0.5">
+        <div className="chat-room-actions flex items-center gap-0.5">
           {isChat ? (
             <>
               <RoomTools />
@@ -552,7 +552,7 @@ function EmptyChat({
       </main>
 
       {isChat ? (
-        <footer className="premium-panel shrink-0 border-t border-border bg-card/90 p-2.5">
+        <footer className="chat-composer-footer premium-panel shrink-0 border-t border-border bg-card/90 p-2.5">
           <ChatComposer enabled={!openingDm && isChat && (!isDm || !!target?.conversationId)} />
         </footer>
       ) : null}
@@ -617,9 +617,26 @@ function YaarzoChatScreen({
   const [profile, setProfile] = useState(!!initialAccount);
   const [isDesktop, setIsDesktop] = useState(true);
   const [wide, setWide] = useState(true);
+  const layout = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const desktopQuery = window.matchMedia("(min-width: 768px)");
+    if (initialSection) return;
+    const viewport = window.visualViewport;
+    const sync = () => {
+      const height = viewport && viewport.scale === 1 ? viewport.height : window.innerHeight;
+      layout.current?.style.setProperty("--chat-viewport-height", `${height}px`);
+    };
+    sync();
+    viewport?.addEventListener("resize", sync);
+    window.addEventListener("resize", sync);
+    return () => {
+      viewport?.removeEventListener("resize", sync);
+      window.removeEventListener("resize", sync);
+    };
+  }, [initialSection]);
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
     const wideQuery = window.matchMedia("(min-width: 1280px)");
     const sync = () => {
       setIsDesktop(desktopQuery.matches);
@@ -781,7 +798,8 @@ function YaarzoChatScreen({
 
   return (
     <div
-      className={`dark theme-${theme} h-dvh overflow-hidden bg-background text-foreground transition-colors duration-200`}
+      ref={layout}
+      className={`${!initialSection ? "chatroom-layout" : ""} dark theme-${theme} flex h-dvh flex-col overflow-hidden bg-background text-foreground transition-colors duration-200`}
     >
       <header
         className={`${active !== "Chatrooms" && active !== "Direct Messages" ? "feed-topbar" : ""} platform-topbar grid h-[70px] shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border px-4 sm:flex sm:justify-between sm:px-6`}
@@ -872,12 +890,12 @@ function YaarzoChatScreen({
           </DropdownMenu>
         </div>
       </header>
-      <div className="flex h-[calc(100%-70px)]">
+      <div className="chat-layout-body flex min-h-0 min-w-0 flex-1">
         {showNavInline ? (
           <LeftSidebar {...sidebarProps} mobile onClose={() => setNavDesktop(false)} />
         ) : null}
 
-        <section className="flex min-w-0 flex-1 flex-col bg-background">
+        <section className="chat-main-column flex min-h-0 min-w-0 flex-1 flex-col bg-background">
           <EmptyChat
             active={active}
             controls={controls}

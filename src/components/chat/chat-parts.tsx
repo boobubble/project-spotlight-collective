@@ -444,7 +444,7 @@ const MessageRow = memo(function MessageRow({
     >
       <Avatar name={m.senderName} guest={!!m.senderGuestId} />
       <div className="min-w-0">
-        <div className="flex items-baseline gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
           <span className="truncate text-[11px] font-extrabold text-foreground">
             {m.senderName}
           </span>
@@ -463,7 +463,7 @@ const MessageRow = memo(function MessageRow({
           </blockquote>
         ) : null}
         <p
-          className={`whitespace-pre-wrap break-words text-[12px] leading-5 ${m.deletedAt ? "italic text-muted-foreground" : "text-foreground"}`}
+          className={`whitespace-pre-wrap [overflow-wrap:anywhere] text-[12px] leading-5 ${m.deletedAt ? "italic text-muted-foreground" : "text-foreground"}`}
         >
           {m.deletedAt ? "Message removed" : m.body}
         </p>
@@ -598,7 +598,7 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
     );
   }
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-0.5" aria-label="Messages" role="log">
+    <div className="w-full min-w-0 space-y-0.5" aria-label="Messages" role="log">
       {hasOlder ? (
         <Button
           variant="ghost"
@@ -704,7 +704,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         clear={queue.clear}
       />
       {queue.error ? (
-        <p role="alert" className="mx-auto mb-1 max-w-4xl text-xs text-alert">
+        <p role="alert" className="mx-auto mb-1 w-full min-w-0 text-xs text-alert">
           {queue.error}
           <Button
             type="button"
@@ -720,7 +720,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         </p>
       ) : null}
       {reply ? (
-        <div className="mx-auto mb-1 flex max-w-4xl items-center gap-2 border-l-2 border-primary px-2">
+        <div className="mx-auto mb-1 flex w-full min-w-0 items-center gap-2 border-l-2 border-primary px-2">
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             Reply to {reply.senderName}: {reply.body}
           </span>
@@ -736,20 +736,20 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         </div>
       ) : null}
       {typing ? (
-        <p role="status" className="mx-auto mb-1 max-w-4xl text-[10px] text-muted-foreground">
+        <p role="status" className="mx-auto mb-1 w-full min-w-0 text-[10px] text-muted-foreground">
           Someone is typing…
         </p>
       ) : null}
       {error ? (
         <p
           role="alert"
-          className="mx-auto mb-1.5 max-w-4xl px-1 text-[10px] font-semibold text-alert"
+          className="mx-auto mb-1.5 w-full min-w-0 px-1 text-[10px] font-semibold text-alert"
         >
           {error}
         </p>
       ) : null}
       {emojiError ? (
-        <p role="alert" className="mx-auto max-w-4xl text-xs text-alert">
+        <p role="alert" className="mx-auto w-full min-w-0 text-xs text-alert">
           {emojiError}
         </p>
       ) : null}
@@ -758,7 +758,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
           e.preventDefault();
           submit();
         }}
-        className="mx-auto flex max-w-4xl items-end gap-1.5 rounded-lg border border-border bg-surface-raised p-1.5 shadow-brand focus-within:border-primary/60"
+        className="chat-message-form flex w-full min-w-0 items-end gap-1.5 rounded-lg border border-border bg-surface-raised p-1.5 shadow-brand focus-within:border-primary/60"
       >
         <EmojiPicker
           disabled={disabled}
@@ -839,7 +839,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
               submit();
             }
           }}
-          className="max-h-28 min-h-9 flex-1 resize-none bg-transparent px-1 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+          className="max-h-28 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed sm:text-sm"
         />
         <Button
           type="submit"

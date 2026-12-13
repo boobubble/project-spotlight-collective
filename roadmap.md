@@ -162,3 +162,8 @@
 - [x] Supplied Glossy 3D Yaarzo Logo.png; shared default uses the uploaded image and the browser-tab icon uses a padded square copy.
 - [ ] Approve branding persistence and logo-only storage — existing chat storage is not a public branding mechanism.
 - [x] Verify logo validation, administrator denial, previews, layouts and regressions: 198 tests pass, changed-file lint clean, automatic build OK, desktop and 693/390/320px browser checks pass. Registered-admin uploads and global save/restore remain blocked; details in yaarzo-premium-branding-report.md.
+
+## Chatroom full-width mobile layout (context5404)
+- [x] Compact shared header, remove duplicate chat navigation toggle, and let messages/composer fill the flexible parent.
+- [x] Mobile/tablet overlays reserve no sidebar width; viewport height and safe-area insets protect the composer.
+- [x] All eight requested widths and all sidebar states pass; real guest send/reload, wrapping, full-width history, own deletion, sign-out and reduced-height composer checked. 198 tests pass; build and changed-file lint clean. Full-project lint remains blocked by unrelated existing violations (including generated files); physical mobile keyboard and registered-user actions remain unverified.

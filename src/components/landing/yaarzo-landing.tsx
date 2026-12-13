@@ -164,6 +164,9 @@ export function YaarzoLanding() {
           </nav>
           <div className="lp-nav-actions">
             <ThemeIcon />
+            <Link to="/chatroom" search={{}} className="lp-button lp-ghost lp-guest">
+              Continue as Guest
+            </Link>
             <AccountLink mode="signin" className="lp-button lp-ghost lp-signin">
               Sign In
             </AccountLink>
@@ -235,7 +238,7 @@ export function YaarzoLanding() {
               <div className="lp-actions">
                 <Link to="/chatroom" search={{}} className="lp-button lp-primary lp-large">
                   <MessageCircle size={17} />
-                  Start Chatting
+                  Continue as Guest
                   <ArrowRight size={16} />
                 </Link>
                 <a href="#chatrooms" className="lp-button lp-ghost lp-large">

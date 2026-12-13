@@ -9,7 +9,7 @@ import {
   safeInternalLink,
 } from "@/lib/social/contracts";
 import { createOperationFence } from "@/lib/chat/operation-fence";
-import { nextScrollPosition } from "@/lib/chat/scroll-anchor";
+import { nextScrollPosition, resizedScrollPosition } from "@/lib/chat/scroll-anchor";
 const requestId = "10000000-0000-4000-8000-000000000001";
 const targetUserId = "10000000-0000-4000-8000-000000000002";
 describe("social integrity contracts", () => {
@@ -73,6 +73,22 @@ describe("social integrity contracts", () => {
     expect(rankScore(8, 2, 1)).toBeGreaterThan(rankScore(8, 2, 24)));
 });
 describe("asynchronous chat boundaries", () => {
+  it("keeps older-message readers at their position when the keyboard resizes history", () => {
+    expect(
+      resizedScrollPosition(
+        { firstId: "a", lastId: "d", height: 1000, top: 200, nearBottom: false },
+        1000,
+      ),
+    ).toBe(200);
+  });
+  it("keeps bottom-following readers at the bottom when the keyboard resizes history", () => {
+    expect(
+      resizedScrollPosition(
+        { firstId: "a", lastId: "d", height: 1000, top: 600, nearBottom: true },
+        1000,
+      ),
+    ).toBe(1000);
+  });
   it("invalidates previous-account completions including repeated identities", () => {
     const fence = createOperationFence();
     const current = fence.capture();

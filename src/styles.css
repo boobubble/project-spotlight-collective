@@ -2576,6 +2576,45 @@ a {
 }
 
 /* Chatroom owns viewport space; collapsed sidebars leave no reserved track. */
+.chat-mobile-room,
+.chat-mobile-options {
+  display: none;
+}
+@media (max-width: 639px) {
+  .yaarzo-landing .lp-nav-inner {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 96px;
+    padding-block: 8px;
+  }
+  .yaarzo-landing .lp-nav-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .yaarzo-landing .lp-guest {
+    order: 5;
+    flex-basis: 100%;
+    min-height: 36px;
+  }
+  .yaarzo-landing .lp-logo { flex-shrink: 0; }
+  .yaarzo-landing .lp-nav-actions { flex: 1; min-width: 0; }
+  .chatroom-layout {
+    position: fixed;
+    top: var(--chat-viewport-offset, 0px);
+    inset-inline: 0;
+  }
+  .chatroom-layout .chat-mobile-room,
+  .chatroom-layout .chat-mobile-options { display: block; }
+  .chatroom-layout .chat-desktop-brand,
+  .chatroom-layout .chat-desktop-action,
+  .chatroom-layout .chat-room-toolbar,
+  .chatroom-layout .chat-room-switcher { display: none; }
+  .chatroom-layout .platform-topbar > div:first-child { flex-shrink: 1; }
+  .chatroom-layout .platform-topbar { gap: 0; }
+  .chatroom-layout .chat-mobile-room button { min-height: 18px; min-width: 0; }
+  .chatroom-layout .platform-topbar [aria-label="Open account"] { min-width: 36px; }
+  .chatroom-layout .platform-topbar [aria-label="Open account"] > svg { display: none; }
+}
 .chatroom-layout {
   height: var(--chat-viewport-height, 100dvh);
   padding-top: env(safe-area-inset-top, 0px);

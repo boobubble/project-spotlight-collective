@@ -31,7 +31,11 @@ import { EmojiPicker } from "./emoji-picker";
 import { insertComposerEmoji } from "@/lib/chat/composer-emoji";
 import { DraftImages } from "./draft-images";
 import { useChatAuthState } from "./auth-state";
-import { nextScrollPosition, type ScrollSnapshot } from "@/lib/chat/scroll-anchor";
+import {
+  nextScrollPosition,
+  resizedScrollPosition,
+  type ScrollSnapshot,
+} from "@/lib/chat/scroll-anchor";
 import { useServerFn } from "@tanstack/react-start";
 import {
   discardChatAttachment,
@@ -569,7 +573,15 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
     };
     update();
     main.addEventListener("scroll", update);
-    return () => main.removeEventListener("scroll", update);
+    const resize = new ResizeObserver(() => {
+      main.scrollTop = resizedScrollPosition(scroll.current, main.scrollHeight);
+      update();
+    });
+    resize.observe(main);
+    return () => {
+      main.removeEventListener("scroll", update);
+      resize.disconnect();
+    };
   }, [messages, me]);
 
   if (showDms && !target?.conversationId)

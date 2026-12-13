@@ -190,3 +190,9 @@
 - [x] Server-render public preference/default and defer registered content until its scoped preference resolves; preserve chat dimensions, drawers and logo.
 - [x] Browser checks at 1280/390/320 verify one icon, both modes, refresh, guest navigation, no old selector/overflow/page errors and signed-out admin denial. 237 tests / 48 files passed; compilation clean, changed-file lint zero errors.
 - [ ] Live administrator save and registered-account cross-device checks — require an authorized external Supabase session; no live records were changed for testing.
+
+## Visible guest entry and merged mobile header (hub_prompt5369 / request2420)
+- [x] Add direct Continue as Guest landing links and merge mobile room name/count with existing navigation/account controls; secondary room switching and tools use a popover.
+- [x] Track visual viewport offset and preserve history position on resize without altering authorization or transport.
+- [x] Desktop and six phone widths pass visible guest entry, lobby selection, compact header, drawers/account/options and no overflow; real guest join/end and reduced-height composer/older-read position pass. Before/after screenshots captured; full regression suite passes.
+- [ ] Physical Android keyboard and live registered-account verification — require a device and an authorized account session.

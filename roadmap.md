@@ -154,3 +154,11 @@
 - [x] Inspect uploaded HTML, current routes, SEO, account forms and existing integration boundaries.
 - [x] Recreate the dark-neon reference with scoped styles, honest preview content and real feature links; existing account forms handle sign-in/signup.
 - [x] Verify metadata, account navigation, desktop/mobile layouts and existing regression suite: 185 tests pass, changed-file lint clean, automatic build OK; desktop and 693/390/320px browser checks pass. Registered-user actions remain unverified; no infrastructure or deployment changes.
+
+## Premium homepage + Branding / Logo Settings (hub_prompt1370)
+- [x] Inspect admin role checks/catalog/storage; hosted catalog RPCs absent and only private chat attachment storage exists.
+- [x] Polish existing landing sections with cinematic glass styling and centralize supported brand locations without changing app behavior.
+- [x] Add server-verified administrator-only local logo preview; global saving/restoring remain disabled until separately approved infrastructure exists.
+- [ ] Supply Glossy 3D Yaarzo Logo.webp — missing from the uploaded files.
+- [ ] Approve branding persistence and logo-only storage — existing chat storage is not a public branding mechanism.
+- [x] Verify logo validation, administrator denial, previews, layouts and regressions: 198 tests pass, changed-file lint clean, automatic build OK, desktop and 693/390/320px browser checks pass. Registered-admin uploads and global save/restore remain blocked; details in yaarzo-premium-branding-report.md.

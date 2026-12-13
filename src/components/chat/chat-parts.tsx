@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/branding/brand-logo";
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   CheckCheck,
@@ -180,6 +181,9 @@ export function ProfileAccount({
   const field = "h-8 bg-background/55 text-[11px]";
   return (
     <form onSubmit={submit} className="w-full text-left">
+      <div className="mb-4 flex justify-center">
+        <BrandLogo />
+      </div>
       <h2 className="text-center text-sm font-extrabold text-foreground">Join Yaarzo</h2>
       <div className="mt-3 grid grid-cols-3 gap-1">
         {(["guest", "signin", "signup"] as const).map((m) => (

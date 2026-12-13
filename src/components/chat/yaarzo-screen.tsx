@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/branding/brand-logo";
 import { MessageSearch } from "./message-search";
 import { useEffect, useState } from "react";
 import {
@@ -142,11 +143,7 @@ const personalNavigation: NavItem[] = [
 function Brand() {
   return (
     <div className="flex h-[68px] items-center gap-2.5 border-b border-sidebar-border px-3.5">
-      <div className="brand-mark flex size-9 items-center justify-center rounded-lg text-highlight-foreground">
-        <span className="font-display text-xl font-bold" aria-hidden="true">
-          Y
-        </span>
-      </div>
+      <BrandLogo compact />
       <div className="min-w-0">
         <div className="font-display text-[19px] font-extrabold leading-none text-foreground">
           Yaarzo
@@ -800,10 +797,7 @@ function YaarzoChatScreen({
           >
             <PanelLeft />
           </Button>
-          <span className="brand-mark flex size-9 shrink-0 items-center justify-center rounded-md font-display text-xl font-bold text-primary-foreground">
-            Y
-          </span>
-          <span className="truncate font-display text-xl font-bold">Yaarzo</span>
+          <BrandLogo />
         </div>
         <div className="relative hidden min-w-0 max-w-64 flex-1 2xl:block">
           <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" />

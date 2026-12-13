@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/branding/brand-logo";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -151,10 +152,7 @@ export function YaarzoLanding() {
       <header className="lp-nav">
         <div className="lp-nav-inner">
           <Link to="/" className="lp-logo" aria-label="Yaarzo home">
-            <span>
-              <HeartHandshake size={19} />
-            </span>
-            Yaarzo
+            <BrandLogo priority />
           </Link>
           <nav className="lp-desktop-links" aria-label="Main navigation">
             {nav.map(([id, title]) => (
@@ -692,10 +690,7 @@ export function YaarzoLanding() {
         <div className="lp-container lp-footer-grid">
           <div>
             <Link to="/" className="lp-logo">
-              <span>
-                <HeartHandshake size={19} />
-              </span>
-              Yaarzo
+              <BrandLogo />
             </Link>
             <p>
               Free online chatrooms, social discovery,

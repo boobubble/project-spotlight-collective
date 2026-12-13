@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/branding/brand-logo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -84,7 +85,7 @@ function ResetPassword() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
       <div className="w-full max-w-sm">
-        <h1 className="font-display text-2xl font-bold">Yaarzo</h1>
+        <BrandLogo />
         <h2 className="mt-3 text-lg font-semibold">Reset password</h2>
         {done ? (
           <p role="status" className="mt-4 text-sm text-success">

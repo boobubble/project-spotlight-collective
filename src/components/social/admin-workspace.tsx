@@ -1,3 +1,4 @@
+import { BrandingSettings } from "@/components/branding/branding-settings";
 import { Suspense, useRef, useState } from "react";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -49,6 +50,7 @@ const socialSections = new Set([
 ]);
 export function AdminWorkbench({ section, title }: { section: string; title?: string }) {
   const identity = useSocialIdentity();
+  if (section === "branding") return <BrandingSettings />;
   if (catalogSections.some((catalog) => catalog === section))
     return (
       <AdminCatalog

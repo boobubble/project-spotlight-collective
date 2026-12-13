@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/branding/brand-logo";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   Activity,
@@ -127,7 +128,12 @@ const adminNavigation: NavGroup[] = [
     label: "Platform",
     items: [
       { label: "Notifications", slug: "notifications", icon: Bell, accent: "text-highlight" },
-      { label: "Branding", slug: "branding", icon: Palette, accent: "text-primary" },
+      {
+        label: "Branding / Logo Settings",
+        slug: "branding",
+        icon: Palette,
+        accent: "text-primary",
+      },
       { label: "Feature Controls", slug: "features", icon: CircleGauge, accent: "text-cyan" },
       { label: "Security", slug: "security", icon: ShieldCheck, accent: "text-success" },
       { label: "System Health", slug: "system", icon: Activity, accent: "text-amber" },
@@ -149,9 +155,7 @@ function SidebarContent({
   return (
     <>
       <div className="flex h-16 items-center gap-3 border-b border-sidebar-border px-4">
-        <div className="brand-mark flex size-9 shrink-0 items-center justify-center rounded-md font-display text-sm font-bold text-primary-foreground">
-          Y
-        </div>
+        <BrandLogo compact />
         {!collapsed && (
           <div>
             <div className="font-display text-sm font-bold text-sidebar-foreground">

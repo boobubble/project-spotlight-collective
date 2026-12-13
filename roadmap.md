@@ -196,3 +196,10 @@
 - [x] Track visual viewport offset and preserve history position on resize without altering authorization or transport.
 - [x] Desktop and six phone widths pass visible guest entry, lobby selection, compact header, drawers/account/options and no overflow; real guest join/end and reduced-height composer/older-read position pass. Before/after screenshots captured; full regression suite passes.
 - [ ] Physical Android keyboard and live registered-account verification — require a device and an authorized account session.
+
+## Seven original BooBubble chat themes (instruction5794 / instruction3015)
+- [x] Inspect Yaarzo theme state, authenticated preference merge, profile/chat settings and reference repository access.
+- [ ] Extract exact original theme keys/descriptions/colors/style/icon behavior — blocked by inaccessible GitHub repository (404); requested ZIP or named source files and seed records.
+- [ ] Confirm target: current React V5 Chatrooms or separately supplied Grupo integration; no Grupo implementation found in current source.
+- [ ] Implement synchronized selection, seven scoped visual themes, existing preference persistence and verified admin management after reference/target evidence arrives; no hosted infrastructure or deployment authorized.
+- [ ] Verify seven rendered chatroom previews, mobile/desktop, reload, guest and authorized registered workflows.

@@ -86,7 +86,9 @@ export function AdminWorkbench({ section, title }: { section: string; title?: st
           <Shield className="mx-auto mb-3 text-primary" />
           <h2 className="font-bold">Administrator sign-in required</h2>
           <Button asChild className="mt-4">
-            <Link to="/">Open my account</Link>
+            <Link to="/chatroom" search={{ account: "signin" }}>
+              Open my account
+            </Link>
           </Button>
         </div>
       ) : (

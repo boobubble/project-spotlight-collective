@@ -149,3 +149,8 @@
 - [ ] Enable and benchmark hosted CDC — blocked by separate publication approval and two authorized registered-user sessions; guests have no CDC identity and retain polling.
 - [ ] Enable 50MB video/audio/document sends — blocked by the unchanged image-only V5 contract and separately approved secure association/storage changes.
 - [ ] Enable room disappearing timers — blocked by missing expiry/read/setting interfaces and separate infrastructure approval; current control is honestly unavailable.
+
+## Public landing page (message7102)
+- [x] Inspect uploaded HTML, current routes, SEO, account forms and existing integration boundaries.
+- [x] Recreate the dark-neon reference with scoped styles, honest preview content and real feature links; existing account forms handle sign-in/signup.
+- [x] Verify metadata, account navigation, desktop/mobile layouts and existing regression suite: 185 tests pass, changed-file lint clean, automatic build OK; desktop and 693/390/320px browser checks pass. Registered-user actions remain unverified; no infrastructure or deployment changes.

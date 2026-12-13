@@ -220,7 +220,9 @@ export function FeedAccountPrompt({ composeRequest }: { composeRequest: number }
           </p>
         ) : null}
         <Button size="sm" className="mt-4" asChild>
-          <Link to="/">Open my account</Link>
+          <Link to="/chatroom" search={{ account: "signin" }}>
+            Open my account
+          </Link>
         </Button>
       </section>
     </>

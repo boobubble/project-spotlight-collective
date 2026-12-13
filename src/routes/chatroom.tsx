@@ -3,6 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { YaarzoChat } from "@/components/chat/yaarzo-screen";
 
 export const Route = createFileRoute("/chatroom")({
+  validateSearch: (value: Record<string, unknown>): { account?: "signin" | "signup" } =>
+    value["account"] === "signin" || value["account"] === "signup"
+      ? { account: value["account"] }
+      : {},
   head: () => ({
     meta: [
       { title: "Yaarzo Chatroom — Community Space" },
@@ -16,5 +20,10 @@ export const Route = createFileRoute("/chatroom")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: YaarzoChat,
+  component: ChatroomPage,
 });
+
+function ChatroomPage() {
+  const { account } = Route.useSearch();
+  return <YaarzoChat initialAccount={account} />;
+}

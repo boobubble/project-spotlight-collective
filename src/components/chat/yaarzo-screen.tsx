@@ -357,7 +357,13 @@ function MembersPanel({
   );
 }
 
-function ProfilePanel({ onClose }: { onClose: () => void }) {
+function ProfilePanel({
+  onClose,
+  initialMode,
+}: {
+  onClose: () => void;
+  initialMode?: "signin" | "signup" | undefined;
+}) {
   return (
     <aside className="premium-panel flex h-full w-[300px] max-w-[88vw] shrink-0 flex-col border-l border-border bg-sidebar">
       <header className="flex h-[68px] items-center justify-between border-b border-border px-3.5">
@@ -377,7 +383,7 @@ function ProfilePanel({ onClose }: { onClose: () => void }) {
         <div className="profile-ring relative mb-4 flex size-20 items-center justify-center overflow-hidden rounded-full border-2 border-highlight/70 bg-highlight/10 shadow-highlight">
           <CircleUser className="size-8 text-highlight" />
         </div>
-        <ProfileAccount />
+        <ProfileAccount initialMode={initialMode} />
         <div className="mt-5 grid w-full grid-cols-3 gap-1.5">
           {[
             ["—", "Posts"],
@@ -558,22 +564,33 @@ function EmptyChat({
 }
 
 export function YaarzoChat({
-  initialSection,
-  entryId,
-}: { initialSection?: string | undefined; entryId?: string | undefined } = {}) {
-  return (
-    <ChatProvider>
-      <YaarzoChatScreen initialSection={initialSection} entryId={entryId} />
-    </ChatProvider>
-  );
-}
-
-function YaarzoChatScreen({
+  initialAccount,
   initialSection,
   entryId,
 }: {
   initialSection?: string | undefined;
   entryId?: string | undefined;
+  initialAccount?: "signin" | "signup" | undefined;
+} = {}) {
+  return (
+    <ChatProvider>
+      <YaarzoChatScreen
+        initialSection={initialSection}
+        entryId={entryId}
+        initialAccount={initialAccount}
+      />
+    </ChatProvider>
+  );
+}
+
+function YaarzoChatScreen({
+  initialAccount,
+  initialSection,
+  entryId,
+}: {
+  initialSection?: string | undefined;
+  entryId?: string | undefined;
+  initialAccount?: "signin" | "signup" | undefined;
 }) {
   const chat = useChat();
   const navigate = useNavigate();
@@ -600,7 +617,7 @@ function YaarzoChatScreen({
   const [membersOpen, setMembersOpen] = useState(false);
   const [navDesktop, setNavDesktop] = useState(true);
   const [membersDesktop, setMembersDesktop] = useState(true);
-  const [profile, setProfile] = useState(false);
+  const [profile, setProfile] = useState(!!initialAccount);
   const [isDesktop, setIsDesktop] = useState(true);
   const [wide, setWide] = useState(true);
 
@@ -752,7 +769,7 @@ function YaarzoChatScreen({
     )?.[0] as SocialSection | undefined;
     if (socialSection)
       void navigate({ to: "/social/$section", params: { section: socialSection }, search: {} });
-    else if (initialSection) void navigate({ to: "/" });
+    else if (initialSection) void navigate({ to: "/chatroom", search: {} });
     if (label === "Chatrooms" && chat.target?.conversationId) chat.setTarget(null);
   };
 
@@ -879,7 +896,9 @@ function YaarzoChatScreen({
         {showMembersInline && !initialSection ? (
           <MembersPanel onClose={() => setMembersDesktop(false)} onOpenDm={openDm} />
         ) : null}
-        {showProfileInline && profile ? <ProfilePanel onClose={() => setProfile(false)} /> : null}
+        {showProfileInline && profile ? (
+          <ProfilePanel onClose={() => setProfile(false)} initialMode={initialAccount} />
+        ) : null}
       </div>
 
       {drawerOpen ? (
@@ -899,7 +918,7 @@ function YaarzoChatScreen({
             ) : membersOpen ? (
               <MembersPanel onClose={closeDrawers} onOpenDm={openDm} />
             ) : profile ? (
-              <ProfilePanel onClose={closeDrawers} />
+              <ProfilePanel onClose={closeDrawers} initialMode={initialAccount} />
             ) : null}
           </div>
         </div>

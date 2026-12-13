@@ -192,7 +192,9 @@ export function CommunityWorkspace({
               : "Your community, conversations and activity belong to your account."}
           </p>
           <Button className="mt-5" asChild>
-            <Link to="/">Open my account</Link>
+            <Link to="/chatroom" search={{ account: "signin" }}>
+              Open my account
+            </Link>
           </Button>
         </div>
       ) : (

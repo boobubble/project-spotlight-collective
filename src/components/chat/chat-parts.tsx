@@ -106,9 +106,11 @@ export function ChatAccountCard({ onOpenProfile }: { onOpenProfile?: (() => void
 }
 
 /* ---------- Profile panel body: sign in, sign up, guest ---------- */
-export function ProfileAccount() {
+export function ProfileAccount({
+  initialMode = "guest",
+}: { initialMode?: "guest" | "signin" | "signup" | undefined } = {}) {
   const { me, joinAsGuest, signOut } = useChat();
-  const [mode, setMode] = useState<"guest" | "signin" | "signup" | "forgot">("guest");
+  const [mode, setMode] = useState<"guest" | "signin" | "signup" | "forgot">(initialMode);
   const [nickname, setNickname] = useState("");
   const [gender, setGender] = useState<"male" | "female" | "other">("other");
   const [email, setEmail] = useState("");

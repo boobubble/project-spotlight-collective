@@ -2,25 +2,38 @@ import { describe, expect, it } from "vitest";
 import {
   ATTACHMENT_MAX_COUNT,
   attachmentPath,
+  attachmentKind,
   imageSignatureMatches,
   ownsAttachmentPath,
   validateAttachment,
 } from "@/lib/chat/attachments";
 
 describe("V5 attachment contract", () => {
-  it("limits each image to 1 through 5242880 bytes", () => {
+  it("limits each file to 1 through 50000000 bytes", () => {
     expect(validateAttachment("image/png", 1)).toBeNull();
-    expect(validateAttachment("image/png", 5_242_880)).toBeNull();
+    expect(validateAttachment("video/mp4", 50_000_000)).toBeNull();
     expect(validateAttachment("image/png", 0)).not.toBeNull();
-    expect(validateAttachment("image/png", 5_242_881)).not.toBeNull();
+    expect(validateAttachment("image/png", 50_000_001)).not.toBeNull();
   });
-  it("supports exactly PNG JPEG WebP and GIF", () => {
-    for (const mime of ["image/png", "image/jpeg", "image/webp", "image/gif"])
+  it("supports images, video, audio and documents", () => {
+    for (const mime of [
+      "image/png", "image/jpeg", "image/webp", "image/gif", "image/heic",
+      "video/mp4", "video/webm", "video/quicktime",
+      "audio/mpeg", "audio/ogg", "audio/wav",
+      "application/pdf", "application/zip",
+    ])
       expect(validateAttachment(mime, 100)).toBeNull();
     expect(validateAttachment("image/svg+xml", 100)).not.toBeNull();
-    expect(validateAttachment("application/pdf", 100)).not.toBeNull();
+    expect(validateAttachment("text/html", 100)).not.toBeNull();
   });
-  it("retains the four-image database contract", () => {
+  it("maps attachment kinds by mime type", () => {
+    expect(attachmentKind("image/png")).toBe("image");
+    expect(attachmentKind("video/mp4")).toBe("video");
+    expect(attachmentKind("audio/mpeg")).toBe("audio");
+    expect(attachmentKind("application/pdf")).toBe("file");
+    expect(attachmentKind("application/x-rar-compressed")).toBe("file");
+  });
+  it("retains the four-file database contract", () => {
     expect(ATTACHMENT_MAX_COUNT).toBe(4);
   });
   it("validates image signatures rather than trusting file labels", () => {

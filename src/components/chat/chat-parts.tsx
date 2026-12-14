@@ -35,7 +35,7 @@ import {
   getChatAttachmentAvailability,
   uploadChatAttachment,
 } from "@/lib/chat/chat.functions";
-import { ATTACHMENT_MAX_COUNT } from "@/lib/chat/attachments";
+import { ATTACHMENT_MAX_COUNT, ATTACHMENT_MIMES } from "@/lib/chat/attachments";
 
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase() || "YZ";
 
@@ -751,7 +751,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
             queue.images.length >= ATTACHMENT_MAX_COUNT
           }
           aria-label="Attach a file"
-          title={available ? "Attach an image" : "Private image storage is unavailable"}
+          title={available ? "Attach a file" : "Private file storage is unavailable"}
           onClick={() => fileInput.current?.click()}
           className="shrink-0 text-muted-foreground"
         >
@@ -760,10 +760,10 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         <input
           ref={fileInput}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
+          accept={ATTACHMENT_MIMES.join(",")}
           multiple
           hidden
-          onChange={(event) => void selectFiles(event.target.files)}
+          onChange={(event) => void selectFiles(event.target?.files)}
         />
         <textarea
           disabled={disabled}

@@ -4,7 +4,7 @@ const mock = vi.hoisted(() => ({ getUrl: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/chat/chat.functions", () => ({ getChatAttachmentUrl: mock.getUrl }));
 import { MessageAttachment } from "@/components/chat/message-attachment";
-const attachment = (path: string) => ({ id: path, path, mime: "image/png", size: 1024 });
+const attachment = (path: string) => ({ id: path, path, mime: "image/png", size: 1024, kind: "image" });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -20,13 +20,13 @@ describe("private attachment display lifecycle", () => {
         }),
     );
     const page = render(<MessageAttachment attachment={attachment("old-path")} />);
-    fireEvent.click(screen.getByRole("button", { name: /Open image/ }));
+    fireEvent.click(screen.getByRole("button", { name: /PNG image/ }));
     page.rerender(<MessageAttachment attachment={attachment("new-path")} />);
     await act(async () => {
       finish?.({ ok: true, data: { url: "https://images.example.test/old-private.png" } });
     });
     expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.getByRole("button", { name: /Open image/ }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: /PNG image/ }).hasAttribute("disabled")).toBe(false);
   });
   it("hides the signed image before its 30-second authorization link expires", async () => {
     vi.useFakeTimers();

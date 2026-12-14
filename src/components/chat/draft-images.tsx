@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Expand, RotateCw, Trash2, X } from "lucide-react";
+import { Expand, FileText, Music, RotateCw, Trash2, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -9,6 +9,35 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import type { DraftImage } from "@/hooks/use-attachment-queue";
+import { attachmentKind } from "@/lib/chat/attachments";
+
+function FileTile({ image, onPreview }: { image: DraftImage; onPreview: (id: string) => void }) {
+  const kind = attachmentKind(image.file.type);
+  if (kind === "image") {
+    return (
+      <div className="relative aspect-[4/3] overflow-hidden rounded-sm bg-secondary">
+        <img src={image.preview} alt={image.file.name} className="h-full w-full object-contain" />
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          className="absolute bottom-1 right-1 size-6"
+          aria-label={`Preview ${image.file.name}`}
+          title="Preview"
+          onClick={() => onPreview(image.id)}
+        >
+          <Expand />
+        </Button>
+      </div>
+    );
+  }
+  const Icon = kind === "video" ? Video : kind === "audio" ? Music : FileText;
+  return (
+    <div className="flex aspect-[4/3] items-center justify-center rounded-sm bg-secondary">
+      <Icon className="size-8 text-muted-foreground" />
+    </div>
+  );
+}
 
 export function DraftImages({
   images,
@@ -30,7 +59,7 @@ export function DraftImages({
     <>
       <div className="mx-auto mb-2 flex max-w-4xl flex-wrap items-center justify-between gap-2">
         <p role="status" className="text-xs text-muted-foreground">
-          {images.length}/4 images · {images.filter((image) => image.state === "ready").length}{" "}
+          {images.length}/4 files · {images.filter((image) => image.state === "ready").length}{" "}
           ready
         </p>
         <div className="flex gap-1">
@@ -44,8 +73,8 @@ export function DraftImages({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Remove all draft images"
-            title="Remove all images"
+            aria-label="Remove all files"
+            title="Remove all"
             onClick={clear}
           >
             <Trash2 />
@@ -54,40 +83,25 @@ export function DraftImages({
       </div>
       <div
         className="mx-auto mb-2 grid max-w-4xl grid-cols-2 gap-2 sm:grid-cols-4"
-        aria-label="Draft images"
+        aria-label="Draft files"
       >
         {images.map((image) => (
           <article key={image.id} className="min-w-0 rounded-md border border-border p-2">
-            <div className="relative aspect-[4/3] overflow-hidden rounded-sm bg-secondary">
-              <img
-                src={image.preview}
-                alt={image.file.name}
-                className="h-full w-full object-contain"
-              />
+            <FileTile image={image} onPreview={setPreviewId} />
+            <div className="mt-1 flex items-center justify-between gap-1">
+              <p className="truncate text-xs text-muted-foreground">{image.file.name}</p>
               <Button
                 type="button"
                 variant="secondary"
                 size="icon"
-                className="absolute bottom-1 right-1 size-6"
-                aria-label={`Preview ${image.file.name}`}
-                title="Preview image"
-                onClick={() => setPreviewId(image.id)}
-              >
-                <Expand />
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                className="absolute right-1 top-1 size-6"
+                className="size-6 shrink-0"
                 aria-label={`Remove ${image.file.name}`}
-                title="Remove image"
+                title="Remove"
                 onClick={() => remove(image.id)}
               >
                 <X />
               </Button>
             </div>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{image.file.name}</p>
             <p role="status" className="text-xs text-muted-foreground">
               {image.state === "ready"
                 ? "Ready"
@@ -124,12 +138,17 @@ export function DraftImages({
               {preview ? `${(preview.file.size / 1024).toFixed(1)} KB · ${preview.state}` : ""}
             </DialogDescription>
           </DialogHeader>
-          {preview ? (
+          {preview && attachmentKind(preview.file.type) === "image" ? (
             <img
               src={preview.preview}
               alt={preview.file.name}
               className="max-h-[60dvh] w-full object-contain"
             />
+          ) : preview ? (
+            <div className="flex flex-col items-center gap-3 py-8">
+              <FileText className="size-16 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">{preview.file.type || "Unknown file type"}</p>
+            </div>
           ) : null}
         </DialogContent>
       </Dialog>

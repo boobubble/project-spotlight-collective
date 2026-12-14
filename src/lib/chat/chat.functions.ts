@@ -9,8 +9,9 @@ import { attachmentBrowserUrl } from "./attachment-url";
 import {
   ATTACHMENT_BUCKET,
   ATTACHMENT_MAX_COUNT,
+  attachmentKind,
   attachmentPath,
-  imageSignatureMatches,
+  kindFromPath,
   ownsAttachmentPath,
   validateAttachment,
   type ChatAttachment,
@@ -112,15 +113,13 @@ async function withReactions(rows: DbMessage[], userId: string | null): Promise<
   const counts = new Map<string, Map<string, { count: number; mine: boolean }>>();
   const attachments = new Map<string, ChatAttachment[]>();
   if (ids.length) {
-    const imageIds = rows
-      .filter((row) => row.kind === "image" && !row.deleted_at)
-      .map((row) => row.id);
+    const nonDeletedIds = rows.filter((row) => !row.deleted_at).map((row) => row.id);
     const [fileResult, reactionResult] = await Promise.all([
-      imageIds.length
+      nonDeletedIds.length
         ? supabaseAdmin
             .from("chat_attachments")
             .select("id,message_id,storage_path,mime_type,size_bytes")
-            .in("message_id", imageIds)
+            .in("message_id", nonDeletedIds)
         : Promise.resolve({ data: [], error: null }),
       supabaseAdmin
         .from("chat_message_reactions")
@@ -137,6 +136,7 @@ async function withReactions(rows: DbMessage[], userId: string | null): Promise<
         path: file.storage_path,
         mime: file.mime_type,
         size: file.size_bytes,
+        kind: file.mime_type ? attachmentKind(file.mime_type) : kindFromPath(file.storage_path),
       });
       attachments.set(file.message_id, list);
     }
@@ -187,7 +187,7 @@ export const getChatAttachmentAvailability = createServerFn({ method: "GET" }).h
 
 export const uploadChatAttachment = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => {
-    if (!(input instanceof FormData)) throw new Error("Choose an image to upload");
+    if (!(input instanceof FormData)) throw new Error("Choose a file to upload");
     return input;
   })
   .handler(
@@ -195,7 +195,7 @@ export const uploadChatAttachment = createServerFn({ method: "POST" })
       const actor = await resolveActor();
       if (actor.kind !== "user") return fail(chatErrorMessage("guests_cannot_attach"));
       const file = data.get("file");
-      if (!(file instanceof File)) return fail("Choose an image to upload.");
+      if (!(file instanceof File)) return fail("Choose a file to upload.");
       const invalid = validateAttachment(file.type, file.size);
       if (invalid) return fail(invalid);
       const parsed = target.safeParse({
@@ -215,14 +215,15 @@ export const uploadChatAttachment = createServerFn({ method: "POST" })
       if (!(await attachmentStorageReady()))
         return fail(chatErrorMessage("attachment_storage_unavailable"));
       const bytes = new Uint8Array(await file.arrayBuffer());
-      if (!imageSignatureMatches(bytes, file.type))
-        return fail("The file does not match its image type.");
       const path = attachmentPath(actor.userId, crypto.randomUUID(), file.type);
       const { error } = await supabaseAdmin.storage
         .from(ATTACHMENT_BUCKET)
         .upload(path, bytes, { contentType: file.type, upsert: false });
-      if (error) return fail("Image upload failed. Please try again.");
-      return { ok: true, data: { path, mime: file.type as AttachmentMime, size: file.size } };
+      if (error) return fail("Upload failed. Please try again.");
+      return {
+        ok: true,
+        data: { path, mime: file.type as AttachmentMime, size: file.size },
+      };
     },
   );
 
@@ -428,7 +429,13 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       deletedAt: row.deleted_at,
       clientMessageId: row.client_message_id,
       reactions: [],
-      attachments: data.attachmentPaths.map((path) => ({ id: path, path, mime: "", size: 0 })),
+      attachments: data.attachmentPaths.map((path) => ({
+        id: path,
+        path,
+        mime: "",
+        size: 0,
+        kind: kindFromPath(path),
+      })),
     };
     // A text send is already acknowledged by the authoritative V5 row.
     // Reactions are reconciled by authorized reads; don't delay sending on it.
@@ -437,7 +444,16 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       const [enriched] = await withReactions([row], a.userId);
       return enriched ?? persisted;
     });
-    return { ok: true, data: msg };
+    return {
+      ok: true,
+      data: {
+        ...msg,
+        attachments: (msg.attachments ?? []).map((att) => ({
+          ...att,
+          kind: att.kind ?? attachmentKind(att.mime),
+        })),
+      },
+    };
   });
 
 export const deleteChatMessage = createServerFn({ method: "POST" })

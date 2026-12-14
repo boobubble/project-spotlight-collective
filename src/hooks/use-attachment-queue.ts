@@ -90,7 +90,7 @@ export function useAttachmentQueue({ scope, upload, discard }: Options) {
   function add(files: File[]) {
     setError(null);
     if (files.length + store.current.length > ATTACHMENT_MAX_COUNT) {
-      setError("Attach up to four images per message.");
+      setError("Attach up to four files per message.");
       return;
     }
     const invalid = files.map((file) => validateAttachment(file.type, file.size)).find(Boolean);

@@ -1,9 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Image as ImageIcon, RotateCw, X } from "lucide-react";
+import {
+  FileText,
+  Image as ImageIcon,
+  Music,
+  RotateCw,
+  Video,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getChatAttachmentUrl } from "@/lib/chat/chat.functions";
+import { attachmentLabel, attachmentKind } from "@/lib/chat/attachments";
 import type { ChatAttachment } from "@/lib/chat/attachments";
+
+function AttachmentIcon({ kind }: { kind: string }) {
+  if (kind === "image") return <ImageIcon className="size-4" />;
+  if (kind === "video") return <Video className="size-4" />;
+  if (kind === "audio") return <Music className="size-4" />;
+  return <FileText className="size-4" />;
+}
 
 export function MessageAttachment({ attachment }: { attachment: ChatAttachment }) {
   const getUrl = useServerFn(getChatAttachmentUrl);
@@ -11,6 +26,9 @@ export function MessageAttachment({ attachment }: { attachment: ChatAttachment }
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
+  const kind = attachment.kind ?? attachmentKind(attachment.mime);
+  const label = attachmentLabel(attachment.mime);
+
   useEffect(() => {
     const lifecycle = generation;
     lifecycle.current++;
@@ -21,11 +39,13 @@ export function MessageAttachment({ attachment }: { attachment: ChatAttachment }
       lifecycle.current++;
     };
   }, [attachment.path]);
+
   useEffect(() => {
     if (!url) return;
     const timer = setTimeout(() => setUrl(null), 25_000);
     return () => clearTimeout(timer);
   }, [url]);
+
   async function open() {
     const request = generation.current;
     setBusy(true);
@@ -36,31 +56,47 @@ export function MessageAttachment({ attachment }: { attachment: ChatAttachment }
       if (result.ok) setUrl(result.data.url);
       else setError(result.error);
     } catch {
-      if (request === generation.current) setError("Image could not be loaded. Try again.");
+      if (request === generation.current) setError("File could not be loaded. Try again.");
     } finally {
       if (request === generation.current) setBusy(false);
     }
   }
+
   return (
     <div className="mt-2 max-w-sm">
       {url ? (
         <div className="relative">
-          <img
-            src={url}
-            alt="Chat attachment"
-            referrerPolicy="no-referrer"
-            className="max-h-64 w-full rounded-md object-contain"
-            onError={() => {
-              setUrl(null);
-              setError("Image link expired. Open it again.");
-            }}
-          />
+          {kind === "image" ? (
+            <img
+              src={url}
+              alt={label}
+              referrerPolicy="no-referrer"
+              className="max-h-64 w-full rounded-md object-contain"
+              onError={() => {
+                setUrl(null);
+                setError("Link expired. Open it again.");
+              }}
+            />
+          ) : kind === "video" ? (
+            <video src={url} controls className="max-h-64 w-full rounded-md" />
+          ) : kind === "audio" ? (
+            <audio src={url} controls className="w-full" />
+          ) : (
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm underline"
+            >
+              {label}
+            </a>
+          )}
           <Button
             type="button"
             variant="outline"
             size="icon"
-            aria-label="Close image"
-            title="Close image"
+            aria-label="Close"
+            title="Close"
             className="absolute right-1 top-1 size-7"
             onClick={() => setUrl(null)}
           >
@@ -75,9 +111,11 @@ export function MessageAttachment({ attachment }: { attachment: ChatAttachment }
           disabled={busy}
           onClick={() => void open()}
         >
-          <ImageIcon />
-          {busy ? "Loading image…" : "Open image"}
-          <span className="text-muted-foreground">{Math.ceil(attachment.size / 1024)} KB</span>
+          <AttachmentIcon kind={kind} />
+          {busy ? "Loading…" : label}
+          <span className="text-muted-foreground">
+            {attachment.size ? `${Math.ceil(attachment.size / 1024)} KB` : ""}
+          </span>
           {error ? <RotateCw /> : null}
         </Button>
       )}

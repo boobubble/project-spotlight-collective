@@ -62,7 +62,7 @@ describe("attachment draft queue", () => {
     expect(discard).toHaveBeenCalledWith("old-account");
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
   });
-  it("limits the queue to four images and rejects nonimages", () => {
+  it("limits the queue to four files and rejects unsupported types", () => {
     const upload = vi.fn().mockResolvedValue({ ok: false, error: "Offline" });
     const discard = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() => useAttachmentQueue({ scope: "A", upload, discard }));

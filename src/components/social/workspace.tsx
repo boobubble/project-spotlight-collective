@@ -119,6 +119,11 @@ class WorkspaceBoundary extends Component<
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  override componentDidCatch(error: Error) {
+    console.error("[Social] workspace boundary caught an error:", {
+      errorName: error.name,
+    });
+  }
   override render() {
     return this.state.failed ? (
       <div role="alert" className="mx-auto max-w-xl py-12 text-center">

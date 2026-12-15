@@ -203,3 +203,10 @@
 - [ ] Confirm target: current React V5 Chatrooms or separately supplied Grupo integration; no Grupo implementation found in current source.
 - [ ] Implement synchronized selection, seven scoped visual themes, existing preference persistence and verified admin management after reference/target evidence arrives; no hosted infrastructure or deployment authorized.
 - [ ] Verify seven rendered chatroom previews, mobile/desktop, reload, guest and authorized registered workflows.
+
+## Separate favicon setting (section 7)
+- [x] Admin Panel → Settings → Branding → Favicon: upload (PNG/ICO/SVG, saved as a validated 48px PNG), active and new previews, save, remove/restore default; admin-verified on the server.
+- [x] Browser-tab icon loads from the saved setting with a versioned address; default is the neutral Yaarzo mark, no longer a copy of the logo. No schema, policy or bucket setting changed.
+- [ ] Live admin upload/change/remove in a real browser tab — needs an authorized administrator session.
+- [ ] "Landing-page authentication changes" (sections 1–6 of the same brief) — not received; only section 7 was sent.
+- [ ] Chat attachment read rule (security finding) — waiting on the owner's approval to change a storage policy.

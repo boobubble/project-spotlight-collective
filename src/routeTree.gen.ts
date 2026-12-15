@@ -25,6 +25,7 @@ import { Route as AdminStickersRouteImport } from './routes/admin/stickers'
 import { Route as AdminSystemRouteImport } from './routes/admin/system'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as SocialSectionRouteImport } from './routes/social.$section'
+import { Route as ApiPublicFaviconRouteImport } from './routes/api/public/favicon'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -106,6 +107,11 @@ const SocialSectionRoute = SocialSectionRouteImport.update({
   path: '/social/$section',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicFaviconRoute = ApiPublicFaviconRouteImport.update({
+  id: '/api/public/favicon',
+  path: '/api/public/favicon',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AdminUsersRoute
   '/social/$section': typeof SocialSectionRoute
   '/admin/': typeof AdminIndexRoute
+  '/api/public/favicon': typeof ApiPublicFaviconRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -141,6 +148,7 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AdminUsersRoute
   '/social/$section': typeof SocialSectionRoute
   '/admin': typeof AdminIndexRoute
+  '/api/public/favicon': typeof ApiPublicFaviconRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -160,6 +168,7 @@ export interface FileRoutesById {
   '/admin/users': typeof AdminUsersRoute
   '/social/$section': typeof SocialSectionRoute
   '/admin/': typeof AdminIndexRoute
+  '/api/public/favicon': typeof ApiPublicFaviconRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -180,6 +189,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/social/$section'
     | '/admin/'
+    | '/api/public/favicon'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/social/$section'
     | '/admin'
+    | '/api/public/favicon'
   id:
     | '__root__'
     | '/'
@@ -215,6 +226,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/social/$section'
     | '/admin/'
+    | '/api/public/favicon'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -224,6 +236,7 @@ export interface RootRouteChildren {
   ChatroomRoute: typeof ChatroomRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SocialSectionRoute: typeof SocialSectionRoute
+  ApiPublicFaviconRoute: typeof ApiPublicFaviconRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -340,6 +353,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SocialSectionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/favicon': {
+      id: '/api/public/favicon'
+      path: '/api/public/favicon'
+      fullPath: '/api/public/favicon'
+      preLoaderRoute: typeof ApiPublicFaviconRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -378,6 +398,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatroomRoute: ChatroomRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SocialSectionRoute: SocialSectionRoute,
+  ApiPublicFaviconRoute: ApiPublicFaviconRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -9,6 +9,7 @@ import { useSocialIdentity } from "@/lib/social/identity";
 import { getBrandingAccess } from "@/lib/branding.functions";
 import { validateLogo, LOGO_MAX_BYTES } from "@/lib/branding";
 import { BrandLogo } from "./brand-logo";
+import { FaviconSettings } from "./favicon-settings";
 
 export function BrandingSettings() {
   const { id, revision } = useSocialIdentity();
@@ -53,6 +54,7 @@ export function BrandingSettings() {
             {query.data.message}
           </p>
           <LogoPreview key={`${revision}:${id}`} />
+          <FaviconSettings key={`favicon:${revision}:${id}`} />
         </>
       )}
     </section>

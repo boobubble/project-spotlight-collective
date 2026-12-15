@@ -1,9 +1,10 @@
+import { BrandLogo } from "@/components/branding/brand-logo";
+import { SocialLoginButtons } from "./social-login-buttons";
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   CheckCheck,
   LogOut,
   MessageCircle,
-  MoreHorizontal,
   Paperclip,
   RotateCw,
   Send,
@@ -26,16 +27,22 @@ import { useChat } from "./chat-context";
 import { MessageActions, ProfileSettings } from "./chat-tools";
 import { MessageAttachment } from "./message-attachment";
 import { useAttachmentQueue } from "@/hooks/use-attachment-queue";
+import { EmojiPicker } from "./emoji-picker";
+import { insertComposerEmoji } from "@/lib/chat/composer-emoji";
 import { DraftImages } from "./draft-images";
 import { useChatAuthState } from "./auth-state";
-import { nextScrollPosition, type ScrollSnapshot } from "@/lib/chat/scroll-anchor";
+import {
+  nextScrollPosition,
+  resizedScrollPosition,
+  type ScrollSnapshot,
+} from "@/lib/chat/scroll-anchor";
 import { useServerFn } from "@tanstack/react-start";
 import {
   discardChatAttachment,
   getChatAttachmentAvailability,
   uploadChatAttachment,
 } from "@/lib/chat/chat.functions";
-import { ATTACHMENT_MAX_COUNT, ATTACHMENT_MIMES } from "@/lib/chat/attachments";
+import { ATTACHMENT_MAX_COUNT } from "@/lib/chat/attachments";
 
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase() || "YZ";
 
@@ -76,37 +83,29 @@ export function ChatAccountCard({ onOpenProfile }: { onOpenProfile?: (() => void
           <p className="truncate text-[8px] text-muted-foreground">{sub}</p>
         </div>
       </Button>
-      {me.kind === "none" ? (
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onOpenProfile}
-          aria-label="Sign in or join as guest"
-          title="Sign in or join as guest"
-          className="size-8 text-muted-foreground"
-        >
-          <MoreHorizontal />
-        </Button>
-      ) : (
+      {me.kind !== "none" ? (
         <Button
           variant="ghost"
           size="icon"
           onClick={() => void signOut()}
-          aria-label="Sign out"
-          title="Sign out"
+          aria-label={me.kind === "user" ? "Logout" : "End guest session"}
+          title={me.kind === "user" ? "Logout" : "End guest session"}
           className="size-8 text-muted-foreground"
         >
           <LogOut />
         </Button>
-      )}
+      ) : null}
     </div>
   );
 }
 
 /* ---------- Profile panel body: sign in, sign up, guest ---------- */
-export function ProfileAccount() {
-  const { me, joinAsGuest, signOut } = useChat();
-  const [mode, setMode] = useState<"guest" | "signin" | "signup" | "forgot">("guest");
+export function ProfileAccount({
+  initialMode = "guest",
+  publicAccount = false,
+}: { initialMode?: "guest" | "signin" | "signup" | undefined; publicAccount?: boolean } = {}) {
+  const { me, meLoaded, joinAsGuest, signOut } = useChat();
+  const [mode, setMode] = useState<"guest" | "signin" | "signup" | "forgot">(initialMode);
   const [nickname, setNickname] = useState("");
   const [gender, setGender] = useState<"male" | "female" | "other">("other");
   const [email, setEmail] = useState("");
@@ -115,7 +114,14 @@ export function ProfileAccount() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
-  if (me.kind !== "none") {
+  if (meLoaded === false)
+    return (
+      <p role="status" className="text-xs text-muted-foreground">
+        Checking account…
+      </p>
+    );
+
+  if (me.kind === "user" || (me.kind === "guest" && mode !== "signup" && !publicAccount)) {
     return (
       <>
         <h2 className="max-w-full truncate text-sm font-extrabold text-foreground">{me.name}</h2>
@@ -127,7 +133,7 @@ export function ProfileAccount() {
           onClick={() => void signOut()}
           className="accent-button mt-4 h-8 w-full text-[10px]"
         >
-          {me.kind === "user" ? "Sign out" : "End guest session"}
+          {me.kind === "user" ? "Logout" : "End guest session"}
         </Button>
       </>
     );
@@ -160,11 +166,14 @@ export function ProfileAccount() {
           password,
           options: {
             data: { display_name: displayName || email.split("@")[0] },
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: `${window.location.origin}/chatroom`,
           },
         });
         if (error) setNote(error.message);
-        else if (!data.session) setNote("Check your email to confirm your account, then sign in.");
+        else if (!data.session)
+          setNote(
+            "Check your email to confirm your account. Once confirmed, open Yaarzo from the homepage.",
+          );
       }
     } catch {
       setNote("Unable to connect. Please try again.");
@@ -176,24 +185,29 @@ export function ProfileAccount() {
   const field = "h-8 bg-background/55 text-[11px]";
   return (
     <form onSubmit={submit} className="w-full text-left">
-      <h2 className="text-center text-sm font-extrabold text-foreground">Join Yaarzo</h2>
-      <div className="mt-3 grid grid-cols-3 gap-1">
-        {(["guest", "signin", "signup"] as const).map((m) => (
-          <Button
-            key={m}
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              setMode(m);
-              setNote(null);
-            }}
-            data-on={mode === m}
-            className="h-7 rounded-md border border-border px-1 text-[9px] font-bold text-muted-foreground data-[on=true]:bg-secondary data-[on=true]:text-primary"
-          >
-            {m === "guest" ? "Guest" : m === "signin" ? "Sign in" : "Sign up"}
-          </Button>
-        ))}
+      <div className="mb-4 flex justify-center">
+        <BrandLogo />
       </div>
+      <h2 className="text-center text-sm font-extrabold text-foreground">Join Yaarzo</h2>
+      {publicAccount ? (
+        <div className="mt-3 grid grid-cols-2 gap-1">
+          {(["signin", "signup"] as const).map((m) => (
+            <Button
+              key={m}
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setMode(m);
+                setNote(null);
+              }}
+              data-on={mode === m}
+              className="h-7 rounded-md border border-border px-1 text-[9px] font-bold text-muted-foreground data-[on=true]:bg-secondary data-[on=true]:text-primary"
+            >
+              {m === "signin" ? "Sign in" : "Sign up"}
+            </Button>
+          ))}
+        </div>
+      ) : null}
       <div className="mt-3 space-y-2">
         {mode === "guest" ? (
           <>
@@ -268,6 +282,7 @@ export function ProfileAccount() {
               ? "Send reset link"
               : "Create account"}
       </Button>
+      {mode === "signin" || mode === "signup" ? <SocialLoginButtons /> : null}
       {mode === "signin" ? (
         <Button
           type="button"
@@ -301,7 +316,7 @@ export function MembersList({ onOpenDm }: { onOpenDm: (userId: string, name: str
         </h3>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">
           {me.kind === "none"
-            ? "Sign in or join as a guest."
+            ? "Join as a guest from your profile."
             : "Open a chatroom to see who's online."}
         </p>
       </div>
@@ -368,7 +383,9 @@ export function RoomChips({ showDms }: { showDms: boolean }) {
   if (showDms) {
     if (me.kind !== "user")
       return (
-        <span className="text-[10px] text-muted-foreground">Sign in to use direct messages.</span>
+        <span className="text-[10px] text-muted-foreground">
+          A registered account is required for direct messages.
+        </span>
       );
     if (!conversations.length)
       return (
@@ -436,7 +453,7 @@ const MessageRow = memo(function MessageRow({
     >
       <Avatar name={m.senderName} guest={!!m.senderGuestId} />
       <div className="min-w-0">
-        <div className="flex items-baseline gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
           <span className="truncate text-[11px] font-extrabold text-foreground">
             {m.senderName}
           </span>
@@ -455,7 +472,7 @@ const MessageRow = memo(function MessageRow({
           </blockquote>
         ) : null}
         <p
-          className={`whitespace-pre-wrap break-words text-[12px] leading-5 ${m.deletedAt ? "italic text-muted-foreground" : "text-foreground"}`}
+          className={`whitespace-pre-wrap [overflow-wrap:anywhere] text-[12px] leading-5 ${m.deletedAt ? "italic text-muted-foreground" : "text-foreground"}`}
         >
           {m.deletedAt ? "Message removed" : m.body}
         </p>
@@ -556,7 +573,15 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
     };
     update();
     main.addEventListener("scroll", update);
-    return () => main.removeEventListener("scroll", update);
+    const resize = new ResizeObserver(() => {
+      main.scrollTop = resizedScrollPosition(scroll.current, main.scrollHeight);
+      update();
+    });
+    resize.observe(main);
+    return () => {
+      main.removeEventListener("scroll", update);
+      resize.disconnect();
+    };
   }, [messages, me]);
 
   if (showDms && !target?.conversationId)
@@ -569,7 +594,7 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
         </div>
         <h2 className="text-base font-extrabold text-foreground">Join the conversation</h2>
         <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
-          Sign in or join as a guest from your profile to read and send messages.
+          Join as a guest from your profile to read and send messages.
         </p>
       </div>
     );
@@ -590,7 +615,7 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
     );
   }
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-0.5" aria-label="Messages" role="log">
+    <div className="w-full min-w-0 space-y-0.5" aria-label="Messages" role="log">
       {hasOlder ? (
         <Button
           variant="ghost"
@@ -627,6 +652,9 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
     useChat();
   const [text, setText] = useState("");
   const textRef = useRef("");
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [emojiError, setEmojiError] = useState<string | null>(null);
   const [available, setAvailable] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const { revision } = useChatAuthState();
@@ -634,6 +662,8 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
   const upload = useServerFn(uploadChatAttachment);
   const discard = useServerFn(discardChatAttachment);
   const targetKey = `${revision}:${me.kind === "none" ? "none" : me.id}:${target?.roomId ?? target?.conversationId ?? "none"}`;
+  const currentTarget = useRef(targetKey);
+  currentTarget.current = targetKey;
   const queue = useAttachmentQueue({
     scope: targetKey,
     upload: async (file) => {
@@ -649,6 +679,8 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
     let cancelled = false;
     setText("");
     textRef.current = "";
+    setEmojiOpen(false);
+    setEmojiError(null);
     setAvailable(false);
     if (me.kind === "user")
       void checkStorage()
@@ -689,7 +721,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         clear={queue.clear}
       />
       {queue.error ? (
-        <p role="alert" className="mx-auto mb-1 max-w-4xl text-xs text-alert">
+        <p role="alert" className="mx-auto mb-1 w-full min-w-0 text-xs text-alert">
           {queue.error}
           <Button
             type="button"
@@ -705,7 +737,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         </p>
       ) : null}
       {reply ? (
-        <div className="mx-auto mb-1 flex max-w-4xl items-center gap-2 border-l-2 border-primary px-2">
+        <div className="mx-auto mb-1 flex w-full min-w-0 items-center gap-2 border-l-2 border-primary px-2">
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             Reply to {reply.senderName}: {reply.body}
           </span>
@@ -721,16 +753,21 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         </div>
       ) : null}
       {typing ? (
-        <p role="status" className="mx-auto mb-1 max-w-4xl text-[10px] text-muted-foreground">
+        <p role="status" className="mx-auto mb-1 w-full min-w-0 text-[10px] text-muted-foreground">
           Someone is typing…
         </p>
       ) : null}
       {error ? (
         <p
           role="alert"
-          className="mx-auto mb-1.5 max-w-4xl px-1 text-[10px] font-semibold text-alert"
+          className="mx-auto mb-1.5 w-full min-w-0 px-1 text-[10px] font-semibold text-alert"
         >
           {error}
+        </p>
+      ) : null}
+      {emojiError ? (
+        <p role="alert" className="mx-auto w-full min-w-0 text-xs text-alert">
+          {emojiError}
         </p>
       ) : null}
       <form
@@ -738,8 +775,36 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
           e.preventDefault();
           submit();
         }}
-        className="mx-auto flex max-w-4xl items-end gap-1.5 rounded-lg border border-border bg-surface-raised p-1.5 shadow-brand focus-within:border-primary/60"
+        className="chat-message-form flex w-full min-w-0 items-end gap-1.5 rounded-lg border border-border bg-surface-raised p-1.5 shadow-brand focus-within:border-primary/60"
       >
+        <EmojiPicker
+          disabled={disabled}
+          open={emojiOpen}
+          onOpenChange={setEmojiOpen}
+          onSelect={(emoji) => {
+            const input = textarea.current;
+            const next = insertComposerEmoji(
+              textRef.current,
+              emoji,
+              input?.selectionStart ?? textRef.current.length,
+              input?.selectionEnd ?? textRef.current.length,
+            );
+            if (!next.inserted) {
+              setEmojiError("Messages can contain at most 2,000 characters.");
+              return;
+            }
+            setEmojiError(null);
+            textRef.current = next.text;
+            setText(next.text);
+            notifyTyping();
+            const scope = targetKey;
+            requestAnimationFrame(() => {
+              if (currentTarget.current !== scope) return;
+              textarea.current?.focus();
+              textarea.current?.setSelectionRange(next.cursor, next.cursor);
+            });
+          }}
+        />
         <Button
           type="button"
           variant="ghost"
@@ -760,17 +825,18 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
         <input
           ref={fileInput}
           type="file"
-          accept={ATTACHMENT_MIMES.join(",")}
+          accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,video/mp4,video/webm,video/quicktime,video/x-matroska,audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/aac,application/pdf,application/zip"
           multiple
           hidden
-          onChange={(event) => void selectFiles(event.target?.files)}
+          onChange={(event) => void selectFiles(event.target.files)}
         />
         <textarea
+          ref={textarea}
           disabled={disabled}
           aria-label="Message"
           placeholder={
             me.kind === "none"
-              ? "Sign in or join as a guest to chat"
+              ? "Join as a guest to chat"
               : target
                 ? `Message ${target.title}`
                 : "Choose a room"
@@ -779,6 +845,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
           maxLength={2000}
           value={text}
           onChange={(e) => {
+            setEmojiError(null);
             textRef.current = e.target.value;
             setText(e.target.value);
             notifyTyping();
@@ -789,7 +856,7 @@ export function ChatComposer({ enabled = true }: { enabled?: boolean }) {
               submit();
             }
           }}
-          className="max-h-28 min-h-9 flex-1 resize-none bg-transparent px-1 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+          className="max-h-28 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed sm:text-sm"
         />
         <Button
           type="submit"

@@ -71,7 +71,7 @@ export function useAttachmentQueue({ scope, upload, discard }: Options) {
         try {
           result = await callbacks.current.upload(image.file);
         } catch {
-          result = { ok: false, error: "Image upload failed. Please retry." };
+          result = { ok: false, error: "File upload failed. Please retry." };
         }
         if (!current() || !store.current.some((item) => item.id === image.id)) {
           if (result.ok) void callbacks.current.discard(result.data.path).catch(() => undefined);

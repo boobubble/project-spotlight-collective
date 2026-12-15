@@ -4,14 +4,14 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chatErrorMessage } from "./chat-errors";
+import { messageSearchInput, searchAuthorizedHistory, SEARCH_PAGE_SIZE } from "./message-search";
 import { acknowledgeMutation } from "./mutation-ack";
 import { attachmentBrowserUrl } from "./attachment-url";
 import {
   ATTACHMENT_BUCKET,
   ATTACHMENT_MAX_COUNT,
-  attachmentKind,
   attachmentPath,
-  kindFromPath,
+  signatureMatches,
   ownsAttachmentPath,
   validateAttachment,
   type ChatAttachment,
@@ -113,13 +113,15 @@ async function withReactions(rows: DbMessage[], userId: string | null): Promise<
   const counts = new Map<string, Map<string, { count: number; mine: boolean }>>();
   const attachments = new Map<string, ChatAttachment[]>();
   if (ids.length) {
-    const nonDeletedIds = rows.filter((row) => !row.deleted_at).map((row) => row.id);
+    const imageIds = rows
+      .filter((row) => row.kind === "image" && !row.deleted_at)
+      .map((row) => row.id);
     const [fileResult, reactionResult] = await Promise.all([
-      nonDeletedIds.length
+      imageIds.length
         ? supabaseAdmin
             .from("chat_attachments")
             .select("id,message_id,storage_path,mime_type,size_bytes")
-            .in("message_id", nonDeletedIds)
+            .in("message_id", imageIds)
         : Promise.resolve({ data: [], error: null }),
       supabaseAdmin
         .from("chat_message_reactions")
@@ -136,7 +138,6 @@ async function withReactions(rows: DbMessage[], userId: string | null): Promise<
         path: file.storage_path,
         mime: file.mime_type,
         size: file.size_bytes,
-        kind: file.mime_type ? attachmentKind(file.mime_type) : kindFromPath(file.storage_path),
       });
       attachments.set(file.message_id, list);
     }
@@ -215,15 +216,14 @@ export const uploadChatAttachment = createServerFn({ method: "POST" })
       if (!(await attachmentStorageReady()))
         return fail(chatErrorMessage("attachment_storage_unavailable"));
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!signatureMatches(bytes, file.type))
+        return fail("The file does not match its type.");
       const path = attachmentPath(actor.userId, crypto.randomUUID(), file.type);
       const { error } = await supabaseAdmin.storage
         .from(ATTACHMENT_BUCKET)
         .upload(path, bytes, { contentType: file.type, upsert: false });
-      if (error) return fail("Upload failed. Please try again.");
-      return {
-        ok: true,
-        data: { path, mime: file.type as AttachmentMime, size: file.size },
-      };
+      if (error) return fail("File upload failed. Please try again.");
+      return { ok: true, data: { path, mime: file.type as AttachmentMime, size: file.size } };
     },
   );
 
@@ -364,6 +364,48 @@ export const listChatMessages = createServerFn({ method: "GET" })
     return { ok: true, data: await withReactions(r.data ?? [], a.userId) };
   });
 
+export const searchChatMessages = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => messageSearchInput.parse(input))
+  .handler(
+    async ({
+      data,
+    }): Promise<
+      Result<{ messages: ChatMessage[]; nextBeforeSeq: number | null; scanned: number }>
+    > => {
+      const actor = await resolveActor(false);
+      if (actor.kind === "none") return fail(chatErrorMessage("not_signed_in"));
+      try {
+        const result = await searchAuthorizedHistory(
+          async (beforeSeq) => {
+            const page = await rpc<DbMessage[]>("chat_list_messages", {
+              _room_id: data.target.roomId,
+              _conversation_id: data.target.conversationId,
+              _user_id: actor.userId,
+              _guest_id: actor.guestId,
+              _before_seq: beforeSeq,
+              _after_seq: null,
+              _limit: SEARCH_PAGE_SIZE,
+            });
+            if (!page.ok) throw new Error(chatErrorMessage(page.error));
+            return page.data ?? [];
+          },
+          data.query,
+          data.beforeSeq,
+        );
+        return {
+          ok: true,
+          data: {
+            messages: await withReactions(result.rows, actor.userId),
+            nextBeforeSeq: result.nextBeforeSeq,
+            scanned: result.scanned,
+          },
+        };
+      } catch {
+        return fail("Messages could not be searched. Check your access and try again.");
+      }
+    },
+  );
+
 export const listChatMessageUpdates = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) =>
     z
@@ -429,13 +471,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       deletedAt: row.deleted_at,
       clientMessageId: row.client_message_id,
       reactions: [],
-      attachments: data.attachmentPaths.map((path) => ({
-        id: path,
-        path,
-        mime: "",
-        size: 0,
-        kind: kindFromPath(path),
-      })),
+      attachments: data.attachmentPaths.map((path) => ({ id: path, path, mime: "", size: 0 })),
     };
     // A text send is already acknowledged by the authoritative V5 row.
     // Reactions are reconciled by authorized reads; don't delay sending on it.
@@ -444,16 +480,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       const [enriched] = await withReactions([row], a.userId);
       return enriched ?? persisted;
     });
-    return {
-      ok: true,
-      data: {
-        ...msg,
-        attachments: (msg.attachments ?? []).map((att) => ({
-          ...att,
-          kind: att.kind ?? attachmentKind(att.mime),
-        })),
-      },
-    };
+    return { ok: true, data: msg };
   });
 
 export const deleteChatMessage = createServerFn({ method: "POST" })

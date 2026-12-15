@@ -67,7 +67,9 @@ export const entrySchema = z.object({
   winnerId: z.string().uuid().nullable(),
   parentId: z.string().uuid().nullable(),
   imagePath: z.string().nullable(),
-  backgroundId: z.string().max(80).nullable().default(null),
+  // Older social_entry_dto versions omit this field. Keep their entries readable
+  // while preserving the selected background when the RPC supports it.
+  backgroundId: z.string().max(80).nullable().optional().default(null),
   owned: z.boolean().default(false),
 });
 export type SocialEntry = z.infer<typeof entrySchema>;

@@ -42,8 +42,20 @@ export async function loadSocialPage(
     _period: input.period,
     _admin: input.admin,
   });
-  if (!error) return pageSchema.parse(data);
-  if (!isMissingContract(error)) throw new Error("This section could not be loaded. Please retry.");
+  if (!error) {
+    const parsed = pageSchema.safeParse(data);
+    if (!parsed.success) {
+      console.error("[Social] social_page DTO validation failed:", {
+        issues: parsed.error.issues.map(({ code, path }) => ({ code, path })),
+      });
+      throw new Error("This section could not be loaded. Please retry.");
+    }
+    return parsed.data;
+  }
+  if (!isMissingContract(error)) {
+    console.error("[Social] social_page RPC failed:", { code: error.code ?? "unknown" });
+    throw new Error("This section could not be loaded. Please retry.");
+  }
   const result = emptyPage(
     "This service is not available yet. Your existing data has not been changed.",
   );
@@ -58,7 +70,12 @@ export async function loadSocialPage(
     else if (input.search)
       query = query.ilike("display_name", `%${input.search.replace(/[%_\\]/g, "")}%`);
     const profileResult = await query;
-    if (profileResult.error) throw new Error("Profiles could not be loaded. Please retry.");
+    if (profileResult.error) {
+      console.error("[Social] profiles fallback query failed:", {
+        code: profileResult.error.code ?? "unknown",
+      });
+      throw new Error("Profiles could not be loaded. Please retry.");
+    }
     result.profiles = (profileResult.data ?? []).slice(0, 30).map((p) => ({
       id: p.id,
       name: p.display_name,

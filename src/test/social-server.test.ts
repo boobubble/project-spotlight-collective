@@ -2,11 +2,176 @@ import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { executeSocialAction, loadSocialPage } from "@/lib/social/social.server";
-import { pageInputSchema } from "@/lib/social/contracts";
+import { emptyPage, pageInputSchema } from "@/lib/social/contracts";
 import { catalogWriteSchema } from "@/lib/social/admin-catalog";
 const id = "10000000-0000-4000-8000-000000000001";
 const asClient = (value: unknown) => value as SupabaseClient<Database>;
 describe("social service truth and authorization", () => {
+  it.each([
+    { section: "feed", kind: "post" as const },
+    { section: "poetry", kind: "poem" as const },
+    { section: "find-friends", kind: null },
+  ])("loads $section using the shared social_page contract", async ({ section, kind }) => {
+    const page = {
+      ...emptyPage(),
+      ready: true,
+      entries: kind
+        ? [
+            {
+              id,
+              kind,
+              title: "Example",
+              body: "Content",
+              authorId: id,
+              authorName: "Member",
+              createdAt: "2026-12-07T00:00:00Z",
+              status: "published" as const,
+              category: "",
+              language: "",
+              communityId: null,
+              likes: 0,
+              comments: 0,
+              votes: 0,
+              liked: false,
+              bookmarked: false,
+              member: false,
+              voted: false,
+              startsAt: null,
+              endsAt: null,
+              winnerId: null,
+              parentId: null,
+              imagePath: null,
+              owned: true,
+            },
+          ]
+        : [],
+      profiles:
+        section === "find-friends"
+          ? [
+              {
+                id,
+                name: "Member",
+                username: "member",
+                bio: null,
+                avatarUrl: null,
+                gender: null,
+                friendship: "none" as const,
+                xp: 0,
+                trendingScore: 0,
+              },
+            ]
+          : [],
+    };
+    const rpc = vi.fn().mockResolvedValue({ data: page, error: null });
+    const result = await loadSocialPage(
+      asClient({ rpc }),
+      id,
+      pageInputSchema.parse({ section }),
+    );
+    expect(rpc).toHaveBeenCalledWith("social_page", {
+      _section: section,
+      _search: "",
+      _page: 0,
+      _filter: "all",
+      _entry_id: null,
+      _period: "all",
+      _admin: false,
+    });
+    expect(result.ready).toBe(true);
+    if (kind) expect(result.entries[0]?.backgroundId).toBeNull();
+    if (section === "find-friends") expect(result.profiles[0]?.id).toBe(id);
+  });
+  it("preserves a poetry background returned by a newer RPC DTO", async () => {
+    const page = {
+      ...emptyPage(),
+      ready: true,
+      entries: [
+        {
+          id,
+          kind: "poem",
+          title: "Example",
+          body: "Content",
+          authorId: id,
+          authorName: "Member",
+          createdAt: "2026-12-07T00:00:00Z",
+          status: "published",
+          category: "",
+          language: "",
+          communityId: null,
+          likes: 0,
+          comments: 0,
+          votes: 0,
+          liked: false,
+          bookmarked: false,
+          member: false,
+          voted: false,
+          startsAt: null,
+          endsAt: null,
+          winnerId: null,
+          parentId: null,
+          imagePath: null,
+          backgroundId: "love-rose-bokeh",
+          owned: true,
+        },
+      ],
+    };
+    const rpc = vi.fn().mockResolvedValue({ data: page, error: null });
+    const result = await loadSocialPage(
+      asClient({ rpc }),
+      id,
+      pageInputSchema.parse({ section: "poetry" }),
+    );
+    expect(result.entries[0]?.backgroundId).toBe("love-rose-bokeh");
+  });
+  it("logs DTO validation failures without logging response values", async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValue({ data: { ready: true, entries: [{ body: "private text" }] }, error: null });
+    const diagnostic = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await expect(
+        loadSocialPage(asClient({ rpc }), id, pageInputSchema.parse({ section: "feed" })),
+      ).rejects.toThrow("could not be loaded");
+      expect(diagnostic).toHaveBeenCalledWith(
+        "[Social] social_page DTO validation failed:",
+        expect.objectContaining({ issues: expect.any(Array) }),
+      );
+      expect(JSON.stringify(diagnostic.mock.calls)).not.toContain("private text");
+    } finally {
+      diagnostic.mockRestore();
+    }
+  });
+  it("distinguishes Find Friends fallback RLS errors from an RPC failure", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: "PGRST202", message: "social_page unavailable" },
+    });
+    const query = {
+      select: vi.fn(),
+      order: vi.fn(),
+      range: vi.fn().mockResolvedValue({ data: null, error: { code: "42501", message: "denied" } }),
+      ilike: vi.fn(),
+      eq: vi.fn(),
+    };
+    query.select.mockReturnValue(query);
+    query.order.mockReturnValue(query);
+    const diagnostic = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await expect(
+        loadSocialPage(
+          asClient({ rpc, from: vi.fn().mockReturnValue(query) }),
+          id,
+          pageInputSchema.parse({ section: "find-friends" }),
+        ),
+      ).rejects.toThrow("Profiles could not be loaded");
+      expect(diagnostic).toHaveBeenCalledWith("[Social] profiles fallback query failed:", {
+        code: "42501",
+      });
+      expect(JSON.stringify(diagnostic.mock.calls)).not.toContain("denied");
+    } finally {
+      diagnostic.mockRestore();
+    }
+  });
   it("does not turn a missing friend-request service into an unrelated user directory", async () => {
     const rpc = vi
       .fn()

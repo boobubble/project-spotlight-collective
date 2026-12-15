@@ -27,7 +27,7 @@ import { mergeMessages } from "@/lib/chat/merge-messages";
 import { chatDoorbell, isChatDoorbell } from "@/lib/chat/realtime-events";
 import { publishPersistedHint } from "@/lib/chat/persisted-hint";
 import { useChatAuthState } from "@/components/chat/auth-state";
-import type { UploadedAttachment } from "@/lib/chat/attachments";
+import { attachmentKind, type UploadedAttachment } from "@/lib/chat/attachments";
 import { readLoadedHistory, readNewMessages } from "@/lib/chat/sync-history";
 import {
   chatPollDelay,
@@ -582,7 +582,7 @@ export function useYaarzoChat() {
             deletedAt: null,
             clientMessageId,
             reactions: [],
-            attachments: uploads.map((file) => ({ id: file.path, ...file })),
+            attachments: uploads.map((file) => ({ id: file.path, ...file, kind: attachmentKind(file.mime) })),
             state: "pending",
           };
       setReply(null);

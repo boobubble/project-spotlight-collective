@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSocialIdentity } from "@/lib/social/identity";
+import { GUEST_RESTRICTED } from "@/lib/chat/chat-errors";
 import { getSocialPage } from "@/lib/social/social.functions";
 import type { SocialPage, SocialProfile } from "@/lib/social/contracts";
 
@@ -187,43 +188,30 @@ function FeedStories({ pages, onCompose }: { pages?: FeedPages; onCompose?: () =
 }
 
 export function FeedAccountPrompt({ composeRequest }: { composeRequest: number }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (composeRequest > 0) setOpen(true);
-  }, [composeRequest]);
   return (
     <>
-      <section className="feed-composer rounded-lg border border-border bg-card p-3">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-primary">
-            <Users className="size-5" />
-          </span>
-          <Button
-            variant="outline"
-            className="h-10 min-w-0 justify-start rounded-full text-xs text-muted-foreground"
-            onClick={() => setOpen(true)}
-          >
-            What's on your mind?
-          </Button>
-        </div>
-      </section>
       <FeedFilters />
       <section className="rounded-lg border border-border bg-card p-5 text-center">
         <MessageCircle className="mx-auto mb-3 size-6 text-primary" />
         <h2 className="text-sm font-bold">Your community is waiting</h2>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Sign in to see your feed and share a post.
+        <p
+          role={composeRequest > 0 ? "status" : undefined}
+          className="mt-2 text-xs text-muted-foreground"
+        >
+          {GUEST_RESTRICTED}
         </p>
-        {open ? (
-          <p role="status" className="mt-3 text-xs text-highlight">
-            Sign in to create your post.
-          </p>
-        ) : null}
-        <Button size="sm" className="mt-4" asChild>
-          <Link to="/chatroom" search={{ account: "signin" }}>
-            Open my account
-          </Link>
-        </Button>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <Button size="sm" asChild>
+            <Link to="/account" search={{ mode: "signup" }}>
+              Join Yaarzo
+            </Link>
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link to="/account" search={{ mode: "signin" }}>
+              Login
+            </Link>
+          </Button>
+        </div>
       </section>
     </>
   );

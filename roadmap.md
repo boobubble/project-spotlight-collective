@@ -218,3 +218,6 @@
 - [ ] Lobby and @mention notifications: no such notification records exist yet; live push for stored notifications needs separately approved database changes.
 
 - [x] Landing: two entry buttons (Join Yaarzo, Login) opening one popup with Login, Continue as Guest and Create Account; verified in browser at 1280/360/320 incl. a real guest join. Real login/registration submit not exercised (no test account).
+- [x] Guest permissions: restricted-action message and Join Yaarzo / Login entry points on Feed and Poetry; guest social writes already refused by the server.
+- [ ] Guest read-only Feed and Poetry: waits on owner approval of `db/proposals/11-guest-social-read.sql` (12 local fixture checks pass; nothing applied). After approval: server read path for guests and read-only views.
+- [ ] Guest DMs and guest message reactions: the live chat stores both against registered accounts only; needs a separately approved database change.

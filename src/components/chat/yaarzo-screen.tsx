@@ -252,7 +252,7 @@ function LeftSidebar({
           <Settings />
           Settings & account
         </Button>
-        {feed ? (
+        {feed && me.kind === "user" ? (
           <Button onClick={onCreatePost} className="h-11 w-full">
             <Plus />
             Create Post

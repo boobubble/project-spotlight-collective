@@ -1,4 +1,6 @@
 // Client-safe: turns database error codes from the V5 chat functions into plain messages.
+/** Shown whenever a guest or signed-out visitor attempts an account-only action. */
+export const GUEST_RESTRICTED = "Create an account or log in to use this feature.";
 const messages: Record<string, string> = {
   guest_access_disabled: "Guest access is turned off right now.",
   invalid_nickname: "Nicknames are 2–24 letters, numbers, spaces or underscores.",
@@ -28,8 +30,8 @@ const messages: Record<string, string> = {
   target_protected: "You cannot moderate that person.",
   cannot_moderate_self: "You cannot moderate yourself.",
   option_disabled: "That setting is disabled by the administrators.",
-  guests_cannot: "Create a free account to do that.",
-  guests_cannot_attach: "Sign in to attach images.",
+  guests_cannot: GUEST_RESTRICTED,
+  guests_cannot_attach: GUEST_RESTRICTED,
   attachment_storage_unavailable:
     "Image attachments are unavailable until private storage is configured.",
   invalid_attachment: "Choose a valid image up to 5 MB.",

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/notification-state";
 import { useServerFn } from "@tanstack/react-start";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -64,6 +65,11 @@ export function useYaarzoChat() {
   const [meLoaded, setMeLoaded] = useState(false);
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
+  // Tells the central tab-icon state to recheck when the unread direct-message total changes.
+  const unreadTotal = conversations.reduce((total, c) => total + c.unread, 0);
+  useEffect(() => {
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
+  }, [unreadTotal]);
   const [target, setTarget] = useState<ChatTarget | null>(null);
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const messagesRef = useRef(messages);

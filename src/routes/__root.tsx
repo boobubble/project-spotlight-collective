@@ -17,6 +17,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ChatAuthState } from "@/components/chat/auth-state";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { NotificationFavicon } from "@/components/notifications/notification-favicon";
 import { getThemeBootstrap } from "@/lib/themes.functions";
 import { resolveTheme, themeArea } from "@/lib/themes";
 
@@ -146,6 +147,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <ChatAuthState>
+        <NotificationFavicon href={faviconHref(initial?.favicon)} />
         <ThemeProvider initial={initial}>
           <Outlet />
         </ThemeProvider>

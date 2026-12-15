@@ -5,7 +5,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { useSocialIdentity } from "@/lib/social/identity";
 import { alertFaviconUrl } from "@/lib/notifications/favicon-tint";
 import { getNotificationState } from "@/lib/notifications/notification.functions";
-import { NOTIFICATIONS_CHANGED, qualifyingUnread } from "@/lib/notifications/notification-state";
+import {
+  NOTIFICATIONS_CHANGED,
+  badgeLabel,
+  qualifyingUnread,
+} from "@/lib/notifications/notification-state";
 
 const setIcon = (href: string) =>
   document
@@ -34,12 +38,12 @@ export function NotificationFavicon({ href }: { href: string }) {
     window.addEventListener(NOTIFICATIONS_CHANGED, refresh);
     return () => window.removeEventListener(NOTIFICATIONS_CHANGED, refresh);
   }, [id, refetch]);
-  const alert = !!id && qualifyingUnread(query.data) > 0;
+  const label = id ? badgeLabel(qualifyingUnread(query.data)) : null;
   useEffect(() => {
     let alive = true;
-    if (!alert) setIcon(href);
+    if (!label) setIcon(href);
     else
-      void alertFaviconUrl(href)
+      void alertFaviconUrl(href, label)
         .then((url) => {
           if (alive) setIcon(url);
         })
@@ -47,6 +51,6 @@ export function NotificationFavicon({ href }: { href: string }) {
     return () => {
       alive = false;
     };
-  }, [alert, href, path]);
+  }, [label, href, path]);
   return null;
 }

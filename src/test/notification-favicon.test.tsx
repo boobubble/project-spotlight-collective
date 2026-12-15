@@ -9,12 +9,13 @@ vi.mock("@/lib/social/identity", () => ({
 }));
 vi.mock("@/lib/notifications/notification.functions", () => ({ getNotificationState: mock.load }));
 vi.mock("@/lib/notifications/favicon-tint", () => ({
-  alertFaviconUrl: (href: string) => Promise.resolve(`red:${href}`),
+  alertFaviconUrl: (href: string, label: string) => Promise.resolve(`red:${href}#${label}`),
 }));
 import { NotificationFavicon } from "@/components/notifications/notification-favicon";
 import {
   NOTIFICATIONS_CHANGED,
   alertPixel,
+  badgeLabel,
   categoryForLink,
   countByCategory,
   emptyCounts,
@@ -73,6 +74,26 @@ describe("notification rules", () => {
 });
 
 describe("tab icon", () => {
+  it("labels the badge with the real count and 99+ above 99", () => {
+    expect([0, 1, 2, 3, 9, 10, 99, 100].map(badgeLabel)).toEqual([
+      null,
+      "1",
+      "2",
+      "3",
+      "9",
+      "10",
+      "99",
+      "99+",
+    ]);
+  });
+  it("shows only the count from switched-on categories and updates when it changes", async () => {
+    mock.load.mockResolvedValue(state({ feed: 7, messages: 3 }, { feed: false }));
+    mount();
+    await waitFor(() => expect(icon()).toBe("red:/favicon.png#3"));
+    mock.load.mockResolvedValue(state({ feed: 7, messages: 120 }, { feed: false }));
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
+    await waitFor(() => expect(icon()).toBe("red:/favicon.png#99+"));
+  });
   it("stays normal with nothing unread and for a switched-off category", async () => {
     mock.load.mockResolvedValue(state({ feed: 3 }, { feed: false }));
     mount();
@@ -82,11 +103,10 @@ describe("tab icon", () => {
   it("turns red on an unread item, stays red while another remains, then returns to normal", async () => {
     mock.load.mockResolvedValue(state({ feed: 1, friend_requests: 1 }));
     mount();
-    await waitFor(() => expect(icon()).toBe("red:/favicon.png"));
+    await waitFor(() => expect(icon()).toBe("red:/favicon.png#2"));
     mock.load.mockResolvedValue(state({ friend_requests: 1 }));
     window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
-    await waitFor(() => expect(mock.load).toHaveBeenCalledTimes(2));
-    expect(icon()).toBe("red:/favicon.png");
+    await waitFor(() => expect(icon()).toBe("red:/favicon.png#1"));
     mock.load.mockResolvedValue(state({}));
     window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
     await waitFor(() => expect(icon()).toBe("/favicon.png"));
@@ -94,7 +114,7 @@ describe("tab icon", () => {
   it("recalculates when a switch changes and when marking read refreshes social data", async () => {
     mock.load.mockResolvedValue(state({ competitions: 1 }));
     const { client } = mount();
-    await waitFor(() => expect(icon()).toBe("red:/favicon.png"));
+    await waitFor(() => expect(icon()).toBe("red:/favicon.png#1"));
     mock.load.mockResolvedValue(state({ competitions: 1 }, { competitions: false }));
     await client.invalidateQueries({ queryKey: ["social", "user-a", 1] });
     await waitFor(() => expect(icon()).toBe("/favicon.png"));
@@ -102,7 +122,7 @@ describe("tab icon", () => {
   it("returns to normal on logout and never shows a previous account's state", async () => {
     mock.load.mockResolvedValue(state({ messages: 4 }));
     const view = mount();
-    await waitFor(() => expect(icon()).toBe("red:/favicon.png"));
+    await waitFor(() => expect(icon()).toBe("red:/favicon.png#4"));
     mock.load.mockReturnValue(new Promise(() => undefined));
     mock.id = "user-b";
     mock.revision = 2;

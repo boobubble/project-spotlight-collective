@@ -63,3 +63,10 @@ export function alertPixel(r: number, g: number, b: number): [number, number, nu
   const base = light - chroma / 2;
   return [Math.round((base + chroma) * 255), Math.round(base * 255), Math.round(base * 255)];
 }
+
+/** The number drawn on the red icon: the real count, or 99+ above 99; nothing at zero. */
+export function badgeLabel(count: number): string | null {
+  const whole = Math.floor(count);
+  if (!(whole > 0)) return null;
+  return whole > 99 ? "99+" : String(whole);
+}

@@ -216,3 +216,5 @@
 - [x] Red tab icon while the signed-in account has unread notifications in switched-on categories; normal icon otherwise and after logout.
 - [ ] Confirm with a real signed-in account in a browser tab (needs a test login).
 - [ ] Lobby and @mention notifications: no such notification records exist yet; live push for stored notifications needs separately approved database changes.
+
+- [x] Landing: two entry buttons (Join Yaarzo, Login) opening one popup with Login, Continue as Guest and Create Account; verified in browser at 1280/360/320 incl. a real guest join. Real login/registration submit not exercised (no test account).

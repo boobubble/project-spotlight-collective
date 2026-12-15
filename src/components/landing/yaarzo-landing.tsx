@@ -728,6 +728,7 @@ export function YaarzoLanding() {
           <span>Conversations. Creativity. Connection.</span>
         </div>
       </footer>
+      <AuthModal view={auth} onViewChange={setAuth} />
     </div>
   );
 }
@@ -839,7 +840,6 @@ function ChatPreview() {
         </div>
         <Check size={16} />
       </div>
-      <AuthModal view={auth} onViewChange={setAuth} />
     </div>
   );
 }

@@ -21,11 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  registerWithEmail,
-  sendPasswordReset,
-  signInWithEmail,
-} from "@/lib/auth/account-actions";
+import { registerWithEmail, sendPasswordReset, signInWithEmail } from "@/lib/auth/account-actions";
 import type { UiMessage, YaarzoChatState } from "@/hooks/use-yaarzo-chat";
 import { useChat } from "./chat-context";
 import { MessageActions, ProfileSettings } from "./chat-tools";

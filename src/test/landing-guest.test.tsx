@@ -70,7 +70,9 @@ describe("landing entry popup", () => {
     expect(state.join).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Guest name"), { target: { value: "Rahul" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue as Guest" }));
-    await waitFor(() => expect(state.navigate).toHaveBeenCalledWith({ to: "/chatroom", search: {} }));
+    await waitFor(() =>
+      expect(state.navigate).toHaveBeenCalledWith({ to: "/chatroom", search: {} }),
+    );
     expect(state.join).toHaveBeenCalledTimes(1);
     expect(state.join).toHaveBeenCalledWith(`Rahul_${id}`, "other");
   });

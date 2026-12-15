@@ -191,7 +191,11 @@ function GuestForm() {
         <p className="text-sm leading-6 text-foreground">
           You already have a guest session as <strong>{me.name}</strong>.
         </p>
-        <Button type="button" onClick={() => void enter()} className="accent-button h-10 w-full text-sm">
+        <Button
+          type="button"
+          onClick={() => void enter()}
+          className="accent-button h-10 w-full text-sm"
+        >
           Continue to Chatrooms
         </Button>
       </div>
@@ -241,7 +245,9 @@ function GuestForm() {
             {tag}
           </p>
           <p className="truncate text-[11px] text-muted-foreground">
-            {preview.ok ? `You will appear as ${preview.nickname}` : "Added to the end of your name"}
+            {preview.ok
+              ? `You will appear as ${preview.nickname}`
+              : "Added to the end of your name"}
           </p>
         </div>
         <Button

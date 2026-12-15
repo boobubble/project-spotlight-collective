@@ -209,4 +209,5 @@
 - [x] Browser-tab icon loads from the saved setting with a versioned address; default is the neutral Yaarzo mark, no longer a copy of the logo. No schema, policy or bucket setting changed.
 - [ ] Live admin upload/change/remove in a real browser tab — needs an authorized administrator session.
 - [ ] "Landing-page authentication changes" (sections 1–6 of the same brief) — not received; only section 7 was sent.
-- [ ] Chat attachment read rule (security finding) — waiting on the owner's approval to change a storage policy.
+- [x] Chat attachment read rule (security finding): read-only check shows access is already limited indirectly by chat message rules; proposal 10 (remove the unused direct read rule) and rollback written for review.
+- [ ] Apply proposal 10 — waiting on the owner's approval after reviewing the SQL; not executed.

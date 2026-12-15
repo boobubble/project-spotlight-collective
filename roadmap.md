@@ -211,3 +211,8 @@
 - [ ] "Landing-page authentication changes" (sections 1–6 of the same brief) — not received; only section 7 was sent.
 - [x] Chat attachment read rule (security finding): read-only check shows access is already limited indirectly by chat message rules; proposal 10 (remove the unused direct read rule) and rollback written for review.
 - [ ] Apply proposal 10 — waiting on the owner's approval after reviewing the SQL; not executed.
+
+## Notification tab icon
+- [x] Red tab icon while the signed-in account has unread notifications in switched-on categories; normal icon otherwise and after logout.
+- [ ] Confirm with a real signed-in account in a browser tab (needs a test login).
+- [ ] Lobby and @mention notifications: no such notification records exist yet; live push for stored notifications needs separately approved database changes.

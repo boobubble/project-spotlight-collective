@@ -9,7 +9,10 @@ export const notificationCategories = [
 ] as const;
 export type NotificationCategory = (typeof notificationCategories)[number];
 export type NotificationCounts = Record<NotificationCategory, number>;
-export type NotificationState = { counts: NotificationCounts; preferences: Record<string, boolean> };
+export type NotificationState = {
+  counts: NotificationCounts;
+  preferences: Record<string, boolean>;
+};
 export const NOTIFICATIONS_CHANGED = "yaarzo:notifications-changed";
 
 export function emptyCounts(): NotificationCounts {

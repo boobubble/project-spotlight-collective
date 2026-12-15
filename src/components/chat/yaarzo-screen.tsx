@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { BrandLogo } from "@/components/branding/brand-logo";
+import { ThemeIcon } from "@/components/theme/theme-provider";
+import { MessageSearch } from "./message-search";
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   Compass,
@@ -11,7 +14,6 @@ import {
   PanelLeft,
   MessageCircle,
   MoreHorizontal,
-  Palette,
   Paperclip,
   PenLine,
   Radio,
@@ -29,6 +31,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,13 +39,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ChatProvider, useChat } from "@/components/chat/chat-context";
 import {
   ChatAccountCard,
@@ -71,52 +67,6 @@ type NavItem = {
   tone?: "violet" | "pink" | "cyan" | "amber" | "green";
 };
 
-type YaarzoTheme = "glass" | "cyber" | "neon" | "black";
-const themeLabels: Record<YaarzoTheme, string> = {
-  glass: "Midnight Violet",
-  cyber: "Electric Blue",
-  neon: "Neon Magenta",
-  black: "Deep Black",
-};
-
-function ThemePicker({
-  value,
-  onChange,
-  compact = false,
-}: {
-  value: YaarzoTheme;
-  onChange: (theme: YaarzoTheme) => void;
-  compact?: boolean;
-}) {
-  return (
-    <div className={compact ? "w-9" : "w-full"}>
-      <Select value={value} onValueChange={(next) => onChange(next as YaarzoTheme)}>
-        <SelectTrigger
-          aria-label="Choose visual theme"
-          className={`${compact ? "w-9 px-2 [&>span]:hidden [&>svg:last-child]:hidden" : "w-full"} theme-trigger h-8 border-border bg-secondary/70 text-[9px] shadow-brand`}
-        >
-          <Palette className="size-3.5 shrink-0 text-highlight" />
-          <SelectValue />
-          {!compact ? (
-            <span className="ml-auto flex items-center gap-0.5" aria-hidden="true">
-              <i className="size-1.5 rounded-full bg-highlight" />
-              <i className="size-1.5 rounded-full bg-cyan" />
-              <i className="size-1.5 rounded-full bg-amber" />
-            </span>
-          ) : null}
-        </SelectTrigger>
-        <SelectContent>
-          {Object.entries(themeLabels).map(([theme, label]) => (
-            <SelectItem key={theme} value={theme}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
 const primaryNavigation: NavItem[] = [
   { label: "Home", icon: Home, tone: "cyan" },
   { label: "Feed", icon: Compass, tone: "amber" },
@@ -142,11 +92,7 @@ const personalNavigation: NavItem[] = [
 function Brand() {
   return (
     <div className="flex h-[68px] items-center gap-2.5 border-b border-sidebar-border px-3.5">
-      <div className="brand-mark flex size-9 items-center justify-center rounded-lg text-highlight-foreground">
-        <span className="font-display text-xl font-bold" aria-hidden="true">
-          Y
-        </span>
-      </div>
+      <BrandLogo compact />
       <div className="min-w-0">
         <div className="font-display text-[19px] font-extrabold leading-none text-foreground">
           Yaarzo
@@ -236,8 +182,6 @@ function LeftSidebar({
   onSelect,
   mobile,
   onClose,
-  theme,
-  onThemeChange,
   onOpenProfile,
   onCreatePost,
 }: {
@@ -246,8 +190,6 @@ function LeftSidebar({
   onSelect: (label: string) => void;
   mobile?: boolean;
   onClose?: () => void;
-  theme: YaarzoTheme;
-  onThemeChange: (theme: YaarzoTheme) => void;
   onOpenProfile?: () => void;
 }) {
   const { me } = useChat();
@@ -311,9 +253,6 @@ function LeftSidebar({
           <Settings />
           Settings & account
         </Button>
-        <div className="flex items-center gap-1.5">
-          <ThemePicker value={theme} onChange={onThemeChange} />
-        </div>
         {feed ? (
           <Button onClick={onCreatePost} className="h-11 w-full">
             <Plus />
@@ -357,7 +296,13 @@ function MembersPanel({
   );
 }
 
-function ProfilePanel({ onClose }: { onClose: () => void }) {
+function ProfilePanel({
+  onClose,
+  initialMode,
+}: {
+  onClose: () => void;
+  initialMode?: "guest" | "signin" | "signup" | undefined;
+}) {
   return (
     <aside className="premium-panel flex h-full w-[300px] max-w-[88vw] shrink-0 flex-col border-l border-border bg-sidebar">
       <header className="flex h-[68px] items-center justify-between border-b border-border px-3.5">
@@ -377,7 +322,7 @@ function ProfilePanel({ onClose }: { onClose: () => void }) {
         <div className="profile-ring relative mb-4 flex size-20 items-center justify-center overflow-hidden rounded-full border-2 border-highlight/70 bg-highlight/10 shadow-highlight">
           <CircleUser className="size-8 text-highlight" />
         </div>
-        <ProfileAccount />
+        <ProfileAccount key={initialMode} initialMode={initialMode} />
         <div className="mt-5 grid w-full grid-cols-3 gap-1.5">
           {[
             ["—", "Posts"],
@@ -411,22 +356,27 @@ function EmptyChat({
   openingDm,
   entryId,
   composeRequest,
+  searchOpen,
+  setSearchOpen,
 }: {
+  searchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
   composeRequest: number;
   active: string;
   controls: PanelControls;
   openingDm: boolean;
   entryId?: string | undefined;
 }) {
-  const { target, connection, me, realtime } = useChat();
+  const { target, connection, me, realtime, searchScope } = useChat();
+  useEffect(() => setSearchOpen(false), [searchScope, active, setSearchOpen]);
   const isDm = active === "Direct Messages";
   const isChat = active === "Chatrooms" || isDm;
   const iconBtn =
     "size-8 text-muted-foreground data-[on=true]:bg-secondary data-[on=true]:text-primary";
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header
-        className={`${!isChat ? "feed-subheader" : ""} premium-panel grid h-[60px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card/80 px-2.5 lg:h-[68px] lg:px-3.5`}
+        className={`${!isChat ? "feed-subheader" : "chat-room-toolbar"} premium-panel grid h-[60px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card/80 px-2.5 lg:h-[68px] lg:px-3.5`}
       >
         <Button
           variant="ghost"
@@ -435,7 +385,7 @@ function EmptyChat({
           data-on={controls.navOpen}
           aria-label="Toggle navigation"
           title="Toggle navigation"
-          className={iconBtn}
+          className={`${iconBtn} ${isChat ? "chat-secondary-nav" : ""}`}
         >
           <PanelLeft />
         </Button>
@@ -466,7 +416,7 @@ function EmptyChat({
               : "Yaarzo social space"}
           </p>
         </div>
-        <div className="flex items-center gap-0.5">
+        <div className="chat-room-actions flex items-center gap-0.5">
           {isChat ? (
             <>
               <RoomTools />
@@ -477,10 +427,12 @@ function EmptyChat({
           <Button
             variant="ghost"
             size="icon"
-            disabled
+            disabled={!isChat || !target || me.kind === "none"}
+            onClick={() => setSearchOpen(!searchOpen)}
+            aria-pressed={searchOpen}
             aria-label="Search conversation"
-            title="Search conversation"
-            className="hidden size-8 text-muted-foreground sm:inline-flex"
+            title="Search messages"
+            className="size-8 shrink-0 text-muted-foreground"
           >
             <Search />
           </Button>
@@ -515,7 +467,7 @@ function EmptyChat({
       </header>
 
       {isChat ? (
-        <div className="flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-card/70 px-3 scrollbar-none">
+        <div className="chat-room-switcher flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-card/70 px-3 scrollbar-none">
           <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-highlight">
             {isDm ? <Send className="size-3.5" /> : <MessageCircle className="size-3.5" />}{" "}
             {isDm ? "Chats" : "Rooms"}
@@ -528,7 +480,11 @@ function EmptyChat({
         className={`chat-canvas flex min-h-0 flex-1 overflow-y-auto ${isChat ? "px-2 py-3 sm:px-4" : ""}`}
       >
         {isChat ? (
-          <ChatFeed showDms={isDm} />
+          searchOpen ? (
+            <MessageSearch key={searchScope} onClose={() => setSearchOpen(false)} />
+          ) : (
+            <ChatFeed showDms={isDm} />
+          )
         ) : (
           <CommunityWorkspace
             section={
@@ -541,7 +497,7 @@ function EmptyChat({
       </main>
 
       {isChat ? (
-        <footer className="premium-panel shrink-0 border-t border-border bg-card/90 p-2.5">
+        <footer className="chat-composer-footer premium-panel shrink-0 border-t border-border bg-card/90 p-2.5">
           <ChatComposer enabled={!openingDm && isChat && (!isDm || !!target?.conversationId)} />
         </footer>
       ) : null}
@@ -550,22 +506,33 @@ function EmptyChat({
 }
 
 export function YaarzoChat({
-  initialSection,
-  entryId,
-}: { initialSection?: string | undefined; entryId?: string | undefined } = {}) {
-  return (
-    <ChatProvider>
-      <YaarzoChatScreen initialSection={initialSection} entryId={entryId} />
-    </ChatProvider>
-  );
-}
-
-function YaarzoChatScreen({
+  initialAccount,
   initialSection,
   entryId,
 }: {
   initialSection?: string | undefined;
   entryId?: string | undefined;
+  initialAccount?: "signin" | "signup" | undefined;
+} = {}) {
+  return (
+    <ChatProvider>
+      <YaarzoChatScreen
+        initialSection={initialSection}
+        entryId={entryId}
+        initialAccount={initialAccount}
+      />
+    </ChatProvider>
+  );
+}
+
+function YaarzoChatScreen({
+  initialAccount,
+  initialSection,
+  entryId,
+}: {
+  initialSection?: string | undefined;
+  entryId?: string | undefined;
+  initialAccount?: "signin" | "signup" | undefined;
 }) {
   const chat = useChat();
   const { totalUnread } = useChatNotifications();
@@ -573,6 +540,7 @@ function YaarzoChatScreen({
   const openDmFn = useServerFn(openChatDm);
   const [openingDm, setOpeningDm] = useState(false);
   const [composeRequest, setComposeRequest] = useState(0);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [active, setActive] = useState(initialSection ?? "Chatrooms");
   const { revision } = useChatAuthState();
   const dmFence = useOperationFence(
@@ -593,12 +561,44 @@ function YaarzoChatScreen({
   const [membersOpen, setMembersOpen] = useState(false);
   const [navDesktop, setNavDesktop] = useState(true);
   const [membersDesktop, setMembersDesktop] = useState(true);
-  const [profile, setProfile] = useState(false);
+  const [profile, setProfile] = useState(!!initialAccount);
+  const [profileMode, setProfileMode] = useState<"guest" | "signup">(
+    initialAccount === "signup" ? "signup" : "guest",
+  );
+  useEffect(() => {
+    if (chat.me.kind === "user") {
+      setProfile(false);
+      if (initialAccount) void navigate({ to: "/chatroom", search: {}, replace: true });
+    }
+  }, [chat.me.kind, initialAccount, navigate]);
   const [isDesktop, setIsDesktop] = useState(true);
   const [wide, setWide] = useState(true);
+  const layout = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const desktopQuery = window.matchMedia("(min-width: 768px)");
+    if (initialSection) return;
+    const viewport = window.visualViewport;
+    const sync = () => {
+      const height = viewport && viewport.scale === 1 ? viewport.height : window.innerHeight;
+      layout.current?.style.setProperty("--chat-viewport-height", `${height}px`);
+      layout.current?.style.setProperty(
+        "--chat-viewport-offset",
+        `${viewport?.scale === 1 ? viewport.offsetTop : 0}px`,
+      );
+    };
+    sync();
+    viewport?.addEventListener("resize", sync);
+    viewport?.addEventListener("scroll", sync);
+    window.addEventListener("resize", sync);
+    return () => {
+      viewport?.removeEventListener("resize", sync);
+      viewport?.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+    };
+  }, [initialSection]);
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
     const wideQuery = window.matchMedia("(min-width: 1280px)");
     const sync = () => {
       setIsDesktop(desktopQuery.matches);
@@ -616,39 +616,6 @@ function YaarzoChatScreen({
       wideQuery.removeEventListener("change", sync);
     };
   }, []);
-  const [theme, setTheme] = useState<YaarzoTheme>("neon");
-
-  useEffect(() => {
-    const savedTheme = window.localStorage.getItem("yaarzo-theme");
-    if (
-      savedTheme === "glass" ||
-      savedTheme === "cyber" ||
-      savedTheme === "neon" ||
-      savedTheme === "black"
-    )
-      setTheme(savedTheme);
-    window.localStorage.setItem("yaarzo-appearance", "dark");
-  }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.remove(
-      "light",
-      "dark",
-      "theme-glass",
-      "theme-cyber",
-      "theme-neon",
-      "theme-black",
-    );
-    root.classList.add("dark", `theme-${theme}`);
-    root.style.colorScheme = "dark";
-  }, [theme]);
-
-  const changeTheme = (nextTheme: YaarzoTheme) => {
-    setTheme(nextTheme);
-    window.localStorage.setItem("yaarzo-theme", nextTheme);
-  };
-
   const closeDrawers = () => {
     setLeftOpen(false);
     setMembersOpen(false);
@@ -677,6 +644,7 @@ function YaarzoChatScreen({
     setMembersOpen(next);
   };
   const openProfile = () => {
+    setProfileMode("guest");
     if (!isDesktop) {
       setLeftOpen(false);
       setMembersOpen(false);
@@ -745,22 +713,21 @@ function YaarzoChatScreen({
     )?.[0] as SocialSection | undefined;
     if (socialSection)
       void navigate({ to: "/social/$section", params: { section: socialSection }, search: {} });
-    else if (initialSection) void navigate({ to: "/" });
+    else if (initialSection) void navigate({ to: "/chatroom", search: {} });
     if (label === "Chatrooms" && chat.target?.conversationId) chat.setTarget(null);
   };
 
   const sidebarProps = {
     active,
     onSelect: selectNavigationWithChat,
-    theme,
-    onThemeChange: changeTheme,
     onOpenProfile: openProfile,
     onCreatePost: () => setComposeRequest((value) => value + 1),
   };
 
   return (
     <div
-      className={`dark theme-${theme} h-dvh overflow-hidden bg-background text-foreground transition-colors duration-200`}
+      ref={layout}
+      className={`${!initialSection ? "chatroom-layout" : ""} flex h-dvh flex-col overflow-hidden bg-background text-foreground transition-colors duration-200`}
     >
       <header
         className={`${active !== "Chatrooms" && active !== "Direct Messages" ? "feed-topbar" : ""} platform-topbar grid h-[70px] shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border px-4 sm:flex sm:justify-between sm:px-6`}
@@ -776,10 +743,28 @@ function YaarzoChatScreen({
           >
             <PanelLeft />
           </Button>
-          <span className="brand-mark flex size-9 shrink-0 items-center justify-center rounded-md font-display text-xl font-bold text-primary-foreground">
-            Y
+          <span className="chat-desktop-brand">
+            <BrandLogo />
           </span>
-          <span className="truncate font-display text-xl font-bold">Yaarzo</span>
+          {!initialSection ? (
+            <div className="chat-mobile-room min-w-0">
+              <h1
+                className="truncate text-xs font-extrabold"
+                title={chat.target?.title ?? "Community Chat"}
+              >
+                {chat.target?.title ??
+                  (active === "Direct Messages" ? "Direct Messages" : "Community Chat")}
+              </h1>
+              <button
+                className="flex items-center gap-1 text-[10px] text-muted-foreground"
+                onClick={toggleMembers}
+                aria-label="Members"
+              >
+                <span className="size-1.5 rounded-full bg-success" />
+                {chat.me.kind === "none" ? "Join to chat" : `${chat.presence.length} online`}
+              </button>
+            </div>
+          ) : null}
         </div>
         <div className="relative hidden min-w-0 max-w-64 flex-1 2xl:block">
           <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" />
@@ -791,10 +776,73 @@ function YaarzoChatScreen({
           />
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {!initialSection ? (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Room options"
+                  className="chat-mobile-options"
+                >
+                  <MoreHorizontal />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="max-h-[70dvh] w-72 max-w-[calc(100vw-16px)] overflow-y-auto"
+                aria-label="Room options"
+              >
+                <p className="mb-2 text-sm font-bold">
+                  {active === "Direct Messages" ? "Chats" : "Rooms"}
+                </p>
+                <div className="mb-3 flex flex-wrap gap-2">
+                  <RoomChips showDms={active === "Direct Messages"} />
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <RoomTools />
+                  {chat.me.kind === "user" && chat.target?.roomId ? (
+                    <RoomManager roomId={chat.target.roomId} />
+                  ) : null}
+                  <ChatSafety />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Search conversation"
+                    disabled={!chat.target || chat.me.kind === "none"}
+                    onClick={() => setSearchOpen(!searchOpen)}
+                  >
+                    <Search />
+                  </Button>
+                  <Button variant="ghost" size="icon" aria-label="Members" onClick={toggleMembers}>
+                    <Users />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Notifications"
+                    onClick={() => selectNavigationWithChat("Notifications")}
+                  >
+                    <Bell />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Messages"
+                    onClick={() => selectNavigationWithChat("Direct Messages")}
+                  >
+                    <MessageCircle />
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+          ) : null}
+          <ThemeIcon />
           <Button
             variant="ghost"
             size="icon"
             aria-label="Notifications"
+            className="chat-desktop-action"
             title="Notifications"
             onClick={() => selectNavigationWithChat("Notifications")}
             className="relative"
@@ -810,6 +858,7 @@ function YaarzoChatScreen({
             variant="ghost"
             size="icon"
             aria-label="Messages"
+            className="chat-desktop-action"
             title="Messages"
             onClick={() => selectNavigationWithChat("Direct Messages")}
           >
@@ -822,6 +871,7 @@ function YaarzoChatScreen({
                 className="gap-1 px-1"
                 aria-label="Open account"
                 title="Open account"
+                disabled={!chat.meLoaded}
               >
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-xs font-bold text-primary">
                   {chat.me.kind === "none" ? (
@@ -834,9 +884,14 @@ function YaarzoChatScreen({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem onSelect={openProfile}>
+              <DropdownMenuItem
+                onSelect={() => {
+                  openProfile();
+                  if (chat.me.kind !== "user") setProfileMode("signup");
+                }}
+              >
                 <CircleUser />
-                {chat.me.kind === "none" ? "Sign in / Join" : "My account"}
+                {chat.me.kind !== "user" ? "Create account" : "My account"}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => selectNavigationWithChat("My Profile")}>
                 <PenLine />
@@ -853,32 +908,38 @@ function YaarzoChatScreen({
               {chat.me.kind !== "none" ? (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => void chat.signOut()}>Sign out</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void chat.signOut()}>
+                    {chat.me.kind === "user" ? "Logout" : "End guest session"}
+                  </DropdownMenuItem>
                 </>
               ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </header>
-      <div className="flex h-[calc(100%-70px)]">
+      <div className="chat-layout-body flex min-h-0 min-w-0 flex-1">
         {showNavInline ? (
           <LeftSidebar {...sidebarProps} mobile onClose={() => setNavDesktop(false)} />
         ) : null}
 
-        <section className="flex min-w-0 flex-1 flex-col bg-background">
+        <section className="chat-main-column flex min-h-0 min-w-0 flex-1 flex-col bg-background">
           <EmptyChat
             active={active}
             controls={controls}
             openingDm={openingDm}
             entryId={entryId}
             composeRequest={composeRequest}
+            searchOpen={searchOpen}
+            setSearchOpen={setSearchOpen}
           />
         </section>
 
         {showMembersInline && !initialSection ? (
           <MembersPanel onClose={() => setMembersDesktop(false)} onOpenDm={openDm} />
         ) : null}
-        {showProfileInline && profile ? <ProfilePanel onClose={() => setProfile(false)} /> : null}
+        {showProfileInline && profile ? (
+          <ProfilePanel onClose={() => setProfile(false)} initialMode={profileMode} />
+        ) : null}
       </div>
 
       {drawerOpen ? (
@@ -898,7 +959,7 @@ function YaarzoChatScreen({
             ) : membersOpen ? (
               <MembersPanel onClose={closeDrawers} onOpenDm={openDm} />
             ) : profile ? (
-              <ProfilePanel onClose={closeDrawers} />
+              <ProfilePanel onClose={closeDrawers} initialMode={profileMode} />
             ) : null}
           </div>
         </div>

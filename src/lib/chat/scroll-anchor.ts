@@ -5,6 +5,9 @@ export type ScrollSnapshot = {
   top: number;
   nearBottom: boolean;
 };
+export function resizedScrollPosition(previous: ScrollSnapshot, height: number): number {
+  return previous.nearBottom ? height : previous.top;
+}
 export function nextScrollPosition(
   previous: ScrollSnapshot,
   next: { firstId: string | null; lastId: string | null; height: number; ownPending: boolean },

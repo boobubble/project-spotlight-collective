@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/branding/brand-logo";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   Activity,
@@ -127,13 +128,30 @@ const adminNavigation: NavGroup[] = [
     label: "Platform",
     items: [
       { label: "Notifications", slug: "notifications", icon: Bell, accent: "text-highlight" },
-      { label: "Branding", slug: "branding", icon: Palette, accent: "text-primary" },
+      {
+        label: "Branding / Logo Settings",
+        slug: "branding",
+        icon: Palette,
+        accent: "text-primary",
+      },
       { label: "Feature Controls", slug: "features", icon: CircleGauge, accent: "text-cyan" },
       { label: "Security", slug: "security", icon: ShieldCheck, accent: "text-success" },
       { label: "System Health", slug: "system", icon: Activity, accent: "text-amber" },
       { label: "Backup", slug: "backup", icon: FileText, accent: "text-muted-foreground" },
       { label: "Activity Logs", slug: "activity-logs", icon: Activity, accent: "text-cyan" },
       { label: "Settings", slug: "settings", icon: Settings, accent: "text-primary" },
+      {
+        label: "Appearance / Theme Settings",
+        slug: "theme-settings",
+        icon: Palette,
+        accent: "text-primary",
+      },
+      {
+        label: "Authentication / Social Login",
+        slug: "social-login",
+        icon: ShieldCheck,
+        accent: "text-primary",
+      },
     ],
   },
 ];
@@ -149,9 +167,7 @@ function SidebarContent({
   return (
     <>
       <div className="flex h-16 items-center gap-3 border-b border-sidebar-border px-4">
-        <div className="brand-mark flex size-9 shrink-0 items-center justify-center rounded-md font-display text-sm font-bold text-primary-foreground">
-          Y
-        </div>
+        <BrandLogo compact />
         {!collapsed && (
           <div>
             <div className="font-display text-sm font-bold text-sidebar-foreground">
@@ -255,7 +271,7 @@ export function AdminShell() {
   }, [mobileOpen]);
 
   return (
-    <div className="admin-root dark min-h-screen bg-background text-foreground">
+    <div className="admin-root min-h-screen bg-background text-foreground">
       <aside
         className={cn(
           "premium-panel fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex",

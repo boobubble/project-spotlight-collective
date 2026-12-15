@@ -1,22 +1,40 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { YaarzoChat } from "@/components/chat/yaarzo-screen";
+import { YaarzoLanding } from "@/components/landing/yaarzo-landing";
+import { PublicEntry } from "@/components/chat/public-entry";
 
 export const Route = createFileRoute("/")({
   head: () => ({
+    links: [{ rel: "canonical", href: "https://project-spotlight-collective.lovable.app/" }],
     meta: [
-      { title: "Yaarzo — Community Chat" },
+      { title: "Yaarzo — Free Online Chatrooms & Make Friends Online" },
       {
         name: "description",
-        content: "Yaarzo community chat, rooms, conversations and social spaces.",
+        content:
+          "Make friends online with Yaarzo: free online chatrooms, group conversations, interest-based communities, poetry and shayari. An Indian chat app for real connections.",
       },
-      { property: "og:title", content: "Yaarzo — Community Chat" },
+      { property: "og:title", content: "Yaarzo — Free Online Chatrooms & Make Friends Online" },
       {
         property: "og:description",
-        content: "Join conversations and explore community spaces on Yaarzo.",
+        content:
+          "Find your people with free chatrooms, communities, poetry and meaningful conversations on Yaarzo.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Yaarzo — Free Online Chatrooms & Make Friends Online" },
+      {
+        name: "twitter:description",
+        content:
+          "Find your people with free chatrooms, communities, poetry and meaningful conversations on Yaarzo.",
+      },
     ],
   }),
-  component: YaarzoChat,
+  component: HomePage,
 });
+
+function HomePage() {
+  return (
+    <PublicEntry>
+      <YaarzoLanding />
+    </PublicEntry>
+  );
+}

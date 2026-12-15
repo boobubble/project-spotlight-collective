@@ -44,7 +44,9 @@ export function AdminCatalog({ section, title }: { section: string; title: strin
         <div className="py-8">
           <h2 className="font-bold">Administrator sign-in required</h2>
           <Button asChild className="mt-4">
-            <Link to="/">Open my account</Link>
+            <Link to="/chatroom" search={{ account: "signin" }}>
+              Open my account
+            </Link>
           </Button>
         </div>
       ) : (

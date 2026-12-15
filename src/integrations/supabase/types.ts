@@ -1098,6 +1098,7 @@ export type Database = {
         Row: {
           author_id: string | null
           author_name: string
+          background_id: string | null
           body: string
           category: string
           community_id: string | null
@@ -1120,6 +1121,7 @@ export type Database = {
         Insert: {
           author_id?: string | null
           author_name: string
+          background_id?: string | null
           body: string
           category?: string
           community_id?: string | null
@@ -1140,6 +1142,7 @@ export type Database = {
         Update: {
           author_id?: string | null
           author_name?: string
+          background_id?: string | null
           body?: string
           category?: string
           community_id?: string | null

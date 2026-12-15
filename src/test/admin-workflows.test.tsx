@@ -18,6 +18,14 @@ vi.mock("@/lib/social/social.functions", () => ({ getSocialPage: vi.fn(), change
 vi.mock("@/lib/chat/chat.functions", () => ({ saveChatProfile: vi.fn() }));
 vi.mock("@/components/chat/room-manager", () => ({ RoomManager: () => null }));
 vi.mock("@/components/social/admin-catalog", () => ({ AdminCatalog: () => null }));
+vi.mock("@/lib/branding.functions", () => ({ getBrandingAccess: vi.fn() }));
+vi.mock("@/lib/social-login.functions", () => ({ getAdminSocialLogin: vi.fn() }));
+vi.mock("@/lib/themes.functions", () => ({
+  getAdminThemeDefaults: vi.fn(),
+  saveAdminThemeDefaults: vi.fn(),
+  getUserTheme: vi.fn(),
+  saveUserTheme: vi.fn(),
+}));
 import { AdminWorkbench } from "@/components/social/admin-workspace";
 
 function open() {

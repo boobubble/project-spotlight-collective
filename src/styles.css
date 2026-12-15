@@ -999,3 +999,1777 @@ a {
     transition: none;
   }
 }
+
+/* Competitions hub: glass panels on the shared dark-neon tokens. */
+.comp-hero,
+.comp-panel,
+.comp-card,
+.comp-stat {
+  border: 1px solid color-mix(in oklab, var(--primary) 26%, var(--border));
+  background: color-mix(in oklab, var(--card) 82%, transparent);
+  backdrop-filter: blur(10px);
+}
+.comp-hero {
+  background-image: var(--section-wash);
+}
+.comp-card {
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.comp-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--primary) 60%, var(--border));
+  box-shadow: 0 18px 40px -24px color-mix(in oklab, var(--primary) 70%, transparent);
+}
+.comp-trophy {
+  background:
+    radial-gradient(
+      circle at 30% 25%,
+      color-mix(in oklab, var(--amber) 35%, transparent),
+      transparent 70%
+    ),
+    color-mix(in oklab, var(--primary) 22%, var(--card));
+  box-shadow: 0 0 28px -8px color-mix(in oklab, var(--amber) 60%, transparent);
+}
+.comp-featured {
+  border: 1px solid color-mix(in oklab, var(--highlight) 45%, var(--border));
+  background:
+    radial-gradient(
+      circle at 88% 20%,
+      color-mix(in oklab, var(--highlight) 38%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      120deg,
+      color-mix(in oklab, var(--primary) 34%, var(--card)),
+      color-mix(in oklab, var(--highlight) 14%, var(--card))
+    );
+  box-shadow: 0 24px 60px -34px color-mix(in oklab, var(--highlight) 70%, transparent);
+}
+.comp-cta {
+  background-image: linear-gradient(120deg, var(--primary), var(--highlight));
+  color: var(--primary-foreground);
+}
+.comp-cta:hover {
+  filter: brightness(1.1);
+}
+.comp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: color-mix(in oklab, var(--primary) 30%, transparent);
+}
+.comp-pill-live {
+  background: color-mix(in oklab, var(--success) 26%, transparent);
+  color: var(--success);
+}
+.comp-featured .comp-pill-live {
+  background: color-mix(in oklab, var(--alert) 80%, transparent);
+  color: var(--alert-foreground);
+}
+.comp-pill-upcoming {
+  background: color-mix(in oklab, var(--primary) 34%, transparent);
+}
+.comp-pill-completed,
+.comp-pill-draft {
+  background: color-mix(in oklab, var(--muted-foreground) 24%, transparent);
+}
+.comp-thumb {
+  color: var(--primary-foreground);
+  background: linear-gradient(
+    140deg,
+    color-mix(in oklab, var(--primary) 70%, var(--card)),
+    color-mix(in oklab, var(--highlight) 55%, var(--card))
+  );
+}
+.comp-thumb-completed {
+  filter: saturate(0.45);
+}
+.comp-reward,
+.comp-mission,
+.comp-badge {
+  border: 1px solid color-mix(in oklab, var(--primary) 20%, var(--border));
+  background: color-mix(in oklab, var(--primary) 9%, transparent);
+}
+.comp-badge-earned {
+  border-color: color-mix(in oklab, var(--amber) 60%, var(--border));
+  box-shadow: 0 0 18px -8px var(--amber);
+}
+.comp-bar {
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--primary) 18%, var(--card));
+}
+.comp-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background-image: linear-gradient(90deg, var(--primary), var(--highlight));
+  transition: width 0.4s ease;
+}
+.comp-rank {
+  background: color-mix(in oklab, var(--muted-foreground) 30%, transparent);
+}
+.comp-rank-1 {
+  background: var(--amber);
+  color: var(--background);
+}
+@media (prefers-reduced-motion: reduce) {
+  .comp-card,
+  .comp-bar > span {
+    transition: none;
+  }
+  .comp-card:hover {
+    transform: none;
+  }
+}
+
+/* Public homepage: tokens and every selector are scoped away from the app. */
+.yaarzo-landing {
+  --lp-background: oklch(0.112 0.028 301);
+  --lp-base: oklch(0.139 0.033 293);
+  --lp-surface: oklch(0.167 0.04 294);
+  --lp-card: oklch(0.196 0.05 295);
+  --lp-text: oklch(0.962 0.02 300);
+  --lp-secondary: oklch(0.777 0.052 299);
+  --lp-muted: oklch(0.67 0.06 295);
+  --lp-rose: oklch(0.666 0.216 5);
+  --lp-violet: oklch(0.653 0.228 292);
+  --lp-cyan: oklch(0.797 0.134 211);
+  --lp-amber: oklch(0.769 0.165 70);
+  --lp-green: oklch(0.696 0.149 163);
+  --lp-border: color-mix(in oklab, var(--lp-text) 9%, transparent);
+  --lp-gradient: linear-gradient(135deg, var(--lp-rose), var(--lp-violet) 55%, var(--lp-cyan));
+  background: var(--lp-background);
+  color: var(--lp-text);
+  font-family: "Inter", sans-serif;
+  position: relative;
+  isolation: isolate;
+  line-height: 1.6;
+}
+.yaarzo-landing *,
+.yaarzo-landing *::before,
+.yaarzo-landing *::after {
+  box-sizing: border-box;
+}
+.yaarzo-landing :is(h1, h2, h3, strong, .lp-button, .lp-logo) {
+  font-family: "Outfit", sans-serif;
+}
+.yaarzo-landing :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.yaarzo-landing h2 {
+  font-size: clamp(1.9rem, 3.4vw, 2.65rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+.yaarzo-landing h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.yaarzo-landing em {
+  font-style: normal;
+  background: var(--lp-gradient);
+  background-clip: text;
+  color: transparent;
+}
+.yaarzo-landing p {
+  color: var(--lp-secondary);
+  font-size: 0.88rem;
+  line-height: 1.85;
+}
+.yaarzo-landing a {
+  text-decoration: none;
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
+}
+.yaarzo-landing :is(a, button):focus-visible {
+  outline: 2px solid var(--lp-cyan);
+  outline-offset: 5px;
+}
+.yaarzo-landing :is(section, main) {
+  scroll-margin-top: 96px;
+}
+.yaarzo-landing .lp-container {
+  width: min(1200px, calc(100% - 64px));
+  margin-inline: auto;
+}
+.yaarzo-landing .lp-skip {
+  position: fixed;
+  top: -80px;
+  left: 20px;
+  z-index: 100;
+  background: var(--lp-card);
+  padding: 10px 20px;
+  border-radius: 10px;
+}
+.yaarzo-landing .lp-skip:focus {
+  top: 10px;
+}
+.yaarzo-landing .lp-nav {
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  z-index: 40;
+  border-bottom: 1px solid var(--lp-border);
+  background: color-mix(in oklab, var(--lp-background) 85%, transparent);
+  backdrop-filter: blur(20px);
+}
+.yaarzo-landing .lp-nav-inner {
+  height: 76px;
+  max-width: 1320px;
+  padding-inline: 32px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 38px;
+}
+.yaarzo-landing .lp-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.yaarzo-landing .lp-logo > span {
+  display: grid;
+  place-items: center;
+  height: 33px;
+  width: 33px;
+  border-radius: 10px;
+  background: var(--lp-gradient);
+  color: var(--lp-text);
+  box-shadow: 0 0 22px color-mix(in oklab, var(--lp-violet) 22%, transparent);
+}
+.yaarzo-landing .lp-desktop-links {
+  display: flex;
+  gap: 25px;
+  margin-right: auto;
+}
+.yaarzo-landing .lp-desktop-links a {
+  font-size: 0.76rem;
+  color: var(--lp-secondary);
+}
+.yaarzo-landing a:hover {
+  color: var(--lp-text);
+}
+.yaarzo-landing .lp-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.yaarzo-landing .lp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.yaarzo-landing .lp-primary {
+  background: var(--lp-gradient);
+  color: var(--lp-text);
+  box-shadow: 0 4px 25px color-mix(in oklab, var(--lp-violet) 18%, transparent);
+}
+.yaarzo-landing .lp-button:hover {
+  transform: translateY(-2px);
+}
+.yaarzo-landing .lp-ghost {
+  border-color: var(--lp-border);
+  background: color-mix(in oklab, var(--lp-card) 45%, transparent);
+}
+.yaarzo-landing .lp-large {
+  padding: 14px 24px;
+  font-size: 0.9rem;
+}
+.yaarzo-landing .lp-menu {
+  display: none;
+  background: none;
+  color: var(--lp-text);
+  border: 1px solid var(--lp-border);
+  border-radius: 8px;
+  padding: 7px;
+}
+.yaarzo-landing .lp-mobile-links {
+  display: grid;
+  gap: 12px;
+  padding: 20px 24px;
+  border-top: 1px solid var(--lp-border);
+}
+.yaarzo-landing .lp-mobile-links > a {
+  font-size: 0.9rem;
+}
+.yaarzo-landing .lp-hero {
+  position: relative;
+  min-height: min(850px, 100svh);
+  padding: 160px 0 110px;
+  display: flex;
+  align-items: center;
+  background:
+    radial-gradient(
+      ellipse at 15% 25%,
+      color-mix(in oklab, var(--lp-violet) 10%, transparent),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse at 85% 80%,
+      color-mix(in oklab, var(--lp-rose) 9%, transparent),
+      transparent 60%
+    );
+}
+.yaarzo-landing .lp-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(var(--lp-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--lp-border) 1px, transparent 1px);
+  background-size: 60px 60px;
+  opacity: 0.22;
+  mask-image: radial-gradient(ellipse, var(--lp-text), transparent 75%);
+}
+.yaarzo-landing .lp-hero-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 60px;
+  align-items: center;
+}
+.yaarzo-landing h1 {
+  font-size: clamp(2.2rem, 4.2vw, 3.4rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  font-weight: 900;
+  margin: 22px 0 20px;
+}
+.yaarzo-landing .lp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: color-mix(in oklab, var(--lp-violet) 13%, transparent);
+  border: 1px solid color-mix(in oklab, var(--lp-violet) 27%, transparent);
+  border-radius: 99px;
+  padding: 5px 13px;
+  font-size: 0.72rem;
+  color: color-mix(in oklab, var(--lp-violet) 65%, var(--lp-text));
+}
+.yaarzo-landing .lp-badge span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lp-green);
+}
+.yaarzo-landing .lp-description {
+  max-width: 480px;
+}
+.yaarzo-landing .lp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 24px 0;
+}
+.yaarzo-landing .lp-chips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--lp-border);
+  border-radius: 99px;
+  padding: 5px 9px;
+  font-size: 0.62rem;
+  color: var(--lp-secondary);
+  background: var(--lp-surface);
+}
+.yaarzo-landing .lp-chips span:first-child {
+  color: var(--lp-cyan);
+  border-color: color-mix(in oklab, var(--lp-cyan) 30%, transparent);
+}
+.yaarzo-landing .lp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.yaarzo-landing .lp-hero-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 30px;
+}
+.yaarzo-landing .lp-hero-note p {
+  font-size: 0.7rem;
+  max-width: 235px;
+  line-height: 1.5;
+}
+.yaarzo-landing .lp-hero-note strong {
+  color: var(--lp-text);
+  font-weight: 500;
+}
+.yaarzo-landing .lp-avatar-stack {
+  display: flex;
+  padding-left: 6px;
+}
+.yaarzo-landing .lp-avatar-stack span {
+  margin-left: -6px;
+  display: grid;
+  place-items: center;
+  height: 30px;
+  width: 30px;
+  border: 2px solid var(--lp-background);
+  border-radius: 50%;
+  background: var(--lp-card);
+  color: var(--lp-rose);
+  font-size: 0.6rem;
+}
+.yaarzo-landing .lp-avatar-stack span:nth-child(even) {
+  color: var(--lp-cyan);
+}
+.yaarzo-landing .lp-mockup-wrap {
+  position: relative;
+  padding-bottom: 32px;
+  min-width: 0;
+}
+.yaarzo-landing .lp-mockup {
+  border: 1px solid color-mix(in oklab, var(--lp-violet) 25%, transparent);
+  border-radius: 16px;
+  background: var(--lp-surface);
+  overflow: hidden;
+  transform: perspective(1200px) rotateY(-5deg) rotateX(2deg);
+  box-shadow: 0 20px 80px color-mix(in oklab, var(--lp-violet) 13%, transparent);
+}
+.yaarzo-landing .lp-mockup-bar {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 15px;
+  border-bottom: 1px solid var(--lp-border);
+  font-size: 0.65rem;
+  color: var(--lp-secondary);
+}
+.yaarzo-landing .lp-preview-tag {
+  margin-left: auto;
+  font-size: 0.55rem;
+  color: var(--lp-muted);
+}
+.yaarzo-landing .lp-window-dots {
+  display: flex;
+  gap: 5px;
+}
+.yaarzo-landing .lp-window-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lp-rose);
+}
+.yaarzo-landing .lp-window-dots i:nth-child(2) {
+  background: var(--lp-amber);
+}
+.yaarzo-landing .lp-window-dots i:nth-child(3) {
+  background: var(--lp-green);
+}
+.yaarzo-landing .lp-mockup-body {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  min-height: 330px;
+}
+.yaarzo-landing .lp-mockup-body aside {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--lp-border);
+  padding: 18px 8px;
+  gap: 8px;
+  font-size: 0.57rem;
+  color: var(--lp-muted);
+}
+.yaarzo-landing .lp-mockup-body aside > strong {
+  font-size: 0.48rem;
+  letter-spacing: 0.1em;
+  margin: 0 6px 7px;
+}
+.yaarzo-landing .lp-mockup-body aside > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px;
+  border-radius: 6px;
+}
+.yaarzo-landing .lp-mock-active {
+  background: color-mix(in oklab, var(--lp-violet) 13%, transparent);
+  color: var(--lp-text);
+}
+.yaarzo-landing .lp-mockup-body aside .lp-mock-bottom {
+  margin-top: auto;
+}
+.yaarzo-landing .lp-mock-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.yaarzo-landing .lp-mock-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 15px;
+  border-bottom: 1px solid var(--lp-border);
+  font-size: 0.7rem;
+  color: var(--lp-cyan);
+  flex-wrap: wrap;
+}
+.yaarzo-landing .lp-mock-heading strong {
+  color: var(--lp-text);
+}
+.yaarzo-landing .lp-mock-heading small {
+  color: var(--lp-muted);
+  font-size: 0.52rem;
+  margin-left: auto;
+}
+.yaarzo-landing .lp-messages {
+  padding: 18px 12px;
+  display: grid;
+  gap: 16px;
+}
+.yaarzo-landing .lp-message {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+}
+.yaarzo-landing .lp-avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: var(--lp-card);
+  color: var(--lp-violet);
+  font-size: 0.65rem;
+}
+.yaarzo-landing .lp-message small {
+  color: var(--lp-muted);
+  font-size: 0.5rem;
+  display: block;
+  margin-bottom: 4px;
+}
+.yaarzo-landing .lp-message p {
+  background: var(--lp-card);
+  border: 1px solid var(--lp-border);
+  padding: 8px 10px;
+  border-radius: 0 10px 10px 10px;
+  font-size: 0.61rem;
+  line-height: 1.4;
+}
+.yaarzo-landing .lp-message-me {
+  justify-content: flex-end;
+}
+.yaarzo-landing .lp-message-me p {
+  background: color-mix(in oklab, var(--lp-violet) 24%, var(--lp-card));
+  color: var(--lp-text);
+  border-radius: 10px 0 10px 10px;
+}
+.yaarzo-landing .lp-mock-composer {
+  margin-top: auto;
+  padding: 12px;
+  display: flex;
+  gap: 8px;
+}
+.yaarzo-landing .lp-mock-composer > span:first-child {
+  flex: 1;
+  border: 1px solid var(--lp-border);
+  border-radius: 7px;
+  padding: 8px;
+  color: var(--lp-muted);
+  font-size: 0.57rem;
+}
+.yaarzo-landing .lp-mock-composer > span:last-child {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  border-radius: 7px;
+  background: var(--lp-gradient);
+}
+.yaarzo-landing .lp-floating {
+  position: absolute;
+  bottom: 0;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid color-mix(in oklab, var(--lp-violet) 30%, transparent);
+  background: var(--lp-card);
+  padding: 13px 18px;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px color-mix(in oklab, var(--lp-background) 70%, transparent);
+}
+.yaarzo-landing .lp-floating strong {
+  display: block;
+  font-size: 0.76rem;
+}
+.yaarzo-landing .lp-floating small {
+  font-size: 0.58rem;
+  color: var(--lp-secondary);
+}
+.yaarzo-landing .lp-floating > svg {
+  color: var(--lp-green);
+}
+.yaarzo-landing .lp-trust {
+  border-block: 1px solid var(--lp-border);
+  background: var(--lp-base);
+}
+.yaarzo-landing .lp-trust > div {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding-block: 20px;
+}
+.yaarzo-landing .lp-trust span {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  color: var(--lp-secondary);
+  font-size: 0.73rem;
+}
+.yaarzo-landing .lp-trust svg {
+  height: 16px;
+  width: 16px;
+  color: var(--lp-violet);
+}
+.yaarzo-landing .lp-trust span:nth-child(2) svg {
+  color: var(--lp-cyan);
+}
+.yaarzo-landing .lp-trust span:nth-child(3) svg {
+  color: var(--lp-rose);
+}
+.yaarzo-landing .lp-module-nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 32px;
+}
+.yaarzo-landing .lp-module-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  color: var(--lp-secondary);
+  border: 1px solid var(--lp-border);
+}
+.yaarzo-landing .lp-module-nav .lp-selected {
+  color: var(--lp-cyan);
+  border-color: color-mix(in oklab, var(--lp-cyan) 30%, transparent);
+  background: color-mix(in oklab, var(--lp-cyan) 6%, transparent);
+}
+.yaarzo-landing .lp-section {
+  padding-block: 75px;
+}
+.yaarzo-landing #chatrooms {
+  padding-top: 22px;
+}
+.yaarzo-landing .lp-card-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+.yaarzo-landing .lp-card,
+.yaarzo-landing .lp-panel {
+  border: 1px solid var(--lp-border);
+  background: linear-gradient(
+    145deg,
+    color-mix(in oklab, var(--lp-violet) 4%, var(--lp-surface)),
+    var(--lp-base)
+  );
+  border-radius: 15px;
+  padding: 24px;
+  min-width: 0;
+}
+.yaarzo-landing .lp-card {
+  padding: 20px 16px;
+}
+.yaarzo-landing .lp-card h3 {
+  font-size: 0.85rem;
+  margin: 14px 0 7px;
+}
+.yaarzo-landing .lp-card p {
+  font-size: 0.7rem;
+  line-height: 1.7;
+  min-height: 58px;
+}
+.yaarzo-landing .lp-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--lp-tone, var(--lp-violet)) 12%, transparent);
+  color: var(--lp-tone, var(--lp-violet));
+  flex-shrink: 0;
+}
+.yaarzo-landing .lp-tone-cyan {
+  --lp-tone: var(--lp-cyan);
+}
+.yaarzo-landing .lp-tone-violet {
+  --lp-tone: var(--lp-violet);
+}
+.yaarzo-landing .lp-tone-rose {
+  --lp-tone: var(--lp-rose);
+}
+.yaarzo-landing .lp-tone-amber {
+  --lp-tone: var(--lp-amber);
+}
+.yaarzo-landing .lp-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: color-mix(in oklab, var(--lp-tone, var(--lp-violet)) 70%, var(--lp-text));
+  font-size: 0.73rem;
+  margin-top: 20px;
+}
+.yaarzo-landing .lp-intro {
+  padding-top: 72px;
+  max-width: 730px;
+}
+.yaarzo-landing .lp-eyebrow {
+  color: color-mix(in oklab, var(--lp-violet) 70%, var(--lp-text));
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.63rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.yaarzo-landing .lp-eyebrow svg {
+  width: 15px;
+  height: 15px;
+}
+.yaarzo-landing .lp-intro p {
+  margin: 18px 0 25px;
+  max-width: 630px;
+}
+.yaarzo-landing .lp-alternate {
+  background: var(--lp-base);
+  border-block: 1px solid var(--lp-border);
+}
+.yaarzo-landing .lp-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 95px;
+  align-items: center;
+}
+.yaarzo-landing .lp-split > div > p {
+  margin: 22px 0 26px;
+  max-width: 470px;
+}
+.yaarzo-landing .lp-preview-label {
+  color: var(--lp-muted);
+  font-size: 0.6rem;
+  border-bottom: 1px solid var(--lp-border);
+  padding-bottom: 12px;
+  margin-bottom: 18px;
+}
+.yaarzo-landing .lp-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.yaarzo-landing .lp-person .lp-avatar {
+  height: 38px;
+  width: 38px;
+}
+.yaarzo-landing .lp-person strong {
+  font-size: 0.86rem;
+}
+.yaarzo-landing .lp-person small {
+  display: block;
+  font-size: 0.62rem;
+  color: var(--lp-muted);
+}
+.yaarzo-landing .lp-person > svg {
+  margin-left: auto;
+  color: var(--lp-violet);
+}
+.yaarzo-landing .lp-feed-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 40px 20px;
+  border: 1px solid color-mix(in oklab, var(--lp-violet) 20%, transparent);
+  border-radius: 12px;
+  background:
+    radial-gradient(
+      ellipse at top left,
+      color-mix(in oklab, var(--lp-rose) 15%, transparent),
+      transparent
+    ),
+    var(--lp-card);
+}
+.yaarzo-landing .lp-feed-art svg {
+  color: var(--lp-rose);
+}
+.yaarzo-landing .lp-feed-art strong {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+.yaarzo-landing .lp-feed-reactions {
+  display: flex;
+  gap: 22px;
+  padding-top: 15px;
+  color: var(--lp-muted);
+  font-size: 0.64rem;
+}
+.yaarzo-landing .lp-feed-reactions span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.yaarzo-landing .lp-section-heading {
+  text-align: center;
+  max-width: 670px;
+  margin: 0 auto 38px;
+}
+.yaarzo-landing .lp-section-heading p {
+  margin-top: 18px;
+}
+.yaarzo-landing .lp-three-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+.yaarzo-landing .lp-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 13px 0;
+}
+.yaarzo-landing .lp-panel h3 svg {
+  width: 18px;
+  color: var(--lp-rose);
+}
+.yaarzo-landing .lp-panel > p {
+  font-size: 0.8rem;
+}
+.yaarzo-landing .lp-list-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--lp-border);
+}
+.yaarzo-landing .lp-list-item strong {
+  font-size: 0.8rem;
+}
+.yaarzo-landing .lp-list-item small {
+  display: block;
+  font-size: 0.58rem;
+  color: var(--lp-muted);
+}
+.yaarzo-landing .lp-list-item .lp-icon {
+  width: 34px;
+  height: 34px;
+}
+.yaarzo-landing .lp-interest-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding-top: 22px;
+}
+.yaarzo-landing .lp-interest-cloud span {
+  border: 1px solid var(--lp-border);
+  border-radius: 99px;
+  padding: 7px 14px;
+  font-size: 0.71rem;
+  color: var(--lp-secondary);
+  background: var(--lp-card);
+}
+.yaarzo-landing .lp-feature-callout {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 30px 0 10px;
+  color: var(--lp-violet);
+}
+.yaarzo-landing .lp-feature-callout strong {
+  color: var(--lp-secondary);
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+.yaarzo-landing .lp-status {
+  display: inline-block;
+  font-size: 0.64rem;
+  padding: 5px 10px;
+  border-radius: 99px;
+  margin-top: 20px;
+  border: 1px solid var(--lp-border);
+  color: var(--lp-secondary);
+}
+.yaarzo-landing .lp-small {
+  display: block;
+  font-size: 0.62rem !important;
+  color: var(--lp-muted);
+  margin-top: 15px;
+}
+.yaarzo-landing .lp-poem {
+  text-align: center;
+  padding: 44px;
+  background:
+    radial-gradient(
+      ellipse at top,
+      color-mix(in oklab, var(--lp-violet) 15%, transparent),
+      transparent
+    ),
+    var(--lp-surface);
+}
+.yaarzo-landing .lp-poem > svg {
+  color: var(--lp-violet);
+  margin: 0 auto 22px;
+}
+.yaarzo-landing .lp-poem blockquote {
+  font-family: "Outfit", sans-serif;
+  font-size: 1.8rem;
+  line-height: 1.6;
+}
+.yaarzo-landing .lp-poem > span {
+  display: block;
+  font-size: 0.6rem;
+  color: var(--lp-muted);
+  margin-top: 20px;
+}
+.yaarzo-landing .lp-poem > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-top: 1px solid var(--lp-border);
+  margin-top: 24px;
+  padding-top: 20px;
+  font-size: 0.72rem;
+  color: var(--lp-secondary);
+}
+.yaarzo-landing .lp-growth-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 25px;
+  text-align: center;
+}
+.yaarzo-landing .lp-growth-grid svg {
+  color: var(--lp-violet);
+  margin: 0 auto 15px;
+}
+.yaarzo-landing .lp-growth-grid h3 {
+  font-size: 1.4rem;
+  margin-bottom: 5px;
+}
+.yaarzo-landing .lp-growth-grid p {
+  font-size: 0.73rem;
+}
+.yaarzo-landing .lp-quote-icon {
+  color: var(--lp-violet);
+}
+.yaarzo-landing .lp-explore-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.yaarzo-landing .lp-explore-grid .lp-panel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.yaarzo-landing .lp-explore-grid .lp-panel > svg {
+  color: var(--lp-tone);
+  flex-shrink: 0;
+}
+.yaarzo-landing .lp-explore-grid a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  font-family: "Outfit", sans-serif;
+  font-size: 0.9rem;
+}
+.yaarzo-landing .lp-dual-cta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.yaarzo-landing .lp-dual-cta > div {
+  padding: 40px;
+  border-radius: 18px;
+}
+.yaarzo-landing .lp-join-card {
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--lp-rose) 15%, var(--lp-card)),
+    color-mix(in oklab, var(--lp-violet) 18%, var(--lp-base))
+  );
+  border: 1px solid color-mix(in oklab, var(--lp-violet) 30%, transparent);
+}
+.yaarzo-landing .lp-dual-cta svg {
+  color: var(--lp-violet);
+  margin-bottom: 20px;
+}
+.yaarzo-landing .lp-dual-cta h2 {
+  font-size: 1.9rem;
+}
+.yaarzo-landing .lp-dual-cta p {
+  margin: 16px 0 25px;
+}
+.yaarzo-landing .lp-dual-cta .lp-button svg {
+  margin: 0;
+  color: inherit;
+}
+.yaarzo-landing .lp-footer {
+  border-top: 1px solid var(--lp-border);
+  background: var(--lp-base);
+  padding-top: 55px;
+}
+.yaarzo-landing .lp-footer-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1.1fr;
+  gap: 35px;
+  padding-bottom: 45px;
+}
+.yaarzo-landing .lp-footer p {
+  margin-top: 15px;
+  font-size: 0.72rem;
+}
+.yaarzo-landing .lp-footer-grid h3 {
+  margin-bottom: 18px;
+  font-size: 0.8rem;
+}
+.yaarzo-landing .lp-footer-grid > div > :is(a:not(.lp-logo), span:not(.lp-footer-love)) {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--lp-muted);
+  margin-bottom: 10px;
+}
+.yaarzo-landing .lp-footer-love {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--lp-muted);
+  font-size: 0.65rem;
+  margin-top: 20px;
+}
+.yaarzo-landing .lp-footer-love svg {
+  color: var(--lp-rose);
+}
+.yaarzo-landing .lp-footer-bottom {
+  border-top: 1px solid var(--lp-border);
+  padding-block: 22px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.63rem;
+  color: var(--lp-muted);
+}
+.yaarzo-landing .lp-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  overflow: hidden;
+}
+.yaarzo-landing .lp-particles i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: var(--lp-violet);
+  opacity: 0.3;
+  border-radius: 50%;
+  animation: lp-drift 8s ease-in-out infinite alternate;
+}
+@keyframes lp-drift {
+  to {
+    transform: translateY(-24px);
+    opacity: 0.1;
+  }
+}
+@keyframes lp-reveal {
+  from {
+    opacity: 0.4;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.yaarzo-landing .lp-visible {
+  animation: lp-reveal 0.6s ease-out both;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.yaarzo-landing) {
+    scroll-behavior: smooth;
+  }
+}
+@media (max-width: 1100px) {
+  .yaarzo-landing .lp-desktop-links {
+    gap: 15px;
+  }
+  .yaarzo-landing .lp-nav-inner {
+    gap: 24px;
+  }
+  .yaarzo-landing .lp-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .yaarzo-landing .lp-hero-grid {
+    gap: 30px;
+  }
+  .yaarzo-landing .lp-split {
+    gap: 50px;
+  }
+}
+@media (max-width: 900px) {
+  .yaarzo-landing .lp-desktop-links {
+    display: none;
+  }
+  .yaarzo-landing .lp-menu {
+    display: inline-flex;
+  }
+  .yaarzo-landing .lp-hero {
+    min-height: auto;
+    padding: 130px 0 80px;
+  }
+  .yaarzo-landing .lp-hero-grid {
+    grid-template-columns: 1fr;
+    gap: 50px;
+  }
+  .yaarzo-landing .lp-hero-grid > div:first-child {
+    max-width: 600px;
+  }
+  .yaarzo-landing h1 {
+    font-size: clamp(2.3rem, 6vw, 3.4rem);
+  }
+  .yaarzo-landing .lp-mockup-wrap {
+    width: min(500px, 100%);
+    margin: auto;
+  }
+  .yaarzo-landing .lp-three-grid {
+    grid-template-columns: 1fr;
+  }
+  .yaarzo-landing .lp-split {
+    grid-template-columns: 1fr;
+    gap: 35px;
+  }
+  .yaarzo-landing .lp-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .yaarzo-landing .lp-explore-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .yaarzo-landing .lp-container {
+    width: calc(100% - 36px);
+  }
+  .yaarzo-landing .lp-nav-inner {
+    height: 66px;
+    padding-inline: 18px;
+    gap: 10px;
+  }
+  .yaarzo-landing .lp-logo {
+    font-size: 1.25rem;
+    gap: 7px;
+  }
+  .yaarzo-landing .lp-logo > span {
+    height: 29px;
+    width: 29px;
+  }
+  .yaarzo-landing .lp-nav-actions {
+    gap: 7px;
+  }
+  .yaarzo-landing .lp-nav-actions .lp-button {
+    padding: 8px 11px;
+    font-size: 0.7rem;
+  }
+  .yaarzo-landing .lp-signin {
+    display: none;
+  }
+  .yaarzo-landing .lp-nav-actions .lp-button svg {
+    display: none;
+  }
+  .yaarzo-landing .lp-hero {
+    padding-top: 110px;
+  }
+  .yaarzo-landing h1 {
+    font-size: clamp(2.1rem, 8vw, 2.8rem);
+  }
+  .yaarzo-landing .lp-actions {
+    flex-direction: column;
+  }
+  .yaarzo-landing .lp-mockup {
+    transform: none;
+  }
+  .yaarzo-landing .lp-mockup-body {
+    grid-template-columns: 73px minmax(0, 1fr);
+  }
+  .yaarzo-landing .lp-mockup-body aside {
+    font-size: 0.46rem;
+    padding-inline: 4px;
+  }
+  .yaarzo-landing .lp-mockup-body aside > div {
+    padding: 6px 3px;
+    gap: 4px;
+  }
+  .yaarzo-landing .lp-mockup-body aside > strong {
+    font-size: 0.4rem;
+    margin-inline: 2px;
+  }
+  .yaarzo-landing .lp-mock-heading {
+    padding: 12px 9px;
+  }
+  .yaarzo-landing .lp-mock-heading small {
+    width: 100%;
+    margin: 0 0 0 24px;
+  }
+  .yaarzo-landing .lp-message p {
+    font-size: 0.57rem;
+  }
+  .yaarzo-landing .lp-messages {
+    padding-inline: 8px;
+  }
+  .yaarzo-landing .lp-floating {
+    right: 0;
+    padding: 12px;
+    gap: 8px;
+  }
+  .yaarzo-landing .lp-floating strong {
+    font-size: 0.7rem;
+  }
+  .yaarzo-landing .lp-floating small {
+    font-size: 0.52rem;
+  }
+  .yaarzo-landing .lp-trust > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px 8px;
+  }
+  .yaarzo-landing .lp-trust span {
+    font-size: 0.6rem;
+    gap: 6px;
+  }
+  .yaarzo-landing .lp-trust svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
+  .yaarzo-landing .lp-section {
+    padding-block: 55px;
+  }
+  .yaarzo-landing .lp-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .yaarzo-landing .lp-card {
+    padding: 17px 13px;
+  }
+  .yaarzo-landing .lp-module-nav a {
+    padding: 7px 11px;
+    font-size: 0.68rem;
+  }
+  .yaarzo-landing .lp-growth-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 30px;
+  }
+  .yaarzo-landing .lp-explore-grid {
+    grid-template-columns: 1fr;
+  }
+  .yaarzo-landing .lp-dual-cta {
+    grid-template-columns: 1fr;
+  }
+  .yaarzo-landing .lp-dual-cta > div {
+    padding: 28px;
+  }
+  .yaarzo-landing .lp-poem {
+    padding: 30px 15px;
+  }
+  .yaarzo-landing .lp-poem blockquote {
+    font-size: 1.6rem;
+  }
+  .yaarzo-landing .lp-footer-grid {
+    gap: 30px 15px;
+  }
+  .yaarzo-landing .lp-footer-grid > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .yaarzo-landing .lp-footer-grid > div:last-child {
+    grid-column: 1 / -1;
+  }
+  .yaarzo-landing .lp-feed-art {
+    gap: 12px;
+  }
+  .yaarzo-landing .lp-feed-art strong {
+    font-size: 1.3rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yaarzo-landing *,
+  .yaarzo-landing *::before,
+  .yaarzo-landing *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Shared logo geometry only; colors inherit the existing semantic design system. */
+.yaarzo-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: 138px;
+  height: 40px;
+  max-width: 100%;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.yaarzo-brand img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left center;
+}
+.yaarzo-brand-name {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.yaarzo-brand-mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, var(--highlight), var(--primary) 58%, var(--cyan));
+  color: var(--primary-foreground);
+}
+.yaarzo-brand-compact {
+  width: 36px;
+  height: 36px;
+}
+.branding-preview-surface {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 104px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  padding: 22px;
+}
+.branding-preview-surface .yaarzo-brand:not(.yaarzo-brand-compact) {
+  width: 200px;
+  height: 48px;
+}
+.branding-preview-mobile .yaarzo-brand:not(.yaarzo-brand-compact) {
+  width: 120px;
+  height: 34px;
+}
+.yaarzo-landing .yaarzo-brand {
+  width: 138px;
+  height: 40px;
+}
+.yaarzo-landing .yaarzo-brand-name {
+  font-family: "Outfit", sans-serif;
+  font-size: 1.45rem;
+}
+.yaarzo-landing .yaarzo-brand-mark {
+  background: var(--lp-gradient);
+  color: var(--lp-text);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--lp-text) 35%, transparent),
+    0 5px 22px color-mix(in oklab, var(--lp-violet) 35%, transparent);
+}
+/* Cinematic glass refinement: the existing sections and content remain intact. */
+.yaarzo-landing {
+  --lp-secondary: oklch(0.81 0.045 299);
+  --lp-muted: oklch(0.71 0.05 295);
+  --lp-border: color-mix(in oklab, var(--lp-text) 12%, transparent);
+  --lp-glass-shadow:
+    0 18px 48px color-mix(in oklab, var(--lp-background) 65%, transparent),
+    inset 0 1px 0 color-mix(in oklab, var(--lp-text) 7%, transparent);
+}
+.yaarzo-landing .lp-nav {
+  box-shadow: 0 8px 32px color-mix(in oklab, var(--lp-background) 40%, transparent);
+  background: color-mix(in oklab, var(--lp-background) 80%, transparent);
+}
+.yaarzo-landing .lp-hero {
+  background:
+    radial-gradient(
+      ellipse at 12% 20%,
+      color-mix(in oklab, var(--lp-violet) 20%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse at 92% 65%,
+      color-mix(in oklab, var(--lp-cyan) 9%, transparent),
+      transparent 48%
+    ),
+    radial-gradient(
+      ellipse at 55% 90%,
+      color-mix(in oklab, var(--lp-rose) 12%, transparent),
+      transparent 60%
+    );
+}
+.yaarzo-landing h1 {
+  text-shadow: 0 4px 35px color-mix(in oklab, var(--lp-violet) 18%, transparent);
+  font-size: clamp(2.2rem, 4.35vw, 3.5rem);
+}
+.yaarzo-landing h1 em {
+  background-image: linear-gradient(
+    110deg,
+    var(--lp-rose),
+    color-mix(in oklab, var(--lp-violet) 80%, var(--lp-text)) 50%,
+    var(--lp-cyan)
+  );
+}
+.yaarzo-landing .lp-card,
+.yaarzo-landing .lp-panel {
+  box-shadow: var(--lp-glass-shadow);
+  border-top-color: color-mix(in oklab, var(--lp-text) 16%, transparent);
+  background:
+    radial-gradient(
+      ellipse at top left,
+      color-mix(in oklab, var(--lp-tone, var(--lp-violet)) 8%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(145deg, var(--lp-surface), var(--lp-base));
+  transition:
+    transform 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+.yaarzo-landing .lp-card .lp-icon {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--lp-tone, var(--lp-violet)) 25%, transparent),
+    0 4px 20px color-mix(in oklab, var(--lp-tone, var(--lp-violet)) 8%, transparent);
+}
+.yaarzo-landing .lp-primary {
+  box-shadow:
+    0 7px 30px color-mix(in oklab, var(--lp-violet) 32%, transparent),
+    inset 0 1px 0 color-mix(in oklab, var(--lp-text) 35%, transparent),
+    inset 0 -2px 0 color-mix(in oklab, var(--lp-background) 18%, transparent);
+  border-color: color-mix(in oklab, var(--lp-text) 20%, transparent);
+}
+.yaarzo-landing .lp-ghost {
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--lp-text) 5%, transparent);
+}
+.yaarzo-landing .lp-alternate {
+  background:
+    radial-gradient(
+      ellipse at 90% 20%,
+      color-mix(in oklab, var(--lp-violet) 5%, transparent),
+      transparent 65%
+    ),
+    var(--lp-base);
+  border-top-color: color-mix(in oklab, var(--lp-violet) 18%, transparent);
+}
+.yaarzo-landing .lp-eyebrow {
+  letter-spacing: 0.16em;
+}
+.yaarzo-landing .lp-mockup {
+  background: linear-gradient(150deg, var(--lp-surface), var(--lp-base));
+  border-color: color-mix(in oklab, var(--lp-violet) 38%, transparent);
+  box-shadow:
+    0 35px 100px color-mix(in oklab, var(--lp-violet) 20%, transparent),
+    0 12px 35px color-mix(in oklab, var(--lp-background) 70%, transparent),
+    inset 0 1px 0 color-mix(in oklab, var(--lp-text) 12%, transparent);
+}
+.yaarzo-landing .lp-mockup-bar {
+  background: color-mix(in oklab, var(--lp-violet) 4%, transparent);
+}
+.yaarzo-landing .lp-floating {
+  backdrop-filter: blur(18px);
+  background: color-mix(in oklab, var(--lp-card) 90%, transparent);
+  box-shadow:
+    var(--lp-glass-shadow),
+    0 0 30px color-mix(in oklab, var(--lp-violet) 12%, transparent);
+}
+.yaarzo-landing .lp-join-card {
+  box-shadow:
+    var(--lp-glass-shadow),
+    0 0 45px color-mix(in oklab, var(--lp-violet) 10%, transparent);
+}
+.yaarzo-landing .lp-poem {
+  border-color: color-mix(in oklab, var(--lp-violet) 30%, transparent);
+}
+@media (hover: hover) {
+  .yaarzo-landing .lp-card:hover,
+  .yaarzo-landing .lp-explore-grid .lp-panel:hover {
+    transform: translateY(-5px);
+    border-color: color-mix(in oklab, var(--lp-tone, var(--lp-violet)) 42%, transparent);
+    box-shadow:
+      var(--lp-glass-shadow),
+      0 8px 30px color-mix(in oklab, var(--lp-tone, var(--lp-violet)) 9%, transparent);
+  }
+  .yaarzo-landing .lp-primary:hover {
+    box-shadow:
+      0 10px 36px color-mix(in oklab, var(--lp-violet) 45%, transparent),
+      inset 0 1px 0 color-mix(in oklab, var(--lp-text) 45%, transparent);
+  }
+}
+@media (max-width: 600px) {
+  .yaarzo-landing .yaarzo-brand {
+    width: 115px;
+    height: 34px;
+    gap: 7px;
+  }
+  .yaarzo-landing .yaarzo-brand-name {
+    font-size: 1.25rem;
+  }
+  .yaarzo-landing .yaarzo-brand-mark {
+    width: 29px;
+    height: 29px;
+  }
+  .yaarzo-landing h1 {
+    font-size: clamp(2.1rem, 8vw, 2.8rem);
+  }
+  .yaarzo-brand {
+    width: 120px;
+    height: 36px;
+  }
+  .yaarzo-brand-compact {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* The logo wrapper is not the old icon tile: keep the wordmark in one row. */
+.yaarzo-landing .lp-logo > .yaarzo-brand {
+  display: inline-flex;
+  width: 138px;
+  height: 40px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  gap: 10px;
+}
+@media (max-width: 600px) {
+  .yaarzo-landing .lp-logo > .yaarzo-brand {
+    width: 115px;
+    height: 34px;
+    gap: 7px;
+  }
+}
+
+/* Chatroom owns viewport space; collapsed sidebars leave no reserved track. */
+.chat-mobile-room,
+.chat-mobile-options {
+  display: none;
+}
+@media (max-width: 639px) {
+  .yaarzo-landing .lp-nav-inner {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 96px;
+    padding-block: 8px;
+  }
+  .yaarzo-landing .lp-nav-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .yaarzo-landing .lp-guest {
+    order: 5;
+    flex-basis: 100%;
+    min-height: 36px;
+  }
+  .yaarzo-landing .lp-logo { flex-shrink: 0; }
+  .yaarzo-landing .lp-nav-actions { flex: 1; min-width: 0; }
+  .chatroom-layout {
+    position: fixed;
+    top: var(--chat-viewport-offset, 0px);
+    inset-inline: 0;
+  }
+  .chatroom-layout .chat-mobile-room,
+  .chatroom-layout .chat-mobile-options { display: block; }
+  .chatroom-layout .chat-desktop-brand,
+  .chatroom-layout .chat-desktop-action,
+  .chatroom-layout .chat-room-toolbar,
+  .chatroom-layout .chat-room-switcher { display: none; }
+  .chatroom-layout .platform-topbar > div:first-child { flex-shrink: 1; }
+  .chatroom-layout .platform-topbar { gap: 0; }
+  .chatroom-layout .chat-mobile-room button { min-height: 18px; min-width: 0; }
+  .chatroom-layout .platform-topbar [aria-label="Open account"] { min-width: 36px; }
+  .chatroom-layout .platform-topbar [aria-label="Open account"] > svg { display: none; }
+}
+.chatroom-layout {
+  height: var(--chat-viewport-height, 100dvh);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.chatroom-layout .platform-topbar {
+  height: 56px;
+  gap: 6px;
+  padding-inline: 8px;
+}
+.chatroom-layout .platform-topbar > div:first-child {
+  gap: 4px;
+}
+.chatroom-layout .platform-topbar .yaarzo-brand {
+  width: 104px;
+  height: 36px;
+}
+.chatroom-layout .chat-room-toolbar {
+  height: auto;
+  min-height: 56px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0;
+  padding: 4px 8px;
+}
+.chatroom-layout .chat-secondary-nav {
+  display: none;
+}
+.chatroom-layout .chat-room-actions {
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 176px;
+  flex-wrap: wrap;
+}
+.chatroom-layout .chat-layout-body,
+.chatroom-layout .chat-main-column,
+.chatroom-layout .chat-canvas {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.chatroom-layout .chat-canvas {
+  overscroll-behavior: contain;
+}
+.chatroom-layout .chat-composer-footer {
+  padding: 6px 8px max(6px, env(safe-area-inset-bottom, 0px));
+}
+.chatroom-layout .chat-composer-footer button,
+.chatroom-layout .platform-topbar button,
+.chatroom-layout .chat-room-toolbar button {
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.chatroom-layout .chat-message-form {
+  gap: 2px;
+  padding: 4px;
+}
+.chatroom-layout [role="dialog"] > aside {
+  max-width: 88vw;
+  min-height: 0;
+}
+.chatroom-layout [role="dialog"] {
+  height: 100%;
+}
+@media (min-width: 640px) {
+  .chatroom-layout .platform-topbar {
+    padding-inline: 12px;
+  }
+  .chatroom-layout .platform-topbar .yaarzo-brand {
+    width: 138px;
+    height: 40px;
+  }
+  .chatroom-layout .chat-room-toolbar {
+    min-height: 56px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 4px 12px;
+  }
+  .chatroom-layout .chat-room-actions {
+    max-width: none;
+  }
+  .chatroom-layout .chat-message-form {
+    gap: 6px;
+    padding: 6px;
+  }
+}
+
+/* Intentional premium light palette. No inversion; existing semantic surfaces inherit it. */
+html.light {
+  color-scheme: light;
+  --background: oklch(0.976 0.008 285);
+  --foreground: oklch(0.24 0.035 280);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.035 280);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.24 0.035 280);
+  --primary: oklch(0.48 0.22 292);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.94 0.02 285);
+  --secondary-foreground: oklch(0.3 0.04 280);
+  --muted: oklch(0.945 0.013 285);
+  --muted-foreground: oklch(0.45 0.04 280);
+  --accent: oklch(0.93 0.04 300);
+  --accent-foreground: oklch(0.35 0.12 292);
+  --border: oklch(0.84 0.025 285);
+  --input: oklch(0.84 0.025 285);
+  --ring: oklch(0.5 0.22 292);
+  --destructive: oklch(0.52 0.22 25);
+  --sidebar: oklch(0.99 0.006 285);
+  --sidebar-foreground: oklch(0.28 0.03 280);
+  --sidebar-primary: oklch(0.48 0.22 292);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.935 0.032 292);
+  --sidebar-accent-foreground: oklch(0.35 0.1 292);
+  --sidebar-border: oklch(0.85 0.02 285);
+  --sidebar-ring: oklch(0.5 0.22 292);
+  --surface-raised: oklch(0.955 0.016 285);
+  --overlay: oklch(0.2 0.03 280 / 40%);
+  --highlight: oklch(0.48 0.22 335);
+  --cyan: oklch(0.43 0.1 225);
+  --success: oklch(0.44 0.13 158);
+  --amber: oklch(0.46 0.11 70);
+  --alert: oklch(0.5 0.23 350);
+  --button-start: oklch(0.5 0.24 335);
+  --button-end: oklch(0.46 0.23 290);
+  --panel-sheen: oklch(0.65 0.16 292 / 3%);
+  --canvas-glow: oklch(0.65 0.16 292 / 5%);
+  --panel-depth: oklch(0.4 0.04 285 / 8%);
+}
+html.light .yaarzo-landing {
+  --lp-background: oklch(0.976 0.008 285);
+  --lp-base: oklch(0.96 0.012 285);
+  --lp-surface: oklch(1 0 0);
+  --lp-card: oklch(0.99 0.006 285);
+  --lp-text: oklch(0.24 0.035 280);
+  --lp-secondary: oklch(0.4 0.035 280);
+  --lp-muted: oklch(0.46 0.04 280);
+  --lp-rose: oklch(0.48 0.2 5);
+  --lp-violet: oklch(0.48 0.22 292);
+  --lp-cyan: oklch(0.43 0.1 225);
+  --lp-amber: oklch(0.46 0.11 70);
+  --lp-green: oklch(0.44 0.13 163);
+  --lp-border: oklch(0.83 0.025 285);
+  --lp-glass-shadow: 0 14px 40px oklch(0.4 0.04 285 / 8%);
+}
+html.light .yaarzo-landing .lp-primary {
+  color: white;
+}
+html.light .yaarzo-landing .lp-gradient-text {
+  text-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.light *,
+  html.dark * {
+    scroll-behavior: auto;
+  }
+}

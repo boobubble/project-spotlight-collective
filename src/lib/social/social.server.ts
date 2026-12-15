@@ -4,6 +4,8 @@ import { z } from "zod";
 import {
   actionSchema,
   canPerformAction,
+  competitionProgressSchema,
+  type CompetitionProgress,
   emptyPage,
   isMissingContract,
   pageSchema,
@@ -103,11 +105,24 @@ export async function executeSocialAction(client: Client, action: SocialAction) 
       ["competition", "announcement", "live"].includes(checked.kind ?? ""))
   )
     await requirePlatformAdmin(client);
-  const { data, error } = await socialRpc(client, "social_execute", {
-    _action: checked.action,
-    _payload: checked,
-  });
+  // backgroundId is sent so poems keep their background once proposal 07 is applied. The live
+  // contract before that rejects the key as invalid_payload (raised before any write or idempotency
+  // record), so the save is retried once without it and reported as backgroundSaved: false.
+  const call = (payload: Record<string, unknown>) =>
+    socialRpc(client, "social_execute", { _action: checked.action, _payload: payload });
+  let backgroundSaved: boolean | null = "backgroundId" in checked ? true : null;
+  let { data, error } = await call(checked);
+  if (error && backgroundSaved && error.message === "invalid_payload") {
+    const { backgroundId: _withheld, ...payload } = checked;
+    ({ data, error } = await call(payload));
+    backgroundSaved = false;
+  }
   if (error) {
+    console.error("[social_execute] failed", {
+      action: checked.action,
+      code: error.code ?? null,
+      message: error.message.slice(0, 120),
+    });
     if (isMissingContract(error))
       return {
         ok: false as const,
@@ -118,5 +133,18 @@ export async function executeSocialAction(client: Client, action: SocialAction) 
   return {
     ok: true as const,
     data: z.object({ id: z.string().uuid().nullable(), saved: z.literal(true) }).parse(data),
+    backgroundSaved,
   };
+}
+
+/** Caller-scoped competition progress. Null while proposal 08 is unapplied; never a made-up value. */
+export async function loadCompetitionProgress(client: Client): Promise<CompetitionProgress | null> {
+  const { data, error } = await socialRpc(client, "social_competition_progress", {});
+  if (!error) return competitionProgressSchema.parse(data);
+  if (isMissingContract(error)) return null;
+  console.error("[social_competition_progress] failed", {
+    code: error.code ?? null,
+    message: error.message.slice(0, 120),
+  });
+  throw new Error("Competition progress could not be loaded. Please retry.");
 }

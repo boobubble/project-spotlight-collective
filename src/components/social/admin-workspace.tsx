@@ -1,3 +1,6 @@
+import { BrandingSettings } from "@/components/branding/branding-settings";
+import { ThemeSettings } from "@/components/admin/theme-settings";
+import { SocialLoginSettings } from "@/components/admin/social-login-settings";
 import { Suspense, useRef, useState } from "react";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -49,6 +52,25 @@ const socialSections = new Set([
 ]);
 export function AdminWorkbench({ section, title }: { section: string; title?: string }) {
   const identity = useSocialIdentity();
+  if (section === "branding") return <BrandingSettings />;
+  if (section === "theme-settings") return <ThemeSettings />;
+  if (section === "social-login") return <SocialLoginSettings />;
+  if (section === "settings")
+    return (
+      <div className="space-y-5">
+        <Button asChild variant="outline">
+          <Link to="/admin/$section" params={{ section: "social-login" }}>
+            Authentication → Social Login Providers
+          </Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link to="/admin/$section" params={{ section: "theme-settings" }}>
+            Appearance → Theme Settings
+          </Link>
+        </Button>
+        <CommunityWorkspace section={section} admin />
+      </div>
+    );
   if (catalogSections.some((catalog) => catalog === section))
     return (
       <AdminCatalog
@@ -86,7 +108,9 @@ export function AdminWorkbench({ section, title }: { section: string; title?: st
           <Shield className="mx-auto mb-3 text-primary" />
           <h2 className="font-bold">Administrator sign-in required</h2>
           <Button asChild className="mt-4">
-            <Link to="/">Open my account</Link>
+            <Link to="/chatroom" search={{ account: "signin" }}>
+              Open my account
+            </Link>
           </Button>
         </div>
       ) : (

@@ -2,12 +2,12 @@
 -- Target: Yaarzo DEV only after separate explicit approval.
 -- This is an additive schema + RPC contract update. It does not touch Storage, RLS policies,
 -- grants, secrets, or production. Existing rows remain NULL and keep the standard card.
--- Rollback: restore the previous social_execute and social_entry_dto definitions, then
--- ALTER TABLE public.social_entries DROP COLUMN background_id; (only after confirming
--- no newer code depends on it).
+-- Rollback: db/proposals/rollback/07-poetry-background-persistence.rollback.sql
+-- Verified 2026-12-07 against the live social_execute/social_entry_dto definitions: the only
+-- differences are the backgroundId additions below.
 BEGIN;
 ALTER TABLE public.social_entries ADD COLUMN IF NOT EXISTS background_id text;
-DO $ BEGIN
+DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='social_entries_background_id_valid' AND conrelid='public.social_entries'::regclass) THEN
     ALTER TABLE public.social_entries ADD CONSTRAINT social_entries_background_id_valid
       CHECK (background_id IS NULL OR background_id IN ('love-rose-bokeh','love-purple-sunset','love-rose-petals','love-moonlit-romance','life-moonlit-lake','life-quiet-road','life-twilight-landscape','friends-sunset','friends-silhouettes','friends-bonfire','motivation-golden-sunrise','motivation-mountain-peak','motivation-road-to-light','sadness-rainy-window','sadness-lonely-silhouette','sadness-rain-street','nature-misty-mountains','nature-forest-light','nature-ocean-sky','social-city-lights','social-community-silhouettes','spiritual-lotus-gold','spiritual-temple-calm','spiritual-celestial-purple','general-abstract-gradient'));

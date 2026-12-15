@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Proposal 08, Revision 4 validation set. Local disposable database only.
 set -euo pipefail
 # Execute with a packaged PostgreSQL installation, e.g. nix shell nixpkgs#postgresql_16 -c bash db/validation/run-local.sh.
 # All database connections explicitly use a temporary Unix socket; no hosted credentials are read.
@@ -27,6 +28,23 @@ done
 psql "${args[@]}" -f "$root/db/validation/social-regressions.sql"
 psql "${args[@]}" -f "$root/db/validation/workflow-regressions.sql"
 psql "${args[@]}" -f "$root/db/validation/authorization-regressions.sql"
+# Proposal 08 is additive on top of 01. Snapshot, apply, test (rules, then real parallel sessions),
+# then the preserve/rollback script, then compare the catalog with the snapshot.
+psql "${args[@]}" -v name=before -f "$root/db/validation/snapshot.sql"
+psql "${args[@]}" -f "$root/db/proposals/08-competition-gamification.sql"
+psql "${args[@]}" -f "$root/db/validation/competition-regressions.sql"
+bash "$root/db/validation/competition-concurrency.sh" "${args[@]}"
+# Preserve + rollback consistency (revision 3, unchanged in 4): lock, refused writes, tampering in both directions.
+bash "$root/db/validation/competition-preserve-rollback.sh" cycle1 "${args[@]}"
+psql "${args[@]}" -v name=after -f "$root/db/validation/snapshot.sql"
+psql "${args[@]}" -f "$root/db/validation/competition-rollback-check.sql"
+psql "${args[@]}" -c "DROP TABLE public.fixture_snapshot_after,public.fixture_p08_counts"
+# Second cycle: re-apply 08 over the kept archive, then release / abandon / explicit discard.
+psql "${args[@]}" -f "$root/db/proposals/08-competition-gamification.sql"
+bash "$root/db/validation/competition-preserve-rollback.sh" cycle2 "${args[@]}"
+psql "${args[@]}" -v name=after -f "$root/db/validation/snapshot.sql"
+psql "${args[@]}" -c "DO \$\$DECLARE _d text;BEGIN SELECT string_agg(k||' '||n,', ') INTO _d FROM ((SELECT * FROM public.fixture_snapshot_before EXCEPT SELECT * FROM public.fixture_snapshot_after) UNION ALL (SELECT * FROM public.fixture_snapshot_after EXCEPT SELECT * FROM public.fixture_snapshot_before)) x;IF _d IS NOT NULL THEN RAISE EXCEPTION 'FAILED: second rollback did not restore the pre-08 state: %',_d;END IF;RAISE NOTICE 'PASS: second apply + rollback also restores the pre-08 catalog exactly';END\$\$;"
+psql "${args[@]}" -c "DROP TABLE public.fixture_snapshot_before,public.fixture_snapshot_after;DROP SCHEMA social_archive CASCADE"
 # Rollback order check: 05..02 first, then 01, without CASCADE; existing fixture objects must survive.
 # 02 rollback is reviewed separately (known signature defect, see 01-social-platform.changes.md).
 for rollback in 05-global-roles 04-admin-catalog 03-room-management 01-social-platform; do

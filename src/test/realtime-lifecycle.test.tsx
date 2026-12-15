@@ -27,6 +27,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 vi.mock("@/lib/chat/chat.functions", () => ({
   getChatMe: mock.me,
+  searchChatMessages: vi.fn(),
   listChatMessages: mock.messages,
   listChatMessageUpdates: mock.updates,
   listChatRooms: async () => ({ ok: true, data: [] }),
@@ -391,5 +392,66 @@ describe("private Realtime lifecycle", () => {
     await chooseDm(hook);
     expect(mock.setAuth).not.toHaveBeenCalled();
     expect(mock.channel).not.toHaveBeenCalled();
+  });
+});
+
+describe("Postgres Changes receive lifecycle", () => {
+  it("subscribes only to filtered INSERT and UPDATE, retaining reaction hints", async () => {
+    const hook = renderHook(() => useYaarzoChat());
+    await chooseDm(hook);
+    const channel = channels.find((value) => value.topic === "dm:dm-id");
+    if (!channel) throw new Error("Missing channel");
+    const subscriptions = channel.on.mock.calls
+      .filter((args) => args[0] === "postgres_changes")
+      .map((args) => args[1]);
+    expect(subscriptions).toEqual([
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "chat_messages",
+        filter: "conversation_id=eq.dm-id",
+      },
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "chat_messages",
+        filter: "conversation_id=eq.dm-id",
+      },
+    ]);
+    expect(
+      channel.on.mock.calls.some((args) => args[0] === "broadcast" && args[1].event === "reaction"),
+    ).toBe(true);
+  });
+  it("renders only authorized rows and ignores late CDC after a target switch", async () => {
+    const hook = renderHook(() => useYaarzoChat());
+    await chooseDm(hook);
+    const channel = channels.find((value) => value.topic === "dm:dm-id");
+    const handler = channel?.on.mock.calls.find(
+      (args) => args[0] === "postgres_changes" && args[1].event === "INSERT",
+    )?.[2] as ((payload: unknown) => void) | undefined;
+    if (!handler) throw new Error("Missing CDC handler");
+    const id = "10000000-0000-4000-8000-000000000001";
+    mock.messages.mockClear();
+    mock.messages.mockResolvedValue({
+      ok: true,
+      data: [{ id, seq: 1, clientMessageId: id, body: "authorized" }],
+    });
+    await act(async () => {
+      handler({
+        eventType: "INSERT",
+        new: { id, room_id: null, conversation_id: "dm-id", body: "untrusted" },
+      });
+      await vi.advanceTimersByTimeAsync(40);
+    });
+    expect(hook.result.current.messages[0]?.body).toBe("authorized");
+    await act(async () =>
+      hook.result.current.setTarget({ roomId: null, conversationId: "other", title: "Other" }),
+    );
+    mock.messages.mockClear();
+    await act(async () => {
+      handler({ eventType: "INSERT", new: { id, room_id: null, conversation_id: "dm-id" } });
+      await vi.advanceTimersByTimeAsync(40);
+    });
+    expect(mock.messages).not.toHaveBeenCalled();
   });
 });

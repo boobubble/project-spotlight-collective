@@ -54,7 +54,8 @@ export function ChatAuthState({ children }: { children: ReactNode }) {
           role="alert"
           className="border-b border-border bg-background px-4 py-3 text-sm text-alert"
         >
-          This email link is invalid or expired. Request a new link and try again.
+          Authentication could not be completed. The link may be expired, or access was cancelled.
+          Please try again.
         </p>
       ) : null}
       {children}

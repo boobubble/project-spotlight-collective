@@ -1,5 +1,12 @@
 # Roadmap
 
+## Chatrooms-first entry (input2862)
+- [x] Inspect existing provider, routes, account forms and secure logout; preserve server authorization and valid deep links.
+- [x] Add session-verified public entry redirects and reuse existing forms on a public account page; Chatrooms guest menus offer Create account, not Sign In.
+- [x] Clear private queries on logout and replace navigation with the public homepage; preserve guest exit behavior.
+- [x] Final suite: 210 tests pass across 40 files; automatic compilation clean; changed-file lint has 0 errors and 2 existing fast-refresh warnings. Desktop/mobile public account navigation and guest send/reload/delete/exit pass; exact files and limits in yaarzo-chatrooms-entry-report.md.
+- [ ] Live registered login/signup email completion, logout/back/refresh and messaging verification — requires an authorized registered session and inbox access; no accounts or credentials created on the owner's behalf.
+
 ## Authenticated real-time delivery (request5139)
 - [x] Inspect existing V5 Broadcast subscriptions and hosted delivery configuration without changing infrastructure; private policies and enabled trigger confirmed, Postgres Changes publication empty.
 - [x] Implement safe post-acknowledgment private hints and authorized-read delivery evidence with room/DM regression tests; preserve social/admin modules.
@@ -100,3 +107,99 @@
 - [x] 142 tests pass (12 new), TypeScript clean, changed-file lint clean, build OK, all 25 scenes and preview cards browser-inspected.
 - [ ] Store the chosen background with the poem — needs the documented `social_entries` change approved; cards already render a stored id.
 - [ ] Signed-in poetry dialog verification — no authorized session can be minted for this user-managed backend.
+
+## Competitions hub (context7650)
+- [x] Hub UI on existing data: stats, featured, filters, search, sort, cards, leaderboard, level bar; participation through the existing dialog.
+- [x] Proposal 08 + rollback written and passing 18 local fixture checks; app reads `social_competition_progress` and stays locked while absent.
+- [x] 162 tests pass, typecheck/lint clean, build OK, signed-out desktop/mobile browser check.
+- [ ] Apply proposal 08 — needs owner approval.
+- [ ] Admin screen for competition settings and picking 1st–3rd — after proposal 08 is approved.
+- [ ] Signed-in browser verification of the hub — no authorized session available.
+
+## Proposal 08 corrections (hub_prompt8020)
+- [x] Cap race: competition row lock in the entry guard; parallel-session tests (burst, overlapping transactions, duplicate person).
+- [x] One result model: votes (existing action, unchanged pick) or manual (admin 1st-3rd); finalize once; winner XP once.
+- [x] Entry types text/poetry enforced in the database; image/audio rejected.
+- [x] Settings lock by state, for every writer; dates/community locked once an entry exists.
+- [x] Badges from verified records only; storyteller removed; duplicates impossible; history kept.
+- [x] Rollback: preserve file, refusal without archive, catalog identical to pre-08 snapshot on the fixture.
+- [x] Local fixture: 90 rule checks + 5 parallel-session checks + 7 rollback checks pass; 164 app tests pass.
+- [ ] Apply proposal 08 — needs owner approval, after a staging-copy check of hosted roles and RLS.
+- [ ] Admin screen for competition settings and picking 1st-3rd — after approval.
+
+## Proposal 08 revision 3 (input4376)
+- [x] Entry reward trigger validates competition, published status and owner = author before any XP or badge.
+- [x] Participant identity: duplicates checked on owner rows and authors; NULL/mismatched authors and direct writes covered; cap lock unchanged.
+- [x] Preserve/rollback: stored maintenance lock, two-way archive comparison, release file, no silent discard.
+- [x] Local fixture run: see `db/proposals/08-competition-gamification.changes.md` (Evidence) for commands.
+- [ ] Staging-copy check of hosted roles, RLS and trigger order — needs a staging copy from the owner.
+
+## Proposal 08 revision 4 (prompt4006)
+- [x] Owner row of a competition entry cannot be deleted or truncated away, for every writer; other owner rows, the entry cascade and withdrawal unchanged.
+- [x] Local disposable run exit 0: 148 rule checks, 16 parallel-session checks, preserve/rollback and catalog restore; both new safeguards fail the run when removed.
+- [ ] Apply proposal 08 — needs owner approval, after a staging-copy check of hosted roles and RLS. Nothing hosted was touched.
+- [x] Review collection corrected (prompt127hub1095): Revision 4 set relabelled in every file, re-run exit 0, checksums refreshed; Revision 3 copies renamed as superseded.
+
+## Snake & Ladder separate-deployment compatibility audit
+- [x] Verify Yaarzo project configuration, Auth/profile identity and XP contracts from source only; no SQL or hosted changes.
+- [x] Record Snake & Ladder as the sole game exception; all other games and coins remain excluded.
+- [x] Audit the planned games.yaarzo.com boundary: separate code/routes/assets, origin-scoped sessions, profile visibility and the missing ordinary-player XP settlement contract.
+- [ ] Obtain only the listed game interface details or narrowly scoped source access separately if needed; never merge the game into the main repository.
+- [ ] Complete exact player mapping, required tables and settlement review after game-side evidence; audit remains read-only.
+
+## Chat performance and feature sprint (request6410)
+- [x] Add scoped INSERT/UPDATE wake-ups without weakening V5 reads, reactions, guests, or fallback; publication remains approval-only and Broadcast hints stay redundant.
+- [x] Audit broader attachments against hosted V5; add safe type-aware rendering without accepting unsupported uploads. Private 5MiB image bucket confirmed present; no Storage changes.
+- [x] Add cursor-aware emoji insertion and session/target/query-fenced V5 history search with bounded scans and older-history continuation.
+- [x] Document approval-only publication, attachment and disappearing-message dependencies in proposal 09; no V5 contracts changed or destructive cleanup enabled.
+- [x] Run regressions and real guest chat/search/emoji checks; 185 tests pass. Real guest send, persisted reload, history search, missing query, deletion exclusion and sign-out verified; mobile has no horizontal overflow. See yaarzo-chat-sprint-report.md.
+- [ ] Enable and benchmark hosted CDC — blocked by separate publication approval and two authorized registered-user sessions; guests have no CDC identity and retain polling.
+- [ ] Enable 50MB video/audio/document sends — blocked by the unchanged image-only V5 contract and separately approved secure association/storage changes.
+- [ ] Enable room disappearing timers — blocked by missing expiry/read/setting interfaces and separate infrastructure approval; current control is honestly unavailable.
+
+## Public landing page (message7102)
+- [x] Inspect uploaded HTML, current routes, SEO, account forms and existing integration boundaries.
+- [x] Recreate the dark-neon reference with scoped styles, honest preview content and real feature links; existing account forms handle sign-in/signup.
+- [x] Verify metadata, account navigation, desktop/mobile layouts and existing regression suite: 185 tests pass, changed-file lint clean, automatic build OK; desktop and 693/390/320px browser checks pass. Registered-user actions remain unverified; no infrastructure or deployment changes.
+
+## Premium homepage + Branding / Logo Settings (hub_prompt1370)
+- [x] Inspect admin role checks/catalog/storage; hosted catalog RPCs absent and only private chat attachment storage exists.
+- [x] Polish existing landing sections with cinematic glass styling and centralize supported brand locations without changing app behavior.
+- [x] Add server-verified administrator-only local logo preview; global saving/restoring remain disabled until separately approved infrastructure exists.
+- [x] Supplied Glossy 3D Yaarzo Logo.png; shared default uses the uploaded image and the browser-tab icon uses a padded square copy.
+- [ ] Approve branding persistence and logo-only storage — existing chat storage is not a public branding mechanism.
+- [x] Verify logo validation, administrator denial, previews, layouts and regressions: 198 tests pass, changed-file lint clean, automatic build OK, desktop and 693/390/320px browser checks pass. Registered-admin uploads and global save/restore remain blocked; details in yaarzo-premium-branding-report.md.
+
+## Chatroom full-width mobile layout (context5404)
+- [x] Compact shared header, remove duplicate chat navigation toggle, and let messages/composer fill the flexible parent.
+- [x] Mobile/tablet overlays reserve no sidebar width; viewport height and safe-area insets protect the composer.
+- [x] All eight requested widths and all sidebar states pass; real guest send/reload, wrapping, full-width history, own deletion, sign-out and reduced-height composer checked. 198 tests pass; build and changed-file lint clean. Full-project lint remains blocked by unrelated existing violations (including generated files); physical mobile keyboard and registered-user actions remain unverified.
+
+## Social login provider management (task9511)
+- [x] Read actual external Supabase Auth provider flags; all four disabled at inspection.
+- [x] Add admin-only Settings → Authentication → Social Login Providers, callback copying, setup guidance and real status rechecks.
+- [x] Integrate real enabled flags and rechecked OAuth initiation into existing login/signup, retaining existing identities and Chatrooms-first routing.
+- [x] Verify 220 tests across 43 files, compilation, changed-file lint (zero errors; one existing warning), desktop/mobile account/admin-denial and guest-account browser checks.
+- [ ] In-app credential saving/enable-disable and configuration audit — requires an approved secure Supabase management connection; no production secrets or configuration changes authorized.
+- [ ] Verify actual provider credentials, OAuth callbacks and returning-user linking — needs external provider-console configuration and authorized accounts.
+
+## Icon themes and admin defaults (request3658)
+- [x] Replace old theme selectors with one Sun/Moon icon in each main landing/application header; central light/dark palette covers social pages, Chatrooms and account screens.
+- [x] Add Settings → Appearance → Theme Settings, secured saves into existing social_configuration; no schema, RLS or secrets changes.
+- [x] Persist visitor/guest preference in non-secret cookies and registered application preference in existing social_preferences; preserve independent registered/public selections and merge unrelated settings safely.
+- [x] Server-render public preference/default and defer registered content until its scoped preference resolves; preserve chat dimensions, drawers and logo.
+- [x] Browser checks at 1280/390/320 verify one icon, both modes, refresh, guest navigation, no old selector/overflow/page errors and signed-out admin denial. 237 tests / 48 files passed; compilation clean, changed-file lint zero errors.
+- [ ] Live administrator save and registered-account cross-device checks — require an authorized external Supabase session; no live records were changed for testing.
+
+## Visible guest entry and merged mobile header (hub_prompt5369 / request2420)
+- [x] Add direct Continue as Guest landing links and merge mobile room name/count with existing navigation/account controls; secondary room switching and tools use a popover.
+- [x] Track visual viewport offset and preserve history position on resize without altering authorization or transport.
+- [x] Desktop and six phone widths pass visible guest entry, lobby selection, compact header, drawers/account/options and no overflow; real guest join/end and reduced-height composer/older-read position pass. Before/after screenshots captured; full regression suite passes.
+- [ ] Physical Android keyboard and live registered-account verification — require a device and an authorized account session.
+
+## Seven original BooBubble chat themes (instruction5794 / instruction3015)
+- [x] Inspect Yaarzo theme state, authenticated preference merge, profile/chat settings and reference repository access.
+- [ ] Extract exact original theme keys/descriptions/colors/style/icon behavior — blocked by inaccessible GitHub repository (404); requested ZIP or named source files and seed records.
+- [ ] Confirm target: current React V5 Chatrooms or separately supplied Grupo integration; no Grupo implementation found in current source.
+- [ ] Implement synchronized selection, seven scoped visual themes, existing preference persistence and verified admin management after reference/target evidence arrives; no hosted infrastructure or deployment authorized.
+- [ ] Verify seven rendered chatroom previews, mobile/desktop, reload, guest and authorized registered workflows.

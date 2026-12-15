@@ -21,13 +21,13 @@ function AttachmentIcon({ kind }: { kind: string }) {
 }
 
 export function MessageAttachment({ attachment }: { attachment: ChatAttachment }) {
+  const kind = attachment.kind ?? attachmentKind(attachment.mime);
+  const label = attachmentLabel(attachment.mime);
   const getUrl = useServerFn(getChatAttachmentUrl);
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
-  const kind = attachment.kind ?? attachmentKind(attachment.mime);
-  const label = attachmentLabel(attachment.mime);
 
   useEffect(() => {
     const lifecycle = generation;
@@ -38,7 +38,7 @@ export function MessageAttachment({ attachment }: { attachment: ChatAttachment }
     return () => {
       lifecycle.current++;
     };
-  }, [attachment.path]);
+  }, [attachment.path, attachment.mime]);
 
   useEffect(() => {
     if (!url) return;
@@ -78,15 +78,36 @@ export function MessageAttachment({ attachment }: { attachment: ChatAttachment }
               }}
             />
           ) : kind === "video" ? (
-            <video src={url} controls className="max-h-64 w-full rounded-md" />
+            <video
+              src={url}
+              controls
+              preload="metadata"
+              aria-label={label}
+              className="max-h-64 w-full rounded-md"
+              onError={() => {
+                setUrl(null);
+                setError("Video could not be played. Try again.");
+              }}
+            />
           ) : kind === "audio" ? (
-            <audio src={url} controls className="w-full" />
+            <audio
+              src={url}
+              controls
+              preload="metadata"
+              aria-label={label}
+              className="w-full"
+              onError={() => {
+                setUrl(null);
+                setError("Audio could not be played. Try again.");
+              }}
+            />
           ) : (
             <a
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm underline"
+              download
+              className="inline-block max-w-full break-words pr-10 text-sm text-primary underline"
             >
               {label}
             </a>
@@ -95,8 +116,8 @@ export function MessageAttachment({ attachment }: { attachment: ChatAttachment }
             type="button"
             variant="outline"
             size="icon"
-            aria-label="Close"
-            title="Close"
+            aria-label="Close attachment"
+            title="Close attachment"
             className="absolute right-1 top-1 size-7"
             onClick={() => setUrl(null)}
           >

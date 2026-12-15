@@ -62,6 +62,7 @@ import { CommunityWorkspace } from "@/components/social/workspace";
 import { sectionLabels, type SocialSection } from "@/lib/social/contracts";
 import { useOperationFence } from "@/lib/chat/operation-fence";
 import { useChatAuthState } from "./auth-state";
+import { useChatNotifications } from "@/hooks/use-chat-notifications";
 
 type NavItem = {
   label: string;
@@ -567,6 +568,7 @@ function YaarzoChatScreen({
   entryId?: string | undefined;
 }) {
   const chat = useChat();
+  const { totalUnread } = useChatNotifications();
   const navigate = useNavigate();
   const openDmFn = useServerFn(openChatDm);
   const [openingDm, setOpeningDm] = useState(false);
@@ -795,8 +797,14 @@ function YaarzoChatScreen({
             aria-label="Notifications"
             title="Notifications"
             onClick={() => selectNavigationWithChat("Notifications")}
+            className="relative"
           >
             <Bell />
+            {totalUnread > 0 ? (
+              <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-alert px-1 text-[8px] font-bold leading-4 text-alert-foreground shadow-alert">
+                {totalUnread > 99 ? "99+" : totalUnread}
+              </span>
+            ) : null}
           </Button>
           <Button
             variant="ghost"

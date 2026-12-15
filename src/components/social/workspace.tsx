@@ -59,6 +59,7 @@ import { Switch } from "@/components/ui/switch";
 import { getSocialPage, changeSocial } from "@/lib/social/social.functions";
 import { useSocialIdentity } from "@/lib/social/identity";
 import { useOptionalChat } from "@/components/chat/chat-context";
+import { GUEST_RESTRICTED } from "@/lib/chat/chat-errors";
 import {
   findPoetryBackground,
   resolvePoetryBackground,
@@ -108,9 +109,11 @@ const kinds: Record<string, EntryKind> = {
   "landing-pages": "post",
 };
 const friendly = (error: unknown) =>
-  error instanceof Error && /Unauthorized|Administrator/.test(error.message)
+  error instanceof Error && /Administrator/.test(error.message)
     ? "Sign in with an authorized account to continue."
-    : "This section could not be loaded. Please retry.";
+    : error instanceof Error && /Unauthorized/.test(error.message)
+      ? GUEST_RESTRICTED
+      : "This section could not be loaded. Please retry.";
 class WorkspaceBoundary extends Component<
   { children: ReactNode; retry: () => void },
   { failed: boolean }
@@ -190,17 +193,32 @@ export function CommunityWorkspace({
         <FeedAccountPrompt composeRequest={composeRequest} />
       ) : id === null ? (
         <div className="social-empty border-y border-border py-10 text-center">
-          <h2 className="font-semibold">Sign in to continue</h2>
+          <h2 className="font-semibold">
+            {admin ? "Sign in to continue" : "Members only for now"}
+          </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            {admin
-              ? "An administrator account is required."
-              : "Your community, conversations and activity belong to your account."}
+            {admin ? "An administrator account is required." : GUEST_RESTRICTED}
           </p>
-          <Button className="mt-5" asChild>
-            <Link to="/chatroom" search={{ account: "signin" }}>
-              Open my account
-            </Link>
-          </Button>
+          {admin ? (
+            <Button className="mt-5" asChild>
+              <Link to="/chatroom" search={{ account: "signin" }}>
+                Open my account
+              </Link>
+            </Button>
+          ) : (
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <Button asChild>
+                <Link to="/account" search={{ mode: "signup" }}>
+                  Join Yaarzo
+                </Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link to="/account" search={{ mode: "signin" }}>
+                  Login
+                </Link>
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <WorkspaceBoundary

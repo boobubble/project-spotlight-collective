@@ -1,3 +1,5 @@
+import { getFaviconState } from "@/lib/favicon.functions";
+import { faviconHref } from "@/lib/favicon";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -15,6 +17,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ChatAuthState } from "@/components/chat/auth-state";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { NotificationFavicon } from "@/components/notifications/notification-favicon";
 import { getThemeBootstrap } from "@/lib/themes.functions";
 import { resolveTheme, themeArea } from "@/lib/themes";
 
@@ -79,8 +82,11 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: () => getThemeBootstrap(),
-  head: () => ({
+  loader: async () => {
+    const [theme, favicon] = await Promise.all([getThemeBootstrap(), getFaviconState()]);
+    return { ...theme, favicon };
+  },
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
@@ -103,7 +109,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap",
       },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "icon", href: faviconHref(loaderData?.favicon), type: "image/png" },
     ],
   }),
   shellComponent: RootShell,
@@ -141,6 +147,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <ChatAuthState>
+        <NotificationFavicon href={faviconHref(initial?.favicon)} />
         <ThemeProvider initial={initial}>
           <Outlet />
         </ThemeProvider>

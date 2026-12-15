@@ -26,6 +26,7 @@ import {
   Check,
 } from "lucide-react";
 import type { SocialSection } from "@/lib/social/contracts";
+import { AuthModal, type AuthView } from "./auth-modal";
 
 function SocialLink({
   section,
@@ -38,21 +39,6 @@ function SocialLink({
 }) {
   return (
     <Link to="/social/$section" params={{ section }} search={{}} className={className}>
-      {children}
-    </Link>
-  );
-}
-function AccountLink({
-  mode,
-  children,
-  className = "lp-button lp-primary",
-}: {
-  mode: "signin" | "signup";
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <Link to="/account" search={{ mode }} className={className}>
       {children}
     </Link>
   );
@@ -111,6 +97,7 @@ const nav = [
 
 export function YaarzoLanding() {
   const [menu, setMenu] = useState(false);
+  const [auth, setAuth] = useState<AuthView | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const elements = root.current?.querySelectorAll<HTMLElement>(".lp-reveal");
@@ -164,15 +151,16 @@ export function YaarzoLanding() {
           </nav>
           <div className="lp-nav-actions">
             <ThemeIcon />
-            <Link to="/chatroom" search={{}} className="lp-button lp-ghost lp-guest">
-              Continue as Guest
-            </Link>
-            <AccountLink mode="signin" className="lp-button lp-ghost lp-signin">
-              Sign In
-            </AccountLink>
-            <AccountLink mode="signup">
-              Join Free <ArrowRight size={14} />
-            </AccountLink>
+            <button
+              type="button"
+              className="lp-button lp-ghost lp-signin"
+              onClick={() => setAuth("login")}
+            >
+              Login
+            </button>
+            <button type="button" className="lp-button lp-primary" onClick={() => setAuth("login")}>
+              Join Yaarzo <ArrowRight size={14} />
+            </button>
             <button
               className="lp-menu"
               aria-label={menu ? "Close menu" : "Open menu"}
@@ -191,9 +179,6 @@ export function YaarzoLanding() {
                 {title}
               </a>
             ))}
-            <AccountLink mode="signin" className="lp-button lp-ghost">
-              Sign In
-            </AccountLink>
           </nav>
         )}
       </header>
@@ -236,11 +221,15 @@ export function YaarzoLanding() {
                 </span>
               </div>
               <div className="lp-actions">
-                <Link to="/chatroom" search={{}} className="lp-button lp-primary lp-large">
+                <button
+                  type="button"
+                  className="lp-button lp-primary lp-large"
+                  onClick={() => setAuth("login")}
+                >
                   <MessageCircle size={17} />
-                  Continue as Guest
+                  Join Yaarzo
                   <ArrowRight size={16} />
-                </Link>
+                </button>
                 <a href="#chatrooms" className="lp-button lp-ghost lp-large">
                   Explore Yaarzo
                 </a>
@@ -672,9 +661,13 @@ export function YaarzoLanding() {
               <Sparkles />
               <h2>Ready to Find Your Yaars?</h2>
               <p>Start as a guest, or create a free account for more ways to connect.</p>
-              <AccountLink mode="signup">
+              <button
+                type="button"
+                className="lp-button lp-primary"
+                onClick={() => setAuth("register")}
+              >
                 Create Free Account <ArrowRight size={16} />
-              </AccountLink>
+              </button>
             </div>
             <div className="lp-panel lp-reveal">
               <Users />
@@ -735,6 +728,7 @@ export function YaarzoLanding() {
           <span>Conversations. Creativity. Connection.</span>
         </div>
       </footer>
+      <AuthModal view={auth} onViewChange={setAuth} />
     </div>
   );
 }

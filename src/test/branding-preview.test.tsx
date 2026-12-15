@@ -2,6 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/social/identity", () => ({ useSocialIdentity: () => ({ id: null, revision: 1 }) }));
 vi.mock("@/lib/branding.functions", () => ({ getBrandingAccess: vi.fn() }));
+vi.mock("@/lib/favicon.functions", () => ({
+  getAdminFavicon: vi.fn(),
+  saveAdminFavicon: vi.fn(),
+  resetAdminFavicon: vi.fn(),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 import { LogoPreview } from "@/components/branding/branding-settings";
 import { BrandLogo } from "@/components/branding/brand-logo";

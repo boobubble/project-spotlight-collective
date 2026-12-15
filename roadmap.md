@@ -203,3 +203,21 @@
 - [ ] Confirm target: current React V5 Chatrooms or separately supplied Grupo integration; no Grupo implementation found in current source.
 - [ ] Implement synchronized selection, seven scoped visual themes, existing preference persistence and verified admin management after reference/target evidence arrives; no hosted infrastructure or deployment authorized.
 - [ ] Verify seven rendered chatroom previews, mobile/desktop, reload, guest and authorized registered workflows.
+
+## Separate favicon setting (section 7)
+- [x] Admin Panel → Settings → Branding → Favicon: upload (PNG/ICO/SVG, saved as a validated 48px PNG), active and new previews, save, remove/restore default; admin-verified on the server.
+- [x] Browser-tab icon loads from the saved setting with a versioned address; default is the neutral Yaarzo mark, no longer a copy of the logo. No schema, policy or bucket setting changed.
+- [ ] Live admin upload/change/remove in a real browser tab — needs an authorized administrator session.
+- [ ] "Landing-page authentication changes" (sections 1–6 of the same brief) — not received; only section 7 was sent.
+- [x] Chat attachment read rule (security finding): read-only check shows access is already limited indirectly by chat message rules; proposal 10 (remove the unused direct read rule) and rollback written for review.
+- [ ] Apply proposal 10 — waiting on the owner's approval after reviewing the SQL; not executed.
+
+## Notification tab icon
+- [x] Red tab icon while the signed-in account has unread notifications in switched-on categories; normal icon otherwise and after logout.
+- [ ] Confirm with a real signed-in account in a browser tab (needs a test login).
+- [ ] Lobby and @mention notifications: no such notification records exist yet; live push for stored notifications needs separately approved database changes.
+
+- [x] Landing: two entry buttons (Join Yaarzo, Login) opening one popup with Login, Continue as Guest and Create Account; verified in browser at 1280/360/320 incl. a real guest join. Real login/registration submit not exercised (no test account).
+- [x] Guest permissions: restricted-action message and Join Yaarzo / Login entry points on Feed and Poetry; guest social writes already refused by the server.
+- [ ] Guest read-only Feed and Poetry: waits on owner approval of `db/proposals/11-guest-social-read.sql` (12 local fixture checks pass; nothing applied). After approval: server read path for guests and read-only views.
+- [ ] Guest DMs and guest message reactions: the live chat stores both against registered accounts only; needs a separately approved database change.

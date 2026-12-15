@@ -19,6 +19,11 @@ vi.mock("@/lib/chat/chat.functions", () => ({ saveChatProfile: vi.fn() }));
 vi.mock("@/components/chat/room-manager", () => ({ RoomManager: () => null }));
 vi.mock("@/components/social/admin-catalog", () => ({ AdminCatalog: () => null }));
 vi.mock("@/lib/branding.functions", () => ({ getBrandingAccess: vi.fn() }));
+vi.mock("@/lib/favicon.functions", () => ({
+  getAdminFavicon: vi.fn(),
+  saveAdminFavicon: vi.fn(),
+  resetAdminFavicon: vi.fn(),
+}));
 vi.mock("@/lib/social-login.functions", () => ({ getAdminSocialLogin: vi.fn() }));
 vi.mock("@/lib/themes.functions", () => ({
   getAdminThemeDefaults: vi.fn(),

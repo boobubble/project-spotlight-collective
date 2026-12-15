@@ -1271,6 +1271,9 @@ a {
   margin-left: auto;
 }
 .yaarzo-landing .lp-button {
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2204,9 +2207,6 @@ a {
     padding: 8px 11px;
     font-size: 0.7rem;
   }
-  .yaarzo-landing .lp-signin {
-    display: none;
-  }
   .yaarzo-landing .lp-nav-actions .lp-button svg {
     display: none;
   }
@@ -2590,11 +2590,6 @@ a {
   .yaarzo-landing .lp-nav-actions {
     flex-wrap: wrap;
     justify-content: flex-end;
-  }
-  .yaarzo-landing .lp-guest {
-    order: 5;
-    flex-basis: 100%;
-    min-height: 36px;
   }
   .yaarzo-landing .lp-logo { flex-shrink: 0; }
   .yaarzo-landing .lp-nav-actions { flex: 1; min-width: 0; }

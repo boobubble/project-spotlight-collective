@@ -21,7 +21,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  registerWithEmail,
+  sendPasswordReset,
+  signInWithEmail,
+} from "@/lib/auth/account-actions";
 import type { UiMessage, YaarzoChatState } from "@/hooks/use-yaarzo-chat";
 import { useChat } from "./chat-context";
 import { MessageActions, ProfileSettings } from "./chat-tools";
@@ -148,32 +152,13 @@ export function ProfileAccount({
         const err = await joinAsGuest(nickname, gender);
         if (err) setNote(err);
       } else if (mode === "forgot") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/reset-password`,
-        });
-        setNote(error ? error.message : "Check your email for a password reset link.");
+        setNote(await sendPasswordReset(email));
       } else if (mode === "signin") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error)
-          setNote(
-            error.message === "Invalid login credentials"
-              ? "Email or password is incorrect."
-              : error.message,
-          );
+        const err = await signInWithEmail(email, password);
+        if (err) setNote(err);
       } else {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { display_name: displayName || email.split("@")[0] },
-            emailRedirectTo: `${window.location.origin}/chatroom`,
-          },
-        });
-        if (error) setNote(error.message);
-        else if (!data.session)
-          setNote(
-            "Check your email to confirm your account. Once confirmed, open Yaarzo from the homepage.",
-          );
+        const err = await registerWithEmail(email, password, displayName);
+        if (err) setNote(err);
       }
     } catch {
       setNote("Unable to connect. Please try again.");

@@ -30,13 +30,8 @@ const messages: Record<string, string> = {
   target_protected: "You cannot moderate that person.",
   cannot_moderate_self: "You cannot moderate yourself.",
   option_disabled: "That setting is disabled by the administrators.",
-<<<<<<< HEAD
-  guests_cannot: "Create a free account to do that.",
-  guests_cannot_attach: "Sign in to attach files.",
-=======
   guests_cannot: GUEST_RESTRICTED,
   guests_cannot_attach: GUEST_RESTRICTED,
->>>>>>> origin/lovable-sync
   attachment_storage_unavailable:
     "File attachments are unavailable until private storage is configured.",
   invalid_attachment: "Choose a valid file up to 50 MB.",

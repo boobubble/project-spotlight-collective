@@ -842,10 +842,9 @@ function YaarzoChatScreen({
             variant="ghost"
             size="icon"
             aria-label="Notifications"
-            className="chat-desktop-action"
+            className="chat-desktop-action relative"
             title="Notifications"
             onClick={() => selectNavigationWithChat("Notifications")}
-            className="relative"
           >
             <Bell />
             {totalUnread > 0 ? (

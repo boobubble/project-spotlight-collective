@@ -32,11 +32,32 @@ export async function ipHash(): Promise<string | null> {
   return ip ? sha256Hex(`yaarzo:${ip}`) : null;
 }
 
+// In-process identity caches: a signed-in user sending a stream of messages
+// re-verifies the same JWT on every server call. Caching successful lookups
+// for 90s (JWTs live ~1h, so logout/revocation staleness stays tiny) removes
+// one full Supabase round-trip per message. Guest lookups cache for 60s.
+type CacheEntry<T> = { value: T; expiresAt: number };
+type GuestRow = { id: string; nickname: string; gender: string | null };
+const jwtCache = new Map<string, CacheEntry<string>>();
+const guestCache = new Map<string, CacheEntry<GuestRow | null>>();
+const JWT_CACHE_TTL_MS = 90_000;
+const GUEST_CACHE_TTL_MS = 60_000;
+const CACHE_MAX = 256;
+const cacheFor = <T>(cache: Map<string, CacheEntry<T>>, key: string, value: T, ttl: number) => {
+  if (cache.size >= CACHE_MAX) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, { value, expiresAt: Date.now() + ttl });
+};
+
 async function verifyBearer(): Promise<string | null> {
   const header = getRequestHeader("authorization");
   if (!header?.startsWith("Bearer ")) return null;
   const token = header.slice(7);
   if (token.split(".").length !== 3) return null;
+  const cached = jwtCache.get(token);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
   const url = process.env["SUPABASE_URL"];
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
   if (!url || !key) return null;
@@ -54,6 +75,7 @@ async function verifyBearer(): Promise<string | null> {
   });
   const { data, error } = await client.auth.getClaims(token);
   if (error || !data?.claims?.sub) return null;
+  cacheFor(jwtCache, token, data.claims.sub, JWT_CACHE_TTL_MS);
   return data.claims.sub;
 }
 
@@ -73,17 +95,28 @@ export async function resolveActor(loadProfile = true): Promise<Actor> {
   }
   const token = getCookie(GUEST_COOKIE);
   if (token && /^[0-9a-f]{64}$/.test(token)) {
-    const { data } = await supabaseAdmin.rpc("chat_resolve_guest_session", {
-      _token_hash: await sha256Hex(token),
-    });
-    const row = Array.isArray(data) ? data[0] : null;
+    const tokenHash = await sha256Hex(token);
+    const gCached = guestCache.get(tokenHash);
+    let row: GuestRow | null;
+    if (gCached && gCached.expiresAt > Date.now()) {
+      row = gCached.value;
+    } else {
+      const { data } = await supabaseAdmin.rpc("chat_resolve_guest_session", {
+        _token_hash: tokenHash,
+      });
+      const raw = Array.isArray(data) ? data[0] : null;
+      row = raw
+        ? { id: raw.id, nickname: raw.nickname, gender: raw.gender ?? null }
+        : null;
+      guestCache.set(tokenHash, { value: row, expiresAt: Date.now() + GUEST_CACHE_TTL_MS });
+    }
     if (row)
       return {
         kind: "guest",
         userId: null,
         guestId: row.id,
         name: row.nickname,
-        gender: row.gender ?? null,
+        gender: row.gender,
       };
   }
   return { kind: "none", userId: null, guestId: null };

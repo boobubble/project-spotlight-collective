@@ -4,7 +4,14 @@ const mock = vi.hoisted(() => ({ getUrl: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/chat/chat.functions", () => ({ getChatAttachmentUrl: mock.getUrl }));
 import { MessageAttachment } from "@/components/chat/message-attachment";
-const attachment = (path: string) => ({ id: path, path, mime: "image/png", size: 1024, kind: "image" });
+import type { ChatAttachment } from "@/lib/chat/attachments";
+const attachment = (path: string): ChatAttachment => ({
+  id: path,
+  path,
+  mime: "image/png",
+  size: 1024,
+  kind: "image",
+});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

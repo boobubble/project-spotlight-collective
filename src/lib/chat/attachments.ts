@@ -9,7 +9,14 @@ export const ATTACHMENT_MIMES = [
   "application/pdf", "application/zip",
 ] as const;
 export type AttachmentMime = (typeof ATTACHMENT_MIMES)[number];
-export type ChatAttachment = { id: string; path: string; mime: string; size: number };
+export type ChatAttachment = {
+  id: string;
+  path: string;
+  mime: string;
+  size: number;
+  /** Optional render kind; derives from MIME when absent. */
+  kind?: "image" | "video" | "audio" | "file";
+};
 export type UploadedAttachment = { path: string; mime: AttachmentMime; size: number };
 
 export function validateAttachment(type: string, size: number): string | null {

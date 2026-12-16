@@ -48,15 +48,19 @@ export async function loadSocialPage(
     const parsed = pageSchema.safeParse(data);
     if (!parsed.success) {
       console.error("[Social] social_page DTO validation failed:", {
-        issues: parsed.error.issues.map(({ code, path }) => ({ code, path })),
+        issues: parsed.error.issues.map(({ code, path, message }) => ({ code, path, message })),
+        section: input.section,
       });
-      throw new Error("This section could not be loaded. Please retry.");
+      const first = parsed.error.issues[0];
+      throw new Error(
+        `This section could not be loaded (dto: ${first ? `${first.path.join(".") || "root"}: ${first.message}` : "mismatch"}). Please retry.`,
+      );
     }
     return parsed.data;
   }
   if (!isMissingContract(error)) {
-    console.error("[Social] social_page RPC failed:", { code: error.code ?? "unknown" });
-    throw new Error("This section could not be loaded. Please retry.");
+    console.error("[Social] social_page RPC failed:", { code: error.code ?? "unknown", message: error.message, section: input.section });
+    throw new Error(`This section could not be loaded (${error.code ?? "rpc"}: ${error.message}). Please retry.`);
   }
   const result = emptyPage(
     "This service is not available yet. Your existing data has not been changed.",

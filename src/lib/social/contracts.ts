@@ -140,6 +140,22 @@ export const pageSchema = z.object({
     )
     .default([]),
 });
+/**
+ * Theme preferences are owned by the dedicated theme service and are stored as
+ * string values in social_preferences.settings. Keep them out of the boolean-only
+ * Social preferences DTO; all other preference keys remain strictly boolean.
+ */
+export function normalizeSocialPageDto(value: unknown): unknown {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+  const page = value as Record<string, unknown>;
+  const preferences = page.preferences;
+  if (preferences === null || typeof preferences !== "object" || Array.isArray(preferences))
+    return value;
+  const socialPreferences = Object.fromEntries(
+    Object.entries(preferences).filter(([key]) => !/^yaarzo_theme(?:_|$)/.test(key)),
+  );
+  return { ...page, preferences: socialPreferences };
+}
 export type SocialPage = z.infer<typeof pageSchema>;
 export const badgeIds = [
   "first-entry",

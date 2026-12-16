@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { registerWithEmail, sendPasswordReset, signInWithEmail } from "@/lib/auth/account-actions";
 import type { UiMessage, YaarzoChatState } from "@/hooks/use-yaarzo-chat";
+import type { ChatPresence } from "@/lib/chat/chat.functions";
 import { useChat } from "./chat-context";
 import { MessageActions, ProfileSettings } from "./chat-tools";
 import { MessageAttachment } from "./message-attachment";
@@ -52,6 +53,37 @@ function Avatar({ name, guest }: { name: string; guest?: boolean }) {
       className={`flex size-8 shrink-0 items-center justify-center rounded-full border text-[10px] font-extrabold ${guest ? "border-border bg-secondary text-muted-foreground" : "border-primary/50 bg-primary/15 text-primary"}`}
     >
       {initials(name)}
+    </div>
+  );
+}
+
+export function ChatAvatar({
+  name,
+  guest,
+  avatarUrl,
+  className = "size-8",
+}: {
+  name: string;
+  guest?: boolean;
+  avatarUrl?: string | null;
+  className?: string;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+  return (
+    <div
+      className={`chat-avatar relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border text-[10px] font-extrabold ${className} ${guest ? "border-border bg-secondary text-muted-foreground" : "border-primary/50 bg-primary/15 text-primary"}`}
+      aria-label={name}
+    >
+      {avatarUrl && !imageFailed ? (
+        <img
+          src={avatarUrl}
+          alt=""
+          className="absolute inset-0 size-full object-cover"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        initials(name)
+      )}
     </div>
   );
 }
@@ -282,13 +314,21 @@ export function ProfileAccount({
 }
 
 /* ---------- Members panel body ---------- */
-export function MembersList({ onOpenDm }: { onOpenDm: (userId: string, name: string) => void }) {
+export function MembersList({
+  onOpenDm,
+  onSelectMember,
+  selectedMemberKey,
+}: {
+  onOpenDm: (userId: string, name: string) => void;
+  onSelectMember?: ((member: ChatPresence) => void) | undefined;
+  selectedMemberKey?: string | null | undefined;
+}) {
   const { presence, me, target } = useChat();
   const [q, setQ] = useState("");
   const list = presence.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
   if (me.kind === "none" || !target?.roomId) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-7 text-center">
+      <div className="chat-members-empty flex flex-1 flex-col items-center justify-center px-7 text-center">
         <div className="mb-4 flex size-14 items-center justify-center rounded-full border border-border bg-secondary text-muted-foreground">
           <Users className="size-6" />
         </div>
@@ -305,7 +345,7 @@ export function MembersList({ onOpenDm }: { onOpenDm: (userId: string, name: str
   }
   return (
     <>
-      <div className="border-b border-border p-2.5">
+      <div className="chat-members-search border-b border-border p-2.5">
         <Input
           aria-label="Search room members"
           placeholder="Search members…"
@@ -314,24 +354,49 @@ export function MembersList({ onOpenDm }: { onOpenDm: (userId: string, name: str
           className="h-8 bg-background/45 text-[9px]"
         />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2" aria-label="Online members">
-        <p className="mb-1 px-1 text-[8px] font-extrabold uppercase text-muted-foreground">
-          Online · {list.length}
+      <div className="chat-members-list min-h-0 flex-1 overflow-y-auto p-2" aria-label="Online members">
+        <p className="chat-members-section mb-1 px-1 text-[8px] font-extrabold uppercase text-muted-foreground">
+          {onSelectMember ? `Online now · ${list.length}` : `Online · ${list.length}`}
         </p>
         {list.map((p) => {
           const canDm = me.kind === "user" && !p.isGuest && p.userId && p.userId !== me.id;
           return (
             <div
               key={p.key}
-              className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1 py-1.5 hover:bg-secondary/50"
+              className={
+                onSelectMember
+                  ? `chat-member-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 rounded-md px-1 py-1.5 ${selectedMemberKey === p.key ? "is-selected" : ""}`
+                  : "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1 py-1.5 hover:bg-secondary/50"
+              }
             >
-              <Avatar name={p.name} guest={p.isGuest} />
-              <div className="min-w-0">
-                <p className="truncate text-[11px] font-bold text-foreground">{p.name}</p>
-                <p className="truncate text-[8px] text-muted-foreground">
-                  {p.isGuest ? "Guest" : "Member"} · {p.status}
-                </p>
-              </div>
+              {onSelectMember ? (
+                <button
+                  type="button"
+                  className="chat-member-select grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-md px-1 py-1 text-left"
+                  aria-pressed={selectedMemberKey === p.key}
+                  onClick={() => onSelectMember(p)}
+                >
+                  <ChatAvatar name={p.name} guest={p.isGuest} avatarUrl={p.avatarUrl} />
+                  <span className="min-w-0">
+                    <span className="chat-member-name block truncate text-[11px] font-bold text-foreground">
+                      {p.name}
+                    </span>
+                    <span className="chat-member-meta block truncate text-[8px] text-muted-foreground">
+                      {p.isGuest ? "Guest" : "Member"} · {p.status}
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                <>
+                  <Avatar name={p.name} guest={p.isGuest} />
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-bold text-foreground">{p.name}</p>
+                    <p className="truncate text-[8px] text-muted-foreground">
+                      {p.isGuest ? "Guest" : "Member"} · {p.status}
+                    </p>
+                  </div>
+                </>
+              )}
               {canDm ? (
                 <Button
                   variant="ghost"
@@ -417,23 +482,37 @@ const MessageRow = memo(function MessageRow({
   m,
   quoted,
   read,
+  isOwn,
   isUser,
+  showDms,
   sendMessage,
   toggleReaction,
 }: {
   m: UiMessage;
   quoted: UiMessage | undefined;
   read: boolean;
+  isOwn: boolean;
   isUser: boolean;
+  showDms: boolean;
   sendMessage: YaarzoChatState["sendMessage"];
   toggleReaction: YaarzoChatState["toggleReaction"];
 }) {
   return (
     <div
-      className={`group grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2 rounded-lg px-2 py-1.5 ${m.state === "failed" ? "bg-alert/10" : ""}`}
+      data-chat-message-own={isOwn ? "true" : undefined}
+      className={`yaarzo-message-row ${showDms ? "group grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2 rounded-lg px-2 py-1.5" : "chatroom-message-row group grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2 rounded-lg px-2 py-2"} ${m.state === "failed" ? "bg-alert/10" : ""}`}
     >
-      <Avatar name={m.senderName} guest={!!m.senderGuestId} />
-      <div className="min-w-0">
+      {showDms ? (
+        <Avatar name={m.senderName} guest={!!m.senderGuestId} />
+      ) : (
+        <ChatAvatar
+          name={m.senderName}
+          guest={!!m.senderGuestId}
+          avatarUrl={m.senderAvatarUrl}
+          className="size-9"
+        />
+      )}
+      <div className="chat-message-copy min-w-0">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
           <span className="truncate text-[11px] font-extrabold text-foreground">
             {m.senderName}
@@ -484,7 +563,7 @@ const MessageRow = memo(function MessageRow({
           </Button>
         ) : null}
         {m.reactions.length ? (
-          <div className="mt-1 flex flex-wrap gap-1">
+          <div className="chatroom-message-reactions mt-1 flex flex-wrap gap-1">
             {m.reactions.map((r) => (
               <Button
                 variant="outline"
@@ -492,7 +571,8 @@ const MessageRow = memo(function MessageRow({
                 type="button"
                 disabled={!isUser}
                 onClick={() => void toggleReaction(m.id, r.emoji)}
-                className={`h-5 rounded-full border px-1.5 text-[10px] ${r.mine ? "border-primary/60 bg-primary/15" : "border-border bg-secondary/55"}`}
+                data-chat-reaction-active={r.mine ? "true" : "false"}
+                className={`chatroom-message-reaction h-5 rounded-full border px-1.5 text-[10px] ${r.mine ? "border-primary/60 bg-primary/15" : "border-border bg-secondary/55"}`}
               >
                 {r.emoji} {r.count}
               </Button>
@@ -569,12 +649,12 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
     return <p className="m-auto text-sm text-muted-foreground">Choose a conversation.</p>;
   if (meLoaded && me.kind === "none") {
     return (
-      <div className="empty-state m-auto max-w-xs text-center">
-        <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-xl border border-primary/45 bg-primary/10 text-primary shadow-brand">
+      <div className="chatroom-guest-state empty-state m-auto max-w-md text-center">
+        <div className="chatroom-guest-mark mx-auto mb-5 flex size-16 items-center justify-center rounded-2xl border border-primary/45 bg-primary/10 text-primary shadow-brand">
           <MessageCircle className="size-6" />
         </div>
         <h2 className="text-base font-extrabold text-foreground">Join the conversation</h2>
-        <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+        <p className="mx-auto mt-2 max-w-sm text-[11px] leading-5 text-muted-foreground">
           Join as a guest from your profile to read and send messages.
         </p>
       </div>
@@ -582,7 +662,7 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
   }
   if (!messages.length) {
     return (
-      <div className="empty-state m-auto max-w-xs text-center">
+      <div className="chatroom-empty-state empty-state m-auto max-w-xs text-center">
         <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-xl border border-primary/45 bg-primary/10 text-primary shadow-brand">
           <MessageCircle className="size-6" />
         </div>
@@ -617,7 +697,12 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
             ((me.kind === "user" && m.senderUserId === me.id) ||
               (me.kind === "guest" && m.senderGuestId === me.id))
           }
+          isOwn={
+            (me.kind === "user" && m.senderUserId === me.id) ||
+            (me.kind === "guest" && m.senderGuestId === me.id)
+          }
           isUser={me.kind === "user"}
+          showDms={showDms}
           sendMessage={sendMessage}
           toggleReaction={toggleReaction}
         />

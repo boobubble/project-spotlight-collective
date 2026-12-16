@@ -16,6 +16,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ChatAuthState } from "@/components/chat/auth-state";
+import { ChatThemeProvider } from "@/components/chat/chat-theme-context";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { NotificationFavicon } from "@/components/notifications/notification-favicon";
 import { getThemeBootstrap } from "@/lib/themes.functions";
@@ -127,7 +128,12 @@ function RootShell({ children }: { children: ReactNode }) {
     initial?.defaults[area],
   );
   return (
-    <html lang="en" className={`${theme} theme-neon`} style={{ colorScheme: theme }}>
+    <html
+      lang="en"
+      className={`${theme} theme-neon`}
+      data-yaarzo-appearance={theme}
+      style={{ colorScheme: theme }}
+    >
       <head>
         <HeadContent />
       </head>
@@ -149,7 +155,9 @@ function RootComponent() {
       <ChatAuthState>
         <NotificationFavicon href={faviconHref(initial?.favicon)} />
         <ThemeProvider initial={initial}>
-          <Outlet />
+          <ChatThemeProvider>
+            <Outlet />
+          </ChatThemeProvider>
         </ThemeProvider>
       </ChatAuthState>
     </QueryClientProvider>

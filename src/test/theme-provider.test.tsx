@@ -36,6 +36,7 @@ describe("central theme controls", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Switch to Light Mode" }));
     expect(screen.getByRole("button", { name: "Switch to Dark Mode" })).toBeVisible();
+    expect(document.documentElement.dataset["yaarzoAppearance"]).toBe("light");
     expect(document.cookie).toContain("yz_theme_public=light");
     mock.path = "/chatroom";
     view.rerender(
@@ -65,6 +66,7 @@ describe("central theme controls", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Switch to Dark Mode" }));
     await waitFor(() => expect(mock.save).toHaveBeenCalledWith({ data: "dark" }));
     expect(screen.getByRole("button", { name: "Switch to Light Mode" })).toBeVisible();
+    expect(document.documentElement.dataset["yaarzoAppearance"]).toBe("dark");
   });
   it("does not apply a previous account's late preference response", async () => {
     let finish: ((v: { theme: string }) => void) | undefined;

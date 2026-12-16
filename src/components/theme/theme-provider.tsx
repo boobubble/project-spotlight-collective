@@ -95,6 +95,7 @@ export function ThemeProvider({
     const root = document.documentElement;
     root.classList.remove("dark", "light", "theme-glass", "theme-cyber", "theme-black");
     root.classList.add(theme, "theme-neon");
+    root.dataset["yaarzoAppearance"] = theme;
     root.style.colorScheme = theme;
   }, [theme, pending, area]);
   function toggle() {

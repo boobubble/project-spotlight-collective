@@ -6,9 +6,15 @@ import type { ChatMessage } from "@/lib/chat/chat.functions";
 import { useOperationFence } from "@/lib/chat/operation-fence";
 import { useChat } from "./chat-context";
 
-export function MessageSearch({ onClose }: { onClose: () => void }) {
+export function MessageSearch({
+  onClose,
+  initialQuery = "",
+}: {
+  onClose: () => void;
+  initialQuery?: string;
+}) {
   const { target, searchMessages, searchScope } = useChat();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [result, setResult] = useState<{
     key: string;
     messages: ChatMessage[];

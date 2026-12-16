@@ -9,17 +9,15 @@ import {
   Flame,
   HeartHandshake,
   Home,
-  Image,
   CircleUser,
   PanelLeft,
   MessageCircle,
   MoreHorizontal,
-  Paperclip,
   PenLine,
   Radio,
   Search,
   Send,
-  ShieldCheck,
+  MessageCircleMore,
   Settings,
   Plus,
   ChevronDown,
@@ -43,6 +41,7 @@ import { ChatProvider, useChat } from "@/components/chat/chat-context";
 import {
   ChatAccountCard,
   ChatComposer,
+  ChatAvatar,
   ChatFeed,
   MembersList,
   ProfileAccount,
@@ -59,6 +58,18 @@ import { sectionLabels, type SocialSection } from "@/lib/social/contracts";
 import { useOperationFence } from "@/lib/chat/operation-fence";
 import { useChatAuthState } from "./auth-state";
 import { useChatNotifications } from "@/hooks/use-chat-notifications";
+import type { ChatPresence } from "@/lib/chat/chat.functions";
+import { CHAT_THEMES } from "@/lib/chat-themes";
+import { useChatTheme } from "./chat-theme-context";
+import { ChatThemePicker } from "./chat-theme-picker";
+import { ChatThemeIcon } from "./chat-theme-icons";
+import {
+  InsightPanel,
+  MembersTierNote,
+  PremiumProfile,
+  RoomHero,
+  TrendingRow,
+} from "./premium-panels";
 
 type NavItem = {
   label: string;
@@ -102,6 +113,98 @@ function Brand() {
         </div>
       </div>
       <MoreHorizontal className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
+    </div>
+  );
+}
+
+function ChatroomQuickSearch({
+  onSelectMember,
+}: {
+  onSelectMember: (member: ChatPresence) => void;
+}) {
+  const { rooms, presence, me, setTarget } = useChat();
+  const [query, setQuery] = useState("");
+  const normalized = query.trim().toLocaleLowerCase();
+  const searchableRooms = rooms.filter(
+    (room) =>
+      (room.visibility === "public" || room.isMember) &&
+      (me.kind !== "none" || room.allowGuests) &&
+      (!normalized || `${room.name} ${room.topic ?? ""} ${room.description ?? ""}`.toLocaleLowerCase().includes(normalized)),
+  );
+  const searchablePeople = presence.filter(
+    (member) => normalized && member.name.toLocaleLowerCase().includes(normalized),
+  );
+
+  return (
+    <div className="chatroom-quick-search relative px-2.5 pb-2">
+      <label className="relative block">
+        <Search
+          className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <Input
+          aria-label="Search rooms and online members"
+          placeholder="Search rooms or people…"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="h-9 border-sidebar-border bg-background/55 pl-8 text-[10px]"
+        />
+      </label>
+      {normalized ? (
+        <div className="chatroom-quick-results absolute inset-x-2.5 top-full z-30 max-h-64 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-2xl">
+          {searchableRooms.length ? (
+            <div>
+              <p className="px-2 py-1 text-[9px] font-bold text-muted-foreground">Rooms</p>
+              {searchableRooms.slice(0, 5).map((room) => (
+                <button
+                  type="button"
+                  key={room.id}
+                  role="option"
+                  aria-selected={false}
+                  className="chatroom-quick-result flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left text-xs hover:bg-accent"
+                  onClick={() => {
+                    setTarget({ roomId: room.id, conversationId: null, title: room.name });
+                    setQuery("");
+                  }}
+                >
+                  <MessageCircleMore className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{room.name}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {searchablePeople.length ? (
+            <div>
+              <p className="px-2 py-1 text-[9px] font-bold text-muted-foreground">Online now</p>
+              {searchablePeople.slice(0, 5).map((member) => (
+                <button
+                  type="button"
+                  key={member.key}
+                  role="option"
+                  aria-selected={false}
+                  className="chatroom-quick-result flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-accent"
+                  onClick={() => {
+                    onSelectMember(member);
+                    setQuery("");
+                  }}
+                >
+                  <ChatAvatar
+                    name={member.name}
+                    guest={member.isGuest}
+                    avatarUrl={member.avatarUrl}
+                    className="size-7"
+                  />
+                  <span className="min-w-0 flex-1 truncate">{member.name}</span>
+                  <span className="size-1.5 shrink-0 rounded-full bg-success" aria-label="Online" />
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {!searchableRooms.length && !searchablePeople.length ? (
+            <p className="px-2 py-3 text-[10px] text-muted-foreground">No rooms or online people match.</p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -184,6 +287,7 @@ function LeftSidebar({
   onClose,
   onOpenProfile,
   onCreatePost,
+  onSelectMember,
 }: {
   onCreatePost?: () => void;
   active: string;
@@ -191,15 +295,19 @@ function LeftSidebar({
   mobile?: boolean;
   onClose?: () => void;
   onOpenProfile?: () => void;
+  onSelectMember: (member: ChatPresence) => void;
 }) {
   const { me } = useChat();
+  const chatrooms = active === "Chatrooms";
   const feed = true;
   return (
     <aside
       className={`${feed ? "feed-sidebar" : ""} ${mobile ? "flex" : "hidden lg:flex"} premium-panel h-full w-[224px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar`}
     >
-      <div className="relative">
-        {feed ? (
+      <div className="chat-sidebar-brand relative">
+        {chatrooms ? (
+          <Brand />
+        ) : feed ? (
           <div className="flex min-h-24 items-center gap-3 px-5 py-4">
             <span className="profile-ring flex size-11 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-sm font-bold text-primary">
               {me.kind === "none" ? <CircleUser /> : me.name.slice(0, 2).toUpperCase()}
@@ -228,27 +336,13 @@ function LeftSidebar({
           </Button>
         ) : null}
       </div>
-      <div className={feed ? "hidden" : "px-2.5 pt-2.5"}>
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            aria-label="Search Yaarzo"
-            disabled
-            title="Search is not connected yet"
-            placeholder="Search rooms, users, posts…"
-            className="h-8 border-sidebar-border bg-background/55 pl-8 text-[10px]"
-          />
-        </div>
-      </div>
+      {chatrooms ? <ChatroomQuickSearch onSelectMember={onSelectMember} /> : null}
       <Navigation active={active} onSelect={onSelect} />
       <div className="space-y-2 border-t border-sidebar-border p-2.5">
         <Button
           variant="ghost"
           onClick={onOpenProfile}
-          className="h-9 w-full justify-start text-xs text-muted-foreground"
+          className="sidebar-settings-button h-9 w-full justify-start text-xs text-muted-foreground"
         >
           <Settings />
           Settings & account
@@ -269,16 +363,23 @@ function LeftSidebar({
 function MembersPanel({
   onClose,
   onOpenDm,
+  onSelectMember,
+  selectedMemberKey,
 }: {
   onClose: () => void;
   onOpenDm: (userId: string, name: string) => void;
+  onSelectMember?: ((member: ChatPresence) => void) | undefined;
+  selectedMemberKey?: string | null | undefined;
 }) {
+  const { presence } = useChat();
   return (
-    <aside className="premium-panel flex h-full w-[202px] shrink-0 flex-col border-l border-border bg-card">
-      <header className="flex h-[68px] items-center justify-between border-b border-border px-3.5">
-        <div>
-          <h2 className="text-[13px] font-extrabold text-foreground">Members</h2>
-          <p className="mt-0.5 text-[9px] text-muted-foreground">Room roster</p>
+    <aside className="chat-members-panel premium-panel flex h-full w-[224px] shrink-0 flex-col border-l border-border bg-card">
+      <header className="chat-members-header flex h-[60px] items-center justify-between gap-2 border-b border-border px-3.5">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="shrink-0 text-[13px] font-extrabold text-foreground">Members</h2>
+          <p className="chat-members-count min-w-0 truncate text-[10px] font-bold text-muted-foreground">
+            {presence.length} online
+          </p>
         </div>
         <Button
           variant="ghost"
@@ -286,12 +387,17 @@ function MembersPanel({
           onClick={onClose}
           aria-label="Close members"
           title="Close members"
-          className="text-muted-foreground"
+          className="shrink-0 text-muted-foreground"
         >
           <X />
         </Button>
       </header>
-      <MembersList onOpenDm={onOpenDm} />
+      <MembersTierNote />
+      <MembersList
+        onOpenDm={onOpenDm}
+        onSelectMember={onSelectMember}
+        selectedMemberKey={selectedMemberKey}
+      />
     </aside>
   );
 }
@@ -303,38 +409,100 @@ function ProfilePanel({
   onClose: () => void;
   initialMode?: "guest" | "signin" | "signup" | undefined;
 }) {
+  const { me } = useChat();
+  const showPremium = me.kind === "user";
   return (
-    <aside className="premium-panel flex h-full w-[300px] max-w-[88vw] shrink-0 flex-col border-l border-border bg-sidebar">
-      <header className="flex h-[68px] items-center justify-between border-b border-border px-3.5">
-        <p className="text-[10px] font-bold uppercase text-muted-foreground">My profile</p>
+    <aside className="chat-profile-panel premium-panel flex h-full w-[300px] max-w-[88vw] shrink-0 flex-col border-l border-border bg-sidebar">
+      {showPremium ? (
+        <PremiumProfile onClose={onClose} />
+      ) : (
+        <>
+          <header className="flex h-[60px] shrink-0 items-center justify-between border-b border-border px-3.5">
+            <p className="text-[10px] font-bold uppercase text-muted-foreground">My profile</p>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onClose}
+              aria-label="Close profile"
+              title="Close profile"
+              className="size-8 text-muted-foreground"
+            >
+              <X />
+            </Button>
+          </header>
+          <div className="profile-glow flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 text-center">
+            <div className="profile-ring relative mb-4 flex size-20 items-center justify-center overflow-hidden rounded-full border-2 border-highlight/70 bg-highlight/10 shadow-highlight">
+              {me.kind === "none" ? (
+                <CircleUser className="size-8 text-highlight" />
+              ) : (
+                me.name.slice(0, 2).toUpperCase()
+              )}
+            </div>
+            <ProfileAccount key={initialMode} initialMode={initialMode} />
+          </div>
+        </>
+      )}
+    </aside>
+  );
+}
+
+function MemberProfilePanel({
+  member,
+  onClose,
+  onMessage,
+  canMessage,
+}: {
+  member: ChatPresence;
+  onClose: () => void;
+  onMessage: () => void;
+  canMessage: boolean;
+}) {
+  const status = member.status.trim() || "Online";
+  return (
+    <aside className="chat-member-profile-panel premium-panel flex h-full w-[280px] shrink-0 flex-col border-l border-border bg-sidebar" aria-label={`${member.name} profile`}>
+      <header className="chat-member-profile-header flex h-[60px] items-center justify-between border-b border-border px-4">
+        <p className="text-xs font-bold text-muted-foreground">Member profile</p>
         <Button
           variant="ghost"
           size="icon"
           onClick={onClose}
-          aria-label="Close profile"
-          title="Close profile"
+          aria-label="Close member profile"
+          title="Close member profile"
           className="size-8 text-muted-foreground"
         >
           <X />
         </Button>
       </header>
-      <div className="profile-glow flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 text-center">
-        <div className="profile-ring relative mb-4 flex size-20 items-center justify-center overflow-hidden rounded-full border-2 border-highlight/70 bg-highlight/10 shadow-highlight">
-          <CircleUser className="size-8 text-highlight" />
+      <div className="chat-member-profile-body flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-5 py-8 text-center">
+        <ChatAvatar
+          name={member.name}
+          guest={member.isGuest}
+          avatarUrl={member.avatarUrl}
+          className="chat-member-profile-avatar size-24 text-lg"
+        />
+        <h2 className="mt-4 max-w-full truncate font-display text-lg font-bold text-foreground">
+          {member.name}
+        </h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {member.isGuest ? "Guest" : "Yaarzo member"}
+        </p>
+        <p className="chat-member-online-status mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-foreground">
+          <span className="size-2 rounded-full bg-success" aria-hidden="true" />
+          {status}
+        </p>
+        <div className="chat-member-profile-facts mt-7 w-full border-y border-border py-4 text-left">
+          <p className="text-[10px] font-bold text-muted-foreground">Currently in</p>
+          <p className="mt-1 text-sm font-semibold text-foreground">This room</p>
         </div>
-        <ProfileAccount key={initialMode} initialMode={initialMode} />
-        <div className="mt-5 grid w-full grid-cols-3 gap-1.5">
-          {[
-            ["—", "Posts"],
-            ["—", "Friends"],
-            ["—", "Level"],
-          ].map(([value, label]) => (
-            <div key={label} className="rounded-md border border-border bg-card py-2 text-center">
-              <p className="text-sm font-extrabold text-foreground">{value}</p>
-              <p className="text-[9px] text-muted-foreground">{label}</p>
-            </div>
-          ))}
-        </div>
+        {canMessage ? (
+          <Button onClick={onMessage} className="mt-5 h-10 w-full text-xs font-bold">
+            <MessageCircleMore className="size-4" /> Message {member.name}
+          </Button>
+        ) : (
+          <p className="mt-5 w-full text-left text-[11px] leading-5 text-muted-foreground">
+            Direct messages are available between signed-in members.
+          </p>
+        )}
       </div>
     </aside>
   );
@@ -367,10 +535,14 @@ function EmptyChat({
   openingDm: boolean;
   entryId?: string | undefined;
 }) {
-  const { target, connection, me, realtime, searchScope } = useChat();
+  const { target, rooms, connection, me, realtime, searchScope, presence } = useChat();
+  const [topic, setTopic] = useState("");
   useEffect(() => setSearchOpen(false), [searchScope, active, setSearchOpen]);
+  useEffect(() => setTopic(""), [active]);
   const isDm = active === "Direct Messages";
   const isChat = active === "Chatrooms" || isDm;
+  const room = isChat && !isDm ? rooms.find((item) => item.id === target?.roomId) : undefined;
+  const roomDescription = room?.topic || room?.description;
   const iconBtn =
     "size-8 text-muted-foreground data-[on=true]:bg-secondary data-[on=true]:text-primary";
   return (
@@ -389,32 +561,42 @@ function EmptyChat({
         >
           <PanelLeft />
         </Button>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="size-2 shrink-0 rounded-full bg-success shadow-brand" />
-            <h1 className="truncate text-[13px] font-extrabold text-foreground">
-              {isChat
-                ? isDm
-                  ? target?.conversationId
-                    ? target.title
-                    : "Direct Messages"
-                  : target?.roomId
-                    ? target.title
-                    : "Community Chat"
-                : active}
-            </h1>
-          </div>
-          <p className="mt-1 truncate text-[11px] text-muted-foreground lg:text-xs">
-            {isChat
-              ? me.kind === "none"
-                ? "Join to start chatting"
-                : connection === "retrying"
-                  ? "Reconnecting…"
-                  : realtime
-                    ? "Live chat"
-                    : "Polling updates"
-              : "Yaarzo social space"}
-          </p>
+        <div className="min-w-0 flex-1">
+          {active === "Chatrooms" ? (
+            <RoomHero
+              room={room ? { name: room.name, visibility: room.visibility } : undefined}
+              online={presence.length}
+              realtime={realtime}
+            />
+          ) : (
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="size-2 shrink-0 rounded-full bg-success shadow-brand" />
+              <div className="min-w-0">
+                <h1 className="truncate text-[13px] font-extrabold text-foreground">
+                  {isChat
+                    ? isDm
+                      ? target?.conversationId
+                        ? target.title
+                        : "Direct Messages"
+                      : target?.roomId
+                        ? target.title
+                        : "Community Chat"
+                    : active}
+                </h1>
+                <p className="chat-room-description mt-1 truncate text-[10px] text-muted-foreground lg:text-[11px]">
+                  {isChat
+                    ? me.kind === "none"
+                      ? "Join to start chatting"
+                      : connection === "retrying"
+                        ? "Reconnecting…"
+                        : realtime
+                          ? "Live chat"
+                          : "Polling updates"
+                    : "Yaarzo social space"}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
         <div className="chat-room-actions flex items-center gap-0.5">
           {isChat ? (
@@ -467,12 +649,22 @@ function EmptyChat({
       </header>
 
       {isChat ? (
-        <div className="chat-room-switcher flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-card/70 px-3 scrollbar-none">
-          <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-highlight">
-            {isDm ? <Send className="size-3.5" /> : <MessageCircle className="size-3.5" />}{" "}
-            {isDm ? "Chats" : "Rooms"}
-          </span>
-          <RoomChips showDms={isDm} />
+        <div className="flex min-h-0 flex-col">
+          <div className="chat-room-switcher flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-card/70 px-3 scrollbar-none">
+            <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-highlight">
+              {isDm ? <Send className="size-3.5" /> : <MessageCircle className="size-3.5" />}{" "}
+              {isDm ? "Chats" : "Rooms"}
+            </span>
+            <RoomChips showDms={isDm} />
+          </div>
+          {!isDm ? (
+            <TrendingRow
+              onPick={(t) => {
+                setTopic(t);
+                if (t) setSearchOpen(true);
+              }}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -481,7 +673,14 @@ function EmptyChat({
       >
         {isChat ? (
           searchOpen ? (
-            <MessageSearch key={searchScope} onClose={() => setSearchOpen(false)} />
+            <MessageSearch
+              key={`${searchScope}:${topic}`}
+              initialQuery={topic}
+              onClose={() => {
+                setTopic("");
+                setSearchOpen(false);
+              }}
+            />
           ) : (
             <ChatFeed showDms={isDm} />
           )
@@ -534,6 +733,7 @@ function YaarzoChatScreen({
   entryId?: string | undefined;
   initialAccount?: "signin" | "signup" | undefined;
 }) {
+  const chatTheme = useChatTheme();
   const chat = useChat();
   const { totalUnread } = useChatNotifications();
   const navigate = useNavigate();
@@ -561,6 +761,7 @@ function YaarzoChatScreen({
   const [membersOpen, setMembersOpen] = useState(false);
   const [navDesktop, setNavDesktop] = useState(true);
   const [membersDesktop, setMembersDesktop] = useState(true);
+  const [selectedMember, setSelectedMember] = useState<ChatPresence | null>(null);
   const [profile, setProfile] = useState(!!initialAccount);
   const [profileMode, setProfileMode] = useState<"guest" | "signup">(
     initialAccount === "signup" ? "signup" : "guest",
@@ -573,6 +774,7 @@ function YaarzoChatScreen({
   }, [chat.me.kind, initialAccount, navigate]);
   const [isDesktop, setIsDesktop] = useState(true);
   const [wide, setWide] = useState(true);
+  const [fourPanelViewport, setFourPanelViewport] = useState(true);
   const layout = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -600,9 +802,11 @@ function YaarzoChatScreen({
   useEffect(() => {
     const desktopQuery = window.matchMedia("(min-width: 1024px)");
     const wideQuery = window.matchMedia("(min-width: 1280px)");
+    const fourPanelQuery = window.matchMedia("(min-width: 1440px)");
     const sync = () => {
       setIsDesktop(desktopQuery.matches);
       setWide(wideQuery.matches);
+      setFourPanelViewport(fourPanelQuery.matches);
       if (!desktopQuery.matches) {
         setLeftOpen(false);
         setMembersOpen(false);
@@ -611,15 +815,18 @@ function YaarzoChatScreen({
     sync();
     desktopQuery.addEventListener("change", sync);
     wideQuery.addEventListener("change", sync);
+    fourPanelQuery.addEventListener("change", sync);
     return () => {
       desktopQuery.removeEventListener("change", sync);
       wideQuery.removeEventListener("change", sync);
+      fourPanelQuery.removeEventListener("change", sync);
     };
   }, []);
   const closeDrawers = () => {
     setLeftOpen(false);
     setMembersOpen(false);
     setProfile(false);
+    setSelectedMember(null);
   };
 
   const selectNavigation = (label: string) => {
@@ -635,6 +842,11 @@ function YaarzoChatScreen({
   };
   const toggleMembers = () => {
     if (isDesktop) {
+      if (selectedMember) {
+        setSelectedMember(null);
+        setMembersDesktop(true);
+        return;
+      }
       setMembersDesktop((v) => !v);
       if (!wide) setProfile(false);
       return;
@@ -645,6 +857,7 @@ function YaarzoChatScreen({
   };
   const openProfile = () => {
     setProfileMode("guest");
+    setSelectedMember(null);
     if (!isDesktop) {
       setLeftOpen(false);
       setMembersOpen(false);
@@ -656,11 +869,32 @@ function YaarzoChatScreen({
     openProfile();
   };
 
-  // Desktop: on narrower desktops, profile temporarily replaces members to protect chat width.
+  const selectMember = (member: ChatPresence) => {
+    setSelectedMember(member);
+    setProfile(false);
+    if (!isDesktop) {
+      setLeftOpen(false);
+      setMembersOpen(false);
+    }
+  };
+
+  useEffect(() => {
+    setSelectedMember(null);
+  }, [chat.target?.roomId, chat.target?.conversationId, revision]);
+  useEffect(() => {
+    if (active !== "Chatrooms") setSelectedMember(null);
+  }, [active]);
+
+  // At 1440px the roster and selected member can sit beside the conversation.
+  // On narrower desktops the profile takes the roster slot to protect chat width.
   const showNavInline = isDesktop && navDesktop;
-  const showMembersInline = isDesktop && membersDesktop && (wide || !profile);
+  const showMembersInline =
+    isDesktop &&
+    membersDesktop &&
+    (selectedMember ? fourPanelViewport : wide || !profile);
   const showProfileInline = isDesktop && !!profile;
-  const drawerOpen = !isDesktop && (leftOpen || membersOpen || !!profile);
+  const showMemberProfileInline = isDesktop && !!selectedMember;
+  const drawerOpen = !isDesktop && (leftOpen || membersOpen || !!profile || !!selectedMember);
 
   useEffect(() => {
     if (!drawerOpen && !(isDesktop && profile)) return;
@@ -722,15 +956,21 @@ function YaarzoChatScreen({
     onSelect: selectNavigationWithChat,
     onOpenProfile: openProfile,
     onCreatePost: () => setComposeRequest((value) => value + 1),
+    onSelectMember: selectMember,
   };
+  const showChatTheme = !initialSection && active === "Chatrooms";
+  const themeVariant = CHAT_THEMES.find((item) => item.key === chatTheme.theme)?.variant ?? "modern";
 
   return (
     <div
       ref={layout}
-      className={`${!initialSection ? "chatroom-layout" : ""} flex h-dvh flex-col overflow-hidden bg-background text-foreground transition-colors duration-200`}
+      data-chatroom-experience={!initialSection && active === "Chatrooms" ? "true" : "false"}
+      data-chat-theme={showChatTheme ? chatTheme.theme : undefined}
+      data-theme-variant={showChatTheme ? themeVariant : undefined}
+      className={`yaarzo-app ${!initialSection ? "chatroom-layout" : ""} flex h-dvh flex-col overflow-hidden bg-background text-foreground transition-colors duration-200`}
     >
       <header
-        className={`${active !== "Chatrooms" && active !== "Direct Messages" ? "feed-topbar" : ""} platform-topbar grid h-[70px] shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border px-4 sm:flex sm:justify-between sm:px-6`}
+        className={`${active !== "Chatrooms" && active !== "Direct Messages" ? "feed-topbar" : ""} platform-topbar grid h-[52px] shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border px-4 sm:flex sm:justify-between sm:px-6`}
       >
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
           <Button
@@ -748,13 +988,22 @@ function YaarzoChatScreen({
           </span>
           {!initialSection ? (
             <div className="chat-mobile-room min-w-0">
-              <h1
-                className="truncate text-xs font-extrabold"
-                title={chat.target?.title ?? "Community Chat"}
-              >
-                {chat.target?.title ??
-                  (active === "Direct Messages" ? "Direct Messages" : "Community Chat")}
-              </h1>
+              <div className="flex min-w-0 items-center gap-1.5">
+                {active === "Chatrooms" ? (
+                  <ChatThemeIcon
+                    theme={chatTheme.theme}
+                    className="chat-mobile-theme-identity size-6 rounded-md"
+                    iconClassName="size-4"
+                  />
+                ) : null}
+                <h1
+                  className="truncate text-xs font-extrabold"
+                  title={chat.target?.title ?? "Community Chat"}
+                >
+                  {chat.target?.title ??
+                    (active === "Direct Messages" ? "Direct Messages" : "Community Chat")}
+                </h1>
+              </div>
               <button
                 className="flex items-center gap-1 text-[10px] text-muted-foreground"
                 onClick={toggleMembers}
@@ -838,6 +1087,7 @@ function YaarzoChatScreen({
             </Popover>
           ) : null}
           <ThemeIcon />
+          <ChatThemePicker />
           <Button
             variant="ghost"
             size="icon"
@@ -934,10 +1184,42 @@ function YaarzoChatScreen({
         </section>
 
         {showMembersInline && !initialSection ? (
-          <MembersPanel onClose={() => setMembersDesktop(false)} onOpenDm={openDm} />
+          <MembersPanel
+            onClose={() => {
+              setMembersDesktop(false);
+              if (selectedMember) setSelectedMember(null);
+            }}
+            onOpenDm={openDm}
+            onSelectMember={active === "Chatrooms" ? selectMember : undefined}
+            selectedMemberKey={selectedMember?.key}
+          />
         ) : null}
         {showProfileInline && profile ? (
           <ProfilePanel onClose={() => setProfile(false)} initialMode={profileMode} />
+        ) : null}
+        {showMemberProfileInline && selectedMember ? (
+          <MemberProfilePanel
+            member={selectedMember}
+            onClose={() => setSelectedMember(null)}
+            onMessage={() => {
+              if (selectedMember.userId) void openDm(selectedMember.userId, selectedMember.name);
+            }}
+            canMessage={
+              chat.me.kind === "user" &&
+              !selectedMember.isGuest &&
+              !!selectedMember.userId &&
+              selectedMember.userId !== chat.me.id
+            }
+          />
+        ) : null}
+        {fourPanelViewport &&
+        active === "Chatrooms" &&
+        !initialSection &&
+        !selectedMember &&
+        !profile &&
+        membersDesktop &&
+        !chat.target?.conversationId ? (
+          <InsightPanel />
         ) : null}
       </div>
 
@@ -956,7 +1238,26 @@ function YaarzoChatScreen({
             {leftOpen ? (
               <LeftSidebar {...sidebarProps} mobile onClose={closeDrawers} />
             ) : membersOpen ? (
-              <MembersPanel onClose={closeDrawers} onOpenDm={openDm} />
+              <MembersPanel
+                onClose={closeDrawers}
+                onOpenDm={openDm}
+                onSelectMember={active === "Chatrooms" ? selectMember : undefined}
+                selectedMemberKey={selectedMember?.key}
+              />
+            ) : selectedMember ? (
+              <MemberProfilePanel
+                member={selectedMember}
+                onClose={closeDrawers}
+                onMessage={() => {
+                  if (selectedMember.userId) void openDm(selectedMember.userId, selectedMember.name);
+                }}
+                canMessage={
+                  chat.me.kind === "user" &&
+                  !selectedMember.isGuest &&
+                  !!selectedMember.userId &&
+                  selectedMember.userId !== chat.me.id
+                }
+              />
             ) : profile ? (
               <ProfilePanel onClose={closeDrawers} initialMode={profileMode} />
             ) : null}

@@ -52,6 +52,7 @@ function open(section = "feed", entryId?: string, admin = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  client.setQueryData(["social", userId, 1, section, "", 0, "all", "all", admin], page);
   return render(
     <QueryClientProvider client={client}>
       <CommunityWorkspace section={section} admin={admin} {...(entryId ? { entryId } : {})} />

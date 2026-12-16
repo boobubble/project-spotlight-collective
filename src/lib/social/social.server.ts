@@ -48,7 +48,12 @@ export async function loadSocialPage(
     const parsed = pageSchema.safeParse(data);
     if (!parsed.success) {
       console.error("[Social] social_page DTO validation failed:", {
-        issues: parsed.error.issues.map(({ code, path, message }) => ({ code, path, message })),
+        issues: parsed.error.issues.map(({ code, path, message }) => ({
+          code,
+          // Flatten the Zod path so Vercel structured logs show the exact failing DTO field.
+          path: path.length ? path.join(".") : "root",
+          message,
+        })),
         section: input.section,
       });
       const first = parsed.error.issues[0];

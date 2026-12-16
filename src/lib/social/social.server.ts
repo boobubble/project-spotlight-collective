@@ -9,6 +9,7 @@ import {
   emptyPage,
   isMissingContract,
   pageSchema,
+  normalizeSocialPageDto,
   type PageInput,
   type SocialAction,
   type SocialPage,
@@ -45,7 +46,7 @@ export async function loadSocialPage(
     _admin: input.admin,
   });
   if (!error) {
-    const parsed = pageSchema.safeParse(data);
+    const parsed = pageSchema.safeParse(normalizeSocialPageDto(data));
     if (!parsed.success) {
       console.error("[Social] social_page DTO validation failed:", {
         issues: parsed.error.issues.map(({ code, path, message }) => ({

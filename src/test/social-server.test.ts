@@ -81,6 +81,30 @@ describe("social service truth and authorization", () => {
     if (kind) expect(result.entries[0]?.backgroundId).toBeNull();
     if (section === "find-friends") expect(result.profiles[0]?.id).toBe(id);
   });
+  it("keeps string theme settings out of the boolean Social preferences DTO", async () => {
+    const page = {
+      ...emptyPage(),
+      ready: true,
+      preferences: { feed: true, yaarzo_theme: "dark", yaarzo_theme_application: "light" },
+    };
+    const rpc = vi.fn().mockResolvedValue({ data: page, error: null });
+    const result = await loadSocialPage(
+      asClient({ rpc }),
+      id,
+      pageInputSchema.parse({ section: "poetry" }),
+    );
+    expect(result.ready).toBe(true);
+    expect(result.preferences).toEqual({ feed: true });
+  });
+  it("continues rejecting non-theme string values in Social preferences", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: { ...emptyPage(), ready: true, preferences: { feed: "true" } },
+      error: null,
+    });
+    await expect(
+      loadSocialPage(asClient({ rpc }), id, pageInputSchema.parse({ section: "poetry" })),
+    ).rejects.toThrow("preferences.feed");
+  });
   it("preserves a poetry background returned by a newer RPC DTO", async () => {
     const page = {
       ...emptyPage(),

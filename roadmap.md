@@ -251,4 +251,5 @@
 - [x] Inspect all eight current keys, selectors, preference persistence, responsive panels, message/member/composer markup and existing scoped theme styles; reported `src/pages/NotFound.tsx` is absent.
 - [x] Add eight distinct layout identities and theme-specific room lists, headers, navigation, messages, members and composer treatments while preserving the existing chat engine, routes, permissions and data flows.
 - [x] Isolate the new presentation in a chatroom-only stylesheet loaded after existing tokens; no generated images, proprietary assets, backend, database, deployment or unrelated page changes.
-- [ ] Run focused/full regressions, lint/build checks and inspect all eight themes at desktop/mobile sizes, including persistence, room/member/search/composer controls, overflow and style leakage; authenticated send/receive verification still needs an authorized account.
+- [x] 339 tests pass; all eight themes checked in a real guest chatroom at 1280 and 390px plus 320px overflow, persistence across refresh, room/member/search/composer controls and no theme leak onto Games. Fixed a refresh mismatch (saved theme read during server render) and removed a duplicate tab-icon badge that requested a missing /favicon.ico.
+- [ ] Signed-in send/receive under each theme — needs an authorized registered account.

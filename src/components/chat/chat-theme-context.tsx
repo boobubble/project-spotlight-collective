@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -45,6 +46,8 @@ function cacheTheme(id: string | null, theme: ChatThemeKey) {
   }
 }
 
+const subscribeNothing = () => () => undefined;
+
 export function ChatThemeProvider({ children }: { children: ReactNode }) {
   const identity = useSocialIdentity();
   const read = useServerFn(getUserChatTheme);
@@ -57,7 +60,13 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
   const [readyScope, setReadyScope] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const scopeKey = scope ?? "pending";
-  const cachedTheme = readCachedTheme(identity.id ?? null);
+  // Browser storage is absent during server rendering, so hydration starts from the default.
+  const cacheId = identity.id ?? null;
+  const cachedTheme = useSyncExternalStore(
+    subscribeNothing,
+    () => readCachedTheme(cacheId),
+    () => null,
+  );
   const theme = selection?.scope === scopeKey ? selection.theme : cachedTheme ?? DEFAULT_CHAT_THEME;
   const ready = readyScope === scopeKey;
 

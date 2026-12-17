@@ -238,11 +238,12 @@
 - [ ] Apply Proposal 08 and verify hosted admin/member success, failure, duplicates and account switching — separate approval, staging review and authorized sessions required.
 - [ ] Feed/Poetry/chat/community/daily-login XP — waits for explicit approved amounts and eligibility rules; no migration or award invented.
 
-## TurnUp multiplayer integration (query1748 / input2099)
-- [x] Download and inspect pinned TurnUp source; verify the reported clsx error is absent (existing import and utility regression); current 325 tests and TypeScript pass.
-- [x] User explicitly allows all four games inside Yaarzo, superseding the previous separate-game restriction.
-- [ ] Implement isolated authenticated multiplayer service with authoritative engines, private invitations, replay/version fencing, recovery and atomic results.
-- [ ] Add Yaarzo Games, boards, live scoreboard, history and global/friends/game leaderboards without changing existing social behavior.
-- [ ] Prepare minimal persistence SQL and rollback for review only; preserve Proposals 08, 10 and 11.
-- [ ] Run game/security/regression tests, TypeScript and browser checks; document deployment and outstanding hosted verification.
-- [ ] Activate persistence and deployed game transport — requires separately approved infrastructure and a hosted service; no production deployment or secret changes in this request.
+## TurnUp multiplayer integration (query1748 / input2099 / instruction3379)
+- [x] Audit pinned TurnUp source and preserve Yaarzo identity, social features and XP; all four games explicitly approved.
+- [x] Complete isolated Socket.IO runtime with authoritative four-game engines, private friend invitations, version/retry fencing, persisted transport ownership and atomic results contract.
+- [x] Add Games navigation, all four boards/actions, live scoreboard, room refresh recovery, history and global/friends/game leaderboards with honest unavailable states.
+- [x] Prepare versioned Proposal 12 and non-destructive empty-only rollback for review; disposable SQL fixture passes (14 explicit checks plus rejection blocks and actual rollback). Proposals 08/10/11 untouched.
+- [x] Verify 28 game/real-socket regressions and 333 application tests, clean new-source lint, automatic compilation, service bundle and production web build; signed-out desktop/mobile browser checks pass.
+- [ ] Activate reviewed persistence and host the isolated multiplayer service with the existing Supabase connection and exact allowed origins; configure the public web service URL. No hosted deployment, secret changes or SQL execution authorized/performed.
+- [ ] Verify all four complete hosted matches, real account transitions, process restart and concurrent hosts after activation with authorized accounts. Lovable cannot mint sessions for this user-managed Supabase project.
+- [ ] Confirm source redistribution rights before external distribution; pinned checkout contains no license file.

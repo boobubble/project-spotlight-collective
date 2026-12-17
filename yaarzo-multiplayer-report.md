@@ -1,0 +1,41 @@
+# Yaarzo all-four-game integration
+
+## Result
+
+Games is in existing Yaarzo navigation at `/games`. Ludo, UNO, Monopoly and Snakes & Ladders have authoritative engines, playable action surfaces, live scoreboard DTOs and match finalization. Existing Yaarzo account UUIDs and profile names are reused; no second users, XP awards, wallet or currency were introduced.
+
+The live application is intentionally locked where persistence/transport is unavailable. This is not a claim that hosted multiplayer is running. No production SQL, storage, RLS, settings, secrets or deployment was changed; Proposals 08, 10 and 11 were not edited or executed. The reported `src/main.tsx` path does not exist in this TanStack application; current compilation is clean.
+
+## Files
+
+- `src/routes/games.tsx`: Games URL search state and page metadata.
+- `src/components/chat/yaarzo-screen.tsx`: Games navigation and existing shell integration only.
+- `src/components/games/games-hub.tsx`: account-only create/join/invite, live scores, history, global/friends/game filters, pagination, unavailable feedback.
+- `src/components/games/game-board.tsx`: code-only boards, wheel/pinch zoom, Ludo token moves, UNO hand/color/draw/call/challenge, Monopoly property/auction/trade/jail/debt actions, Snakes & Ladders rolls.
+- `src/lib/games/contracts.ts`, `use-multiplayer.ts`, `monopoly-board.ts`: validated DTOs/commands, account-fenced acknowledgments, stable retry keys and board presentation data.
+- `src/lib/games/games.functions.ts`, `games.server.ts`: caller-authenticated, validated records; no privileged browser reads.
+- `services/multiplayer/src/core.ts`, `store.ts`, `runtime.ts`, `server.ts`: isolated authoritative runtime; verified Supabase identity; hashed targeted invitations; persisted latest connection ownership; row/version/idempotent atomic commits; private views.
+- `services/multiplayer/src/engine/interfaces.ts`: retain authoritative history length after reload.
+- `db/proposals/12-yaarzo-multiplayer.sql`, `db/proposals/rollback/12-yaarzo-multiplayer.rollback.sql`: review-only versioned persistence; no hosted application. Empty-only rollback refuses any stored game data.
+- `db/validation/multiplayer.sh`, `multiplayer-regressions.sql`: disposable Unix-socket-only fixture.
+- `src/test/game-board.test.tsx`, `games-contracts.test.ts`, `services/multiplayer/src/core.test.ts`, `runtime.test.ts`: retained regressions.
+- `services/multiplayer/README.md`, `.lovable/reviews/turnup-integration-audit.md`, roadmap and migration ledger: operating requirements and current evidence.
+- `src/routeTree.gen.ts` was regenerated automatically by the router, never edited manually.
+
+## Verification
+
+- 28 Bun tests pass: four-engine turns, current active state, legal actions, winning moves, correct placements, six-player Ludo geometry, UNO privacy, invitation target/expiry/reuse and four-game real-socket synchronization/replay/supersession/cross-instance resume.
+- 333 Vitest tests pass across 61 files, including each game's action controls and existing Yaarzo regressions.
+- Proposal 12 disposable PostgreSQL fixture passes 14 explicit assertions, plus failure checks for replaced transport/stale version and rollback protection; actual rollback runs after test transaction rollback. No hosted credentials used.
+- New frontend source and tests lint clean; automatic compilation clean. Isolated service bundle and production web build pass.
+- Real browser: all four game selections, unavailable create/join gating, filters and refresh, desktop and 390px mobile, no overflow, Chatrooms return. Screenshots inspected. No signed-in match browser verification: Lovable auth-session explicitly refused this user-managed Supabase backend.
+
+## Exact activation blockers
+
+1. Separate review/approval and staging validation of Proposal 12 against the existing `profiles`, `social_friendships` and `auth.uid()` interfaces. No startup migrations or fallback in-memory rooms.
+2. A long-running host for `services/multiplayer` with the existing Supabase connection and explicit Yaarzo origin allowlist. The stateless web application cannot own Socket.IO matches. Environment names and commands are in the service README; no secret values supplied or modified.
+3. Public `VITE_YAARZO_MULTIPLAYER_URL` pointing at that authorized HTTPS service. No bearer is sent anywhere until this real service destination is configured.
+4. Authorized registered-account acceptance for full matches, refresh, account switch, restart, multi-host delivery and hosted RLS/result checks. Local fake identities and local SQL do not prove hosted security.
+5. Confirm rights to externally redistribute the pinned TurnUp engine source; no license file was found.
+
+Across instances, persisted reads recover within the two-second loop; same-instance acknowledged updates publish immediately. No unverified latency target or unattended bot service is promised. Leaderboards rank wins, then fewer played matches, then stable UUID; in-game scores are not aggregated across incompatible games and no reward amount is invented.

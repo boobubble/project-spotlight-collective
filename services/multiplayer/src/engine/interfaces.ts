@@ -158,6 +158,7 @@ export class GameEngineManager {
 
   public setCurrentState(state: GameState): void {
     this.currentState = state;
+    this.totalActionsApplied = state.historyLength;
   }
 
   public getAuditedState(playerId: string): Record<string, any> {

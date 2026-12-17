@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ChatroomRouteImport } from './routes/chatroom'
+import { Route as GamesRouteImport } from './routes/games'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminSectionRouteImport } from './routes/admin/$section'
@@ -45,6 +46,11 @@ const AdminRoute = AdminRouteImport.update({
 const ChatroomRoute = ChatroomRouteImport.update({
   id: '/chatroom',
   path: '/chatroom',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GamesRoute = GamesRouteImport.update({
+  id: '/games',
+  path: '/games',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRouteWithChildren
   '/chatroom': typeof ChatroomRoute
+  '/games': typeof GamesRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin/$section': typeof AdminSectionRoute
   '/admin/chat-settings': typeof AdminChatSettingsRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/chatroom': typeof ChatroomRoute
+  '/games': typeof GamesRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin/$section': typeof AdminSectionRoute
   '/admin/chat-settings': typeof AdminChatSettingsRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRouteWithChildren
   '/chatroom': typeof ChatroomRoute
+  '/games': typeof GamesRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin/$section': typeof AdminSectionRoute
   '/admin/chat-settings': typeof AdminChatSettingsRoute
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/chatroom'
+    | '/games'
     | '/reset-password'
     | '/admin/$section'
     | '/admin/chat-settings'
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/chatroom'
+    | '/games'
     | '/reset-password'
     | '/admin/$section'
     | '/admin/chat-settings'
@@ -214,6 +225,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/chatroom'
+    | '/games'
     | '/reset-password'
     | '/admin/$section'
     | '/admin/chat-settings'
@@ -234,6 +246,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   AdminRoute: typeof AdminRouteWithChildren
   ChatroomRoute: typeof ChatroomRoute
+  GamesRoute: typeof GamesRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SocialSectionRoute: typeof SocialSectionRoute
   ApiPublicFaviconRoute: typeof ApiPublicFaviconRoute
@@ -267,6 +280,13 @@ declare module '@tanstack/react-router' {
       path: '/chatroom'
       fullPath: '/chatroom'
       preLoaderRoute: typeof ChatroomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/games': {
+      id: '/games'
+      path: '/games'
+      fullPath: '/games'
+      preLoaderRoute: typeof GamesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -396,6 +416,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   AdminRoute: AdminRouteWithChildren,
   ChatroomRoute: ChatroomRoute,
+  GamesRoute: GamesRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SocialSectionRoute: SocialSectionRoute,
   ApiPublicFaviconRoute: ApiPublicFaviconRoute,

@@ -47,18 +47,21 @@ export function act(room: Room,actor: string,type: string,payload: Record<string
  const engine=new GameEngineManager(rulesFor(room.gameType));engine.setCurrentState(structuredClone(room.state));
  const result=engine.handleIncomingAction({playerId:actor,type,payload,timestamp:Date.now()});
  if(!result.isValid)throw Error(result.error??'Invalid action');
- room.state=engine.getCurrentState();if(room.state.status==='GAME_OVER')room.status='ENDED';
+ const previousBankrupt=room.state.gameSpecificState['bankrupt']??{};
+ room.state=engine.getCurrentState();
+ if(room.gameType==='MONOPOLY'){const order:string[]=room.state.gameSpecificState['eliminationOrder']??[];for(const p of room.players){if(!previousBankrupt[p.id]&&room.state.gameSpecificState['bankrupt']?.[p.id])order.push(p.id);}room.state.gameSpecificState['eliminationOrder']=order;}
+ if(room.state.status==='GAME_OVER')room.status='ENDED';
  return result.events;
 }
 export function view(room: Room,actor: string,connections: Set<string>=new Set()) {
  member(room,actor);
- const gameState=room.state?rulesFor(room.gameType).getPlayerState(room.state,actor):null;
+ const gameState=room.state?rulesFor(room.gameType).getPlayerState(structuredClone(room.state),actor):null;
  // RNG state is private even in otherwise-open games; never send future dice/card seed.
- if(gameState)delete gameState['rngState'];
+ if(gameState){delete gameState['rngState']; if(room.gameType==='MONOPOLY'){delete gameState['gameSpecificState']['chanceDeck'];delete gameState['gameSpecificState']['communityChestDeck'];}}
  return {id:room.id,version:room.version,hostId:room.hostId,gameType:room.gameType,private:room.private,maxPlayers:room.maxPlayers,status:room.status,matchId:room.matchId,players:room.players.map(p=>({...p,connected:p.isBot||connections.has(p.id)})),gameState:gameState?structuredClone(gameState):null,scoreboard:standings(room)};
 }
 export function standings(room: Room) {
- const s=room.state?.gameSpecificState??{};const finished: string[]=s['rankings']??[];
+ const s=room.state?.gameSpecificState??{};const finished: string[]=room.gameType==='MONOPOLY'&&room.status==='ENDED'?[room.state?.winnerId??'',...(s['eliminationOrder']??[]).slice().reverse()]:s['rankings']??[];
  const rows=room.players.map(p=>{let score=0;
  if(room.gameType==='SNAKES_LADDERS')score=s['positions']?.[p.id]??1;
  if(room.gameType==='LUDO'){const t:number[]=s['tokens']?.[p.id]??[];const home=(s['maxPlayers']===6?78:52)+5;score=t.reduce((sum,t)=>sum+(t<0?0:t>=home?home:t),0);}
@@ -70,6 +73,6 @@ export function standings(room: Room) {
 }
 export function results(room: Room) {
  if(room.status!=='ENDED'||!room.state||!room.matchId)throw Error('Match not complete');
- // Points are competitive statistics only, not XP or a spendable currency.
- return standings(room).filter(p=>!p.isBot).map(p=>({user_id:p.id,placement:p.rank,score:p.score,points:p.winner?3:0,outcome:room.state!.winnerId?(p.winner?'win':'loss'):'draw'}));
+ // Match statistics only: never award XP or a spendable currency.
+ return standings(room).filter(p=>!p.isBot).map(p=>({user_id:p.id,placement:p.rank,score:p.score,outcome:room.state!.winnerId?(p.winner?'win':'loss'):'draw'}));
 }

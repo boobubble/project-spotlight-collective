@@ -1,3 +1,4 @@
+import { GamesHub } from "@/components/games/games-hub";
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { MemberXp } from "@/components/social/member-xp";
 import { ThemeIcon } from "@/components/theme/theme-provider";
@@ -53,7 +54,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { RoomTools } from "@/components/chat/chat-tools";
 import { RoomManager } from "@/components/chat/room-manager";
 import { ChatSafety } from "@/components/chat/chat-safety";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { CommunityWorkspace } from "@/components/social/workspace";
 import { sectionLabels, type SocialSection } from "@/lib/social/contracts";
 import { useOperationFence } from "@/lib/chat/operation-fence";
@@ -87,6 +88,7 @@ const primaryNavigation: NavItem[] = [
   { label: "Chatrooms", icon: MessageCircle, tone: "cyan" },
   { label: "Poetry / Shayari", icon: PenLine, tone: "violet" },
   { label: "Competitions", icon: Trophy, tone: "amber" },
+  { label: "Games", icon: Trophy, tone: "violet" },
   { label: "Confessions", icon: HeartHandshake, tone: "pink" },
   { label: "Live Arena", icon: Radio, tone: "pink" },
   { label: "Leaderboard", icon: Crown, tone: "amber" },
@@ -541,12 +543,23 @@ function EmptyChat({
   const [topic, setTopic] = useState("");
   useEffect(() => setSearchOpen(false), [searchScope, active, setSearchOpen]);
   useEffect(() => setTopic(""), [active]);
+  const gameSearch = useSearch({ strict: false });
   const isDm = active === "Direct Messages";
   const isChat = active === "Chatrooms" || isDm;
   const room = isChat && !isDm ? rooms.find((item) => item.id === target?.roomId) : undefined;
   const roomDescription = room?.topic || room?.description;
   const iconBtn =
     "size-8 text-muted-foreground data-[on=true]:bg-secondary data-[on=true]:text-primary";
+  if (active === "Games")
+    return (
+      <GamesHub
+        {...(typeof gameSearch["room"] === "string" ? { roomId: gameSearch["room"] } : {})}
+        {...(typeof gameSearch["invite"] === "string" ? { invitation: gameSearch["invite"] } : {})}
+        {...(typeof gameSearch["game"] === "string" ? { game: gameSearch["game"] } : {})}
+        {...(typeof gameSearch["tab"] === "string" ? { tab: gameSearch["tab"] } : {})}
+        {...(typeof gameSearch["page"] === "number" ? { page: gameSearch["page"] } : {})}
+      />
+    );
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header
@@ -947,7 +960,8 @@ function YaarzoChatScreen({
     const socialSection = Object.entries(sectionLabels).find(
       ([, value]) => value === label,
     )?.[0] as SocialSection | undefined;
-    if (socialSection)
+    if (label === "Games") void navigate({ to: "/games", search: {} });
+    else if (socialSection)
       void navigate({ to: "/social/$section", params: { section: socialSection }, search: {} });
     else if (initialSection) void navigate({ to: "/chatroom", search: {} });
     if (label === "Chatrooms" && chat.target?.conversationId) chat.setTarget(null);

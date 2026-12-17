@@ -75,7 +75,7 @@ const TRENDING_TOPICS = [
 /** Horizontal trending strip. Picking a chip opens in-room message search. */
 export function TrendingRow({ onPick }: { onPick: (topic: string) => void }) {
   return (
-    <div className="cr-trending-row flex shrink-0 items-center overflow-x-auto scrollbar-none px-3 sm:px-4">
+    <div className="cr-trending-row mobile-hide-trending flex shrink-0 items-center overflow-x-auto scrollbar-none px-3 sm:px-4">
       <span className="cr-trending-label shrink-0">
         <Flame className="size-3.5" aria-hidden="true" /> Trending
       </span>

@@ -2610,6 +2610,14 @@ a {
   .chatroom-layout .platform-topbar [aria-label="Open account"] { min-width: 36px; }
   .chatroom-layout .platform-topbar [aria-label="Open account"] > svg { display: none; }
 }
+/* Mobile simplification (≤639px): the drawer's duplicate brand block and the
+   trending row stay hidden — the top bar's ⋯ menu and the room switcher
+   already carry those actions. The close (✕) button keeps its header row. */
+@media (max-width: 639px) {
+  .chatroom-layout .mobile-hide-trending { display: none; }
+  .chatroom-layout .drawer-left .mobile-drawer-brand { display: none; }
+  .chatroom-layout .drawer-left .chat-sidebar-brand { min-height: 48px; }
+}
 .chatroom-layout {
   height: var(--chat-viewport-height, 100dvh);
   padding-top: env(safe-area-inset-top, 0px);

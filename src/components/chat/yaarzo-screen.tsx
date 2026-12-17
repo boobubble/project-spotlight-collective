@@ -100,9 +100,9 @@ const personalNavigation: NavItem[] = [
   { label: "Direct Messages", icon: Send, tone: "violet" },
 ];
 
-function Brand() {
+function Brand({ className }: { className?: string | undefined }) {
   return (
-    <div className="flex h-[68px] items-center gap-2.5 border-b border-sidebar-border px-3.5">
+    <div className={`flex h-[68px] items-center gap-2.5 border-b border-sidebar-border px-3.5 ${className ?? ""}`}>
       <BrandLogo compact />
       <div className="min-w-0">
         <div className="font-display text-[19px] font-extrabold leading-none text-foreground">
@@ -306,7 +306,7 @@ function LeftSidebar({
     >
       <div className="chat-sidebar-brand relative">
         {chatrooms ? (
-          <Brand />
+          <Brand className={mobile ? "mobile-drawer-brand" : undefined} />
         ) : feed ? (
           <div className="flex min-h-24 items-center gap-3 px-5 py-4">
             <span className="profile-ring flex size-11 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-sm font-bold text-primary">

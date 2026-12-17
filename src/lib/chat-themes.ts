@@ -14,6 +14,28 @@ export const CHAT_THEME_KEYS = [
 export const chatThemeSchema = z.enum(CHAT_THEME_KEYS);
 export type ChatThemeKey = z.infer<typeof chatThemeSchema>;
 export type ChatThemeVariant = "classic" | "modern" | "square";
+export type ChatThemeLayout =
+  | "boobubble"
+  | "channels"
+  | "messenger"
+  | "conversation"
+  | "neon"
+  | "minimal"
+  | "luxury"
+  | "arena";
+
+export type ChatThemeDefinition = {
+  key: ChatThemeKey;
+  name: string;
+  description: string;
+  variant: ChatThemeVariant;
+  layout: ChatThemeLayout;
+  roomKicker: string;
+  membersTitle: string;
+  composerLabel: string;
+  accent: string;
+  gradient: string;
+};
 
 export const DEFAULT_CHAT_THEME: ChatThemeKey = "boobubble_default_chat";
 export const CHAT_THEME_PREFERENCE_KEY = "yaarzo_chatroom_theme";
@@ -22,76 +44,105 @@ export function isChatThemeKey(value: unknown): value is ChatThemeKey {
   return chatThemeSchema.safeParse(value).success;
 }
 
-export const CHAT_THEMES: ReadonlyArray<{
-  key: ChatThemeKey;
-  name: string;
-  description: string;
-  variant: ChatThemeVariant;
-  accent: string;
-  gradient: string;
-}> = [
+export const CHAT_THEMES: ReadonlyArray<ChatThemeDefinition> = [
   {
     key: "boobubble_default_chat",
     name: "BooBubble Default Chat",
-    description: "The original Yaarzo chat identity with a fresh lime accent.",
+    description: "Playful overlapping bubbles, friendly faces and the original lime identity.",
     variant: "modern",
+    layout: "boobubble",
+    roomKicker: "YOUR CIRCLE · YOUR CONVERSATION",
+    membersTitle: "Your circle",
+    composerLabel: "Share something with your circle",
     accent: "#7ed321",
     gradient: "linear-gradient(135deg, #7ed321, #24b47e)",
   },
   {
     key: "discord",
     name: "Discord",
-    description: "Deep charcoal surfaces with familiar blurple highlights.",
+    description: "Channel navigation, grouped conversation rows and charcoal community panels.",
     variant: "modern",
+    layout: "channels",
+    roomKicker: "YAARZO COMMUNITY SERVER",
+    membersTitle: "Server members",
+    composerLabel: "Message the channel",
     accent: "#5865f2",
     gradient: "linear-gradient(135deg, #5865f2, #404eed)",
   },
   {
     key: "yahoo_messenger",
     name: "Yahoo Messenger",
-    description: "A nostalgic violet, magenta and sunset-orange messenger look.",
+    description: "Beveled messenger chrome, framed contacts and nostalgic violet conversation windows.",
     variant: "classic",
+    layout: "messenger",
+    roomKicker: "YAARZO MESSENGER · CLASSIC",
+    membersTitle: "Messenger list",
+    composerLabel: "Type an instant message",
     accent: "#9b20bd",
     gradient: "linear-gradient(135deg, #7b0099, #c200a0 60%, #ff9100)",
   },
   {
     key: "whatsapp",
     name: "WhatsApp",
-    description: "Calm green accents and distinct outgoing conversation bubbles.",
+    description: "A room list, paired conversation bubbles and a calm green messaging workspace.",
     variant: "modern",
+    layout: "conversation",
+    roomKicker: "COMMUNITY CONVERSATION",
+    membersTitle: "Contacts",
+    composerLabel: "Write a message",
     accent: "#25d366",
     gradient: "linear-gradient(135deg, #25d366, #128c7e)",
   },
   {
     key: "cyber_neon",
     name: "Cyber Neon",
-    description: "Electric cyan, violet and pink light over a dark surface.",
+    description: "Angular neon consoles, luminous data rails and a futuristic message grid.",
     variant: "modern",
+    layout: "neon",
+    roomKicker: "NEON NODE // LIVE CHANNEL",
+    membersTitle: "Connected nodes",
+    composerLabel: "Transmit to the room",
     accent: "#22d3ee",
     gradient: "linear-gradient(135deg, #22d3ee, #a855f7 60%, #ec4899)",
   },
   {
     key: "minimal_modern",
     name: "Minimal Modern",
-    description: "Quiet monochrome, clean borders and barely-there shadows.",
+    description: "An icon rail, generous whitespace and quiet borderless conversation typography.",
     variant: "square",
+    layout: "minimal",
+    roomKicker: "CONVERSATION",
+    membersTitle: "People",
+    composerLabel: "Write a reply",
     accent: "#64748b",
     gradient: "linear-gradient(135deg, #111827, #94a3b8)",
   },
   {
     key: "vip_gold",
     name: "VIP Gold",
-    description: "Dark luxe surfaces, brushed gold accents and a restrained shimmer.",
+    description: "A refined lounge with serif headings, gold rules and tailored member cards.",
     variant: "classic",
+    layout: "luxury",
+    roomKicker: "YAARZO SIGNATURE LOUNGE",
+    membersTitle: "Lounge guests",
+    composerLabel: "Address the lounge",
     accent: "#d4af37",
     gradient: "linear-gradient(135deg, #d4af37, #f5e08c 50%, #d4af37)",
   },
   {
     key: "gaming_arena",
     name: "Gaming Arena",
-    description: "An esports-inspired space with a violet, cyan and magenta grid glow.",
+    description: "Competitive lobby controls, squad cards and a bold angular arena scoreboard.",
     variant: "modern",
+    layout: "arena",
+    roomKicker: "ARENA LOBBY // LIVE",
+    membersTitle: "Squad roster",
+    composerLabel: "Call out to the squad",
     accent: "#a855f7",
     gradient: "linear-gradient(135deg, #22d3ee, #a855f7 48%, #ec4899)",
   },
 ];
+
+export function getChatTheme(theme: ChatThemeKey): ChatThemeDefinition {
+  return CHAT_THEMES.find((item) => item.key === theme) ?? CHAT_THEMES[0]!;
+}

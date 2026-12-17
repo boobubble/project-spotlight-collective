@@ -246,3 +246,9 @@
 - [x] Prepare non-root container, exact-origin host variables and optional Render/loopback Compose configurations; registry tags, official fields, YAML syntax and exact isolated container install/type-check/bundle checked. No host account or deployment fabricated.
 - [ ] Deploy to an authorized long-running HTTPS host and configure the real public multiplayer origin — waits on a connected hosting account/host access. No Docker runtime or hosting connection is available here.
 - [ ] Verify real registered-account hosted matches, persisted results/history/rank updates, isolation, restart and concurrent hosts — waits on that host and actual authorized sessions. Lovable cannot mint sessions for this user-managed Supabase backend.
+
+## Eight-theme Chatroom visual redesign (prompt127hub6862)
+- [x] Inspect all eight current keys, selectors, preference persistence, responsive panels, message/member/composer markup and existing scoped theme styles; reported `src/pages/NotFound.tsx` is absent.
+- [x] Add eight distinct layout identities and theme-specific room lists, headers, navigation, messages, members and composer treatments while preserving the existing chat engine, routes, permissions and data flows.
+- [x] Isolate the new presentation in a chatroom-only stylesheet loaded after existing tokens; no generated images, proprietary assets, backend, database, deployment or unrelated page changes.
+- [ ] Run focused/full regressions, lint/build checks and inspect all eight themes at desktop/mobile sizes, including persistence, room/member/search/composer controls, overflow and style leakage; authenticated send/receive verification still needs an authorized account.

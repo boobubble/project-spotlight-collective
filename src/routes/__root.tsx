@@ -14,6 +14,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import chatroomThemesCss from "../components/chat/chatroom-themes.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ChatAuthState } from "@/components/chat/auth-state";
 import { ChatThemeProvider } from "@/components/chat/chat-theme-context";
@@ -101,6 +102,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         rel: "stylesheet",
         href: appCss,
+      },
+      {
+        rel: "stylesheet",
+        href: chatroomThemesCss,
       },
       {
         rel: "stylesheet",

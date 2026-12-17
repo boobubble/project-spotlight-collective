@@ -61,7 +61,7 @@ import { useOperationFence } from "@/lib/chat/operation-fence";
 import { useChatAuthState } from "./auth-state";
 import { useChatNotifications } from "@/hooks/use-chat-notifications";
 import type { ChatPresence } from "@/lib/chat/chat.functions";
-import { CHAT_THEMES } from "@/lib/chat-themes";
+import { getChatTheme } from "@/lib/chat-themes";
 import { useChatTheme } from "./chat-theme-context";
 import { ChatThemePicker } from "./chat-theme-picker";
 import { ChatThemeIcon } from "./chat-theme-icons";
@@ -104,6 +104,7 @@ const personalNavigation: NavItem[] = [
 ];
 
 function Brand({ className }: { className?: string | undefined }) {
+  const definition = getChatTheme(useChatTheme().theme);
   return (
     <div className={`flex h-[68px] items-center gap-2.5 border-b border-sidebar-border px-3.5 ${className ?? ""}`}>
       <BrandLogo compact />
@@ -111,8 +112,8 @@ function Brand({ className }: { className?: string | undefined }) {
         <div className="font-display text-[19px] font-extrabold leading-none text-foreground">
           Yaarzo
         </div>
-        <div className="mt-1 truncate text-[8px] font-bold uppercase text-muted-foreground">
-          Chat · Connect · Belong
+        <div className="chat-brand-edition mt-1 truncate text-[8px] font-bold uppercase text-muted-foreground">
+          {definition.roomKicker}
         </div>
       </div>
       <MoreHorizontal className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
@@ -219,6 +220,7 @@ function Navigation({ active, onSelect }: { active: string; onSelect: (label: st
       <Button
         key={label}
         variant="ghost"
+        aria-label={label}
         onClick={() => onSelect(label)}
         className={`nav-row h-8 w-full justify-start gap-2.5 rounded-md px-2.5 text-xs font-semibold ${selected ? "active-glow bg-sidebar-accent text-sidebar-primary" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"}`}
       >
@@ -301,8 +303,11 @@ function LeftSidebar({
   onSelectMember: (member: ChatPresence) => void;
 }) {
   const { me } = useChat();
+  const { theme } = useChatTheme();
   const chatrooms = active === "Chatrooms";
   const feed = true;
+  const roomBrowser = chatrooms && (theme === "discord" || theme === "whatsapp" || theme === "gaming_arena");
+  const roomBrowserTitle = theme === "discord" ? "Text channels" : theme === "whatsapp" ? "Chats" : "Arena rooms";
   return (
     <aside
       className={`${feed ? "feed-sidebar" : ""} ${mobile ? "flex" : "hidden lg:flex"} premium-panel h-full w-[224px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar`}
@@ -340,6 +345,17 @@ function LeftSidebar({
         ) : null}
       </div>
       {chatrooms ? <ChatroomQuickSearch onSelectMember={onSelectMember} /> : null}
+      {roomBrowser ? (
+        <section className="chat-room-browser" aria-label={roomBrowserTitle}>
+          <div className="chat-room-browser-heading">
+            <span>{roomBrowserTitle}</span>
+            <Plus className="size-3.5" aria-hidden="true" />
+          </div>
+          <div className="chat-room-browser-list">
+            <RoomChips showDms={false} />
+          </div>
+        </section>
+      ) : null}
       <Navigation active={active} onSelect={onSelect} />
       <div className="space-y-2 border-t border-sidebar-border p-2.5">
         <Button
@@ -375,11 +391,12 @@ function MembersPanel({
   selectedMemberKey?: string | null | undefined;
 }) {
   const { presence } = useChat();
+  const definition = getChatTheme(useChatTheme().theme);
   return (
     <aside className="chat-members-panel premium-panel flex h-full w-[224px] shrink-0 flex-col border-l border-border bg-card">
       <header className="chat-members-header flex h-[60px] items-center justify-between gap-2 border-b border-border px-3.5">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="shrink-0 text-[13px] font-extrabold text-foreground">Members</h2>
+          <h2 className="shrink-0 text-[13px] font-extrabold text-foreground">{definition.membersTitle}</h2>
           <p className="chat-members-count min-w-0 truncate text-[10px] font-bold text-muted-foreground">
             {presence.length} online
           </p>
@@ -540,6 +557,7 @@ function EmptyChat({
   entryId?: string | undefined;
 }) {
   const { target, rooms, connection, me, realtime, searchScope, presence } = useChat();
+  const themeDefinition = getChatTheme(useChatTheme().theme);
   const [topic, setTopic] = useState("");
   useEffect(() => setSearchOpen(false), [searchScope, active, setSearchOpen]);
   useEffect(() => setTopic(""), [active]);
@@ -712,6 +730,7 @@ function EmptyChat({
 
       {isChat ? (
         <footer className="chat-composer-footer premium-panel shrink-0 border-t border-border bg-card/90 p-2.5">
+          <p className="chat-composer-label">{themeDefinition.composerLabel}</p>
           <ChatComposer enabled={!openingDm && isChat && (!isDm || !!target?.conversationId)} />
         </footer>
       ) : null}
@@ -975,13 +994,16 @@ function YaarzoChatScreen({
     onSelectMember: selectMember,
   };
   const showChatTheme = !initialSection && active === "Chatrooms";
-  const themeVariant = CHAT_THEMES.find((item) => item.key === chatTheme.theme)?.variant ?? "modern";
+  const themeDefinition = getChatTheme(chatTheme.theme);
+  const themeVariant = themeDefinition.variant;
 
   return (
     <div
       ref={layout}
       data-chatroom-experience={!initialSection && active === "Chatrooms" ? "true" : "false"}
       data-chat-theme={showChatTheme ? chatTheme.theme : undefined}
+      data-chat-layout={showChatTheme ? themeDefinition.layout : undefined}
+      data-chat-nav={showNavInline ? "open" : "closed"}
       data-theme-variant={showChatTheme ? themeVariant : undefined}
       className={`yaarzo-app ${!initialSection ? "chatroom-layout" : ""} flex h-dvh flex-col overflow-hidden bg-background text-foreground transition-colors duration-200`}
     >

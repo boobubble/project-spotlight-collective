@@ -24,7 +24,7 @@ import { useChatAuthState } from "./auth-state";
 import { useChat } from "./chat-context";
 import { useChatTheme } from "./chat-theme-context";
 import { ChatThemeIcon } from "./chat-theme-icons";
-import { CHAT_THEMES } from "@/lib/chat-themes";
+import { getChatTheme } from "@/lib/chat-themes";
 import type { SocialPage, SocialSection } from "@/lib/social/contracts";
 import { XpSummary } from "@/components/social/xp-summary";
 
@@ -113,16 +113,20 @@ export function RoomHero({
   realtime: boolean;
 }) {
   const { theme } = useChatTheme();
-  const themeName = CHAT_THEMES.find((item) => item.key === theme)?.name ?? "Chatroom";
+  const definition = getChatTheme(theme);
   return (
-    <div className="cr-room-hero flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 sm:px-4">
+    <div
+      className="cr-room-hero flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 sm:px-4"
+      data-chat-layout={definition.layout}
+    >
       <ChatThemeIcon
         theme={theme}
-        label={`${themeName} theme identity`}
+        label={`${definition.name} theme identity`}
         className="chat-room-mark size-9 shrink-0 rounded-xl"
         iconClassName="size-5"
       />
-      <div className="min-w-0">
+      <div className="chat-room-heading min-w-0">
+        <p className="chat-room-kicker">{definition.roomKicker}</p>
         <div className="flex min-w-0 items-center gap-2">
           <h1 className="truncate text-[13px] font-extrabold text-foreground sm:text-sm">
             {room?.name ?? "Community Chat"}

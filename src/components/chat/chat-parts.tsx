@@ -519,8 +519,8 @@ const MessageRow = memo(function MessageRow({
         />
       )}
       <div className="chat-message-copy min-w-0">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span className="truncate text-[11px] font-extrabold text-foreground">
+        <div className="chat-message-meta flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <span className="chat-message-sender truncate text-[11px] font-extrabold text-foreground">
             {m.senderName}
           </span>
           {m.senderGuestId ? (
@@ -538,7 +538,7 @@ const MessageRow = memo(function MessageRow({
           </blockquote>
         ) : null}
         <p
-          className={`whitespace-pre-wrap [overflow-wrap:anywhere] text-[12px] leading-5 ${m.deletedAt ? "italic text-muted-foreground" : "text-foreground"}`}
+          className={`chat-message-body whitespace-pre-wrap [overflow-wrap:anywhere] text-[12px] leading-5 ${m.deletedAt ? "italic text-muted-foreground" : "text-foreground"}`}
         >
           {m.deletedAt ? "Message removed" : m.body}
         </p>
@@ -682,7 +682,7 @@ export function ChatFeed({ showDms = false }: { showDms?: boolean }) {
     );
   }
   return (
-    <div className="w-full min-w-0 space-y-0.5" aria-label="Messages" role="log">
+    <div className="chat-message-list w-full min-w-0 space-y-0.5" aria-label="Messages" role="log">
       {hasOlder ? (
         <Button
           variant="ghost"

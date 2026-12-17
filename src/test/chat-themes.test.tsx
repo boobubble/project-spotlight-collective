@@ -67,6 +67,22 @@ describe("Emergent V2 chat themes", () => {
     expect(CHAT_THEMES.find(({ key }) => key === "vip_gold")?.variant).toBe("classic");
     expect(CHAT_THEMES.find(({ key }) => key === "minimal_modern")?.variant).toBe("square");
     expect(CHAT_THEMES.filter(({ variant }) => variant === "modern")).toHaveLength(5);
+    expect(new Set(CHAT_THEMES.map(({ layout }) => layout)).size).toBe(8);
+    expect(Object.fromEntries(CHAT_THEMES.map(({ key, layout }) => [key, layout]))).toEqual({
+      boobubble_default_chat: "boobubble",
+      discord: "channels",
+      yahoo_messenger: "messenger",
+      whatsapp: "conversation",
+      cyber_neon: "neon",
+      minimal_modern: "minimal",
+      vip_gold: "luxury",
+      gaming_arena: "arena",
+    });
+    for (const theme of CHAT_THEMES) {
+      expect(theme.roomKicker.length).toBeGreaterThan(0);
+      expect(theme.membersTitle.length).toBeGreaterThan(0);
+      expect(theme.composerLabel.length).toBeGreaterThan(0);
+    }
   });
 
   it("rejects unknown theme identifiers", () => {

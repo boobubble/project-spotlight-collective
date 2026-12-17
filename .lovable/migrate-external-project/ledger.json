@@ -104,7 +104,7 @@
     {
       "capability": "TurnUp multiplayer integration",
       "source": "Sufyan-Farooq/TurnUp.io @ 2ab644919b64c6f2a24e32366b79f4dc34708576",
-      "outcome": "Four engines, Yaarzo Games boards/actions, isolated authenticated sockets, private invitations, replay/version/transport fences, atomic result proposal, history and global/friends/game leaderboards; 28 service tests and 333 app tests passed, production build passed, signed-out browser checked",
+      "outcome": "Four engines, Yaarzo Games boards/actions, isolated authenticated sockets, private invitations, replay/version/transport fences, atomic result proposal, history and global/friends/game leaderboards; 29 service tests and 338 app tests passed; room-selection/retry fencing and recipient reauthorization verified, socket-server restart with retained fixture checked, production build passed, signed-out desktop/mobile browser checked",
       "status": "partially_verified",
       "next_action": "Activate separately reviewed Proposal 12 and authorized service hosting; configure public service URL; real hosted account/match acceptance and source redistribution rights remain unverified; no hosted changes"
     }

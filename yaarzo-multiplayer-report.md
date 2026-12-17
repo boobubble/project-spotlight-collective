@@ -4,7 +4,7 @@
 
 Games is in existing Yaarzo navigation at `/games`. Ludo, UNO, Monopoly and Snakes & Ladders have authoritative engines, playable action surfaces, live scoreboard DTOs and match finalization. Existing Yaarzo account UUIDs and profile names are reused; no second users, XP awards, wallet or currency were introduced.
 
-The live application is intentionally locked where persistence/transport is unavailable. This is not a claim that hosted multiplayer is running. No production SQL, storage, RLS, settings, secrets or deployment was changed; Proposals 08, 10 and 11 were not edited or executed. The reported `src/main.tsx` path does not exist in this TanStack application; current compilation is clean.
+The live application is intentionally locked where persistence/transport is unavailable. This is not a claim that hosted multiplayer is running. No production SQL, storage, RLS, settings, secrets or deployment was changed; Proposals 08, 10 and 11 were not edited or executed. The reported `src/main.tsx` and `src/pages/Index.tsx` paths do not exist in this TanStack application; current compilation is clean. The `selectedId` error does not match the files in this project.
 
 ## Files
 
@@ -13,6 +13,7 @@ The live application is intentionally locked where persistence/transport is unav
 - `src/components/games/games-hub.tsx`: account-only create/join/invite, live scores, history, global/friends/game filters, pagination, unavailable feedback.
 - `src/components/games/game-board.tsx`: code-only boards, wheel/pinch zoom, Ludo token moves, UNO hand/color/draw/call/challenge, Monopoly property/auction/trade/jail/debt actions, Snakes & Ladders rolls.
 - `src/lib/games/contracts.ts`, `use-multiplayer.ts`, `monopoly-board.ts`: validated DTOs/commands, account-fenced acknowledgments, stable retry keys and board presentation data.
+- `src/lib/games/recovery.ts`: selected-room/version acceptance and original-version retry identity; `src/test/game-recovery.test.ts` and `src/test/use-multiplayer.test.tsx` cover late events and account/target transitions.
 - `src/lib/games/games.functions.ts`, `games.server.ts`: caller-authenticated, validated records; no privileged browser reads.
 - `services/multiplayer/src/core.ts`, `store.ts`, `runtime.ts`, `server.ts`: isolated authoritative runtime; verified Supabase identity; hashed targeted invitations; persisted latest connection ownership; row/version/idempotent atomic commits; private views.
 - `services/multiplayer/src/engine/interfaces.ts`: retain authoritative history length after reload.
@@ -24,8 +25,8 @@ The live application is intentionally locked where persistence/transport is unav
 
 ## Verification
 
-- 28 Bun tests pass: four-engine turns, current active state, legal actions, winning moves, correct placements, six-player Ludo geometry, UNO privacy, invitation target/expiry/reuse and four-game real-socket synchronization/replay/supersession/cross-instance resume.
-- 333 Vitest tests pass across 61 files, including each game's action controls and existing Yaarzo regressions.
+- 29 Bun tests pass: four-engine turns, current active state, legal actions, winning moves, correct placements, six-player Ludo geometry, UNO privacy, invitation target/expiry/reuse and four-game real-socket synchronization/replay/supersession/cross-instance resume, runtime restart with retained fixture and delayed old-room subscription rejection. Unsupported bot starts are rejected rather than leaving a game stalled.
+- 338 Vitest tests pass across 63 files, including each game's action controls and existing Yaarzo regressions. New regressions exercise same-account room switching without reconnect, late acknowledgments/events, identity transitions, and retry reuse after an unacknowledged live-version advance.
 - Proposal 12 disposable PostgreSQL fixture passes 14 explicit assertions, plus failure checks for replaced transport/stale version and rollback protection; actual rollback runs after test transaction rollback. No hosted credentials used.
 - New frontend source and tests lint clean; automatic compilation clean. Isolated service bundle and production web build pass.
 - Real browser: all four game selections, unavailable create/join gating, filters and refresh, desktop and 390px mobile, no overflow, Chatrooms return. Screenshots inspected. No signed-in match browser verification: Lovable auth-session explicitly refused this user-managed Supabase backend.
@@ -39,3 +40,9 @@ The live application is intentionally locked where persistence/transport is unav
 5. Confirm rights to externally redistribute the pinned TurnUp engine source; no license file was found.
 
 Across instances, persisted reads recover within the two-second loop; same-instance acknowledged updates publish immediately. No unverified latency target or unattended bot service is promised. Leaderboards rank wins, then fewer played matches, then stable UUID; in-game scores are not aggregated across incompatible games and no reward amount is invented.
+
+## query7711 continuation
+
+Completed work was preserved. Late create/resume/command completions and polling reads no longer restore a previous room subscription. Room changes reuse the connection; old-room events and acknowledgments cannot select an old target. The original retry UUID and expected version survive a missed acknowledgment and a newer live state. Broadcast recipients are reverified immediately before private state delivery. Disconnected boards and lobby actions are disabled. Positive bot requests are refused because no unattended bot scheduler is supplied.
+
+Current checks: 338 application tests, 29 service tests, changed-source lint, automatic compilation, standalone service bundle and production web build passed. Actual desktop/mobile Games checks passed for four selections, unavailable action gating, overflow and friends-filter refresh, without browser errors. The first browser script used incorrect button names; it was corrected from source and rerun successfully. No SQL fixture or live SQL was run in this continuation; earlier local SQL results above are historical evidence, not hosted verification. All database proposals, including 10 and 11, remain untouched. Restart tests use an in-memory retained store fixture; real database/process/host recovery still needs activation and authorized accounts. No deployment, secrets, RLS or production configuration was changed.

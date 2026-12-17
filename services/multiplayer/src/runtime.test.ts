@@ -26,7 +26,8 @@ function fixture() {
     async receipt(room, actor, key) {
       return receipts.get(`${room}:${actor}:${key}`);
     },
-    async commit(room, v, actor, key) {
+    async commit(room, v, actor, key, transport) {
+      if (transports.get(actor) !== transport) throw Error("transport_replaced");
       const old = rooms.get(room.id);
       const k = `${room.id}:${actor}:${key}`;
       if (receipts.has(k)) return receipts.get(k)!;
@@ -128,6 +129,14 @@ for (const gameType of GAME_TYPES) {
         cmd("READY", joined.room.version, { ready: true }),
       );
       expect(ready.ok).toBe(true);
+      const unsupported = await send(
+        host,
+        "command",
+        cmd("START", ready.room.version, { bots: 1 }),
+      );
+      expect(unsupported.ok).toBe(false);
+      expect(unsupported.error).toContain("Automated players");
+      expect((await f.store.load(id)).status).toBe("LOBBY");
       const began = await send(host, "command", cmd("START", ready.room.version));
       expect(began.ok).toBe(true);
       if (gameType === "UNO") expect(began.room.gameState.gameSpecificState.hands[second]).toBe(7);
@@ -151,6 +160,20 @@ for (const gameType of GAME_TYPES) {
       expect(stale.error).toContain("replaced");
       const resumed = await send(replacement, "resume", id);
       expect(resumed.room.version).toBe(action.room.version);
+      await a.server.close();
+      await b.server.close();
+      const restarted = await startServer(f.store);
+      try {
+        const restored = await client(restarted.url, first);
+        sockets.push(restored);
+        const restoredRoom = await send(restored, "resume", id);
+        expect(restoredRoom.ok).toBe(true);
+        expect(restoredRoom.room.version).toBe(action.room.version);
+        expect(restoredRoom.room.gameState.rngState).toBeUndefined();
+      } finally {
+        await restarted.server.close();
+        restarted.http.close();
+      }
     } finally {
       for (const s of sockets) s.disconnect();
       await a.server.close();
@@ -160,3 +183,52 @@ for (const gameType of GAME_TYPES) {
     }
   }, 15000);
 }
+
+test("a delayed old-room read cannot restore the previous subscription", async () => {
+  const f = fixture();
+  const server = await startServer(f.store);
+  const host = await client(server.url, first);
+  const originalLoad = f.store.load;
+  let release: (() => void) | undefined;
+  let entered: (() => void) | undefined;
+  const blocked = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  try {
+    const firstRoom = await send(host, "create", { gameType: "UNO", private: true, maxPlayers: 2 });
+    const secondRoom = await send(host, "create", {
+      gameType: "LUDO",
+      private: true,
+      maxPlayers: 2,
+    });
+    f.store.load = async (id) => {
+      if (id === firstRoom.room.id) {
+        entered?.();
+        await gate;
+      }
+      return originalLoad(id);
+    };
+    const delayed = send(host, "resume", firstRoom.room.id);
+    await blocked;
+    const current = await send(host, "resume", secondRoom.room.id);
+    expect(current.ok).toBe(true);
+    release?.();
+    expect((await delayed).ok).toBe(true);
+    const nextRoom = await new Promise<any>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(Error("No authorized current-room update")), 4000);
+      host.once("room", (value) => {
+        clearTimeout(timeout);
+        resolve(value);
+      });
+    });
+    expect(nextRoom.id).toBe(secondRoom.room.id);
+  } finally {
+    release?.();
+    host.disconnect();
+    await server.server.close();
+    server.http.close();
+  }
+}, 10000);

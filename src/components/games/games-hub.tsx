@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useSocialIdentity } from "@/lib/social/identity";
 import { gameNames, gameTypes, roomSchema, type GameType } from "@/lib/games/contracts";
 import { getGameRecords } from "@/lib/games/games.functions";
+import { gameCommandRetry, type PendingGameCommand } from "@/lib/games/recovery";
 import { useMultiplayer } from "@/lib/games/use-multiplayer";
 const Board = lazy(() => import("./game-board").then((m) => ({ default: m.GameBoard })));
 export function GamesHub({
@@ -37,7 +38,7 @@ export function GamesHub({
   const [rooms, setRooms] = useState<
     { id: string; gameType: GameType; players: number; maxPlayers: number }[]
   >([]);
-  const pending = useRef<{ fingerprint: string; requestId: string } | null>(null);
+  const pending = useRef<PendingGameCommand | null>(null);
   const epoch = useRef(0);
   const target = live.room?.id;
   const selected = gameTypes.find((g) => g === game);
@@ -77,12 +78,12 @@ export function GamesHub({
     const currentEpoch = epoch.current;
     const room = live.room;
     if (!room) return;
-    const fingerprint = JSON.stringify({ room: room.id, version: room.version, type, extra });
-    if (pending.current?.fingerprint !== fingerprint)
-      pending.current = { fingerprint, requestId: crypto.randomUUID() };
+    pending.current = gameCommandRetry(pending.current, room.id, room.version, type, extra, () =>
+      crypto.randomUUID(),
+    );
     const response = await live.send("command", {
       roomId: room.id,
-      version: room.version,
+      version: pending.current.version,
       requestId: pending.current.requestId,
       type,
       ...extra,
@@ -182,7 +183,7 @@ export function GamesHub({
                 <div className="space-y-4">
                   <p>Waiting for players. Everyone must be ready before the host starts.</p>
                   <Button
-                    disabled={busy}
+                    disabled={busy || !ready}
                     onClick={() => void run(() => command("READY", { ready: true }))}
                   >
                     Ready to play
@@ -190,7 +191,7 @@ export function GamesHub({
                   {live.room.hostId === id ? (
                     <Button
                       className="ml-2"
-                      disabled={busy}
+                      disabled={busy || !ready}
                       onClick={() => void run(() => command("START", { bots: 0 }))}
                     >
                       Start match
@@ -205,7 +206,7 @@ export function GamesHub({
                         onChange={(e) => setFriend(e.target.value)}
                       />
                       <Button
-                        disabled={busy || !friend}
+                        disabled={busy || !ready || !friend}
                         onClick={() => void run(() => command("INVITE", { target: friend }))}
                       >
                         Invite friend
@@ -232,7 +233,7 @@ export function GamesHub({
                       key={live.room.id}
                       room={live.room}
                       userId={id ?? ""}
-                      busy={busy}
+                      busy={busy || !ready}
                       action={(action, payload = {}) =>
                         void run(() => command("ACTION", { action, payload }))
                       }

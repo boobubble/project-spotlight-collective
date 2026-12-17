@@ -103,10 +103,10 @@
     },
     {
       "capability": "TurnUp multiplayer integration",
-      "source": "Sufyan-Farooq/TurnUp.io @ 2ab644919b64c6f2a24e32366b79f4dc34708576",
-      "outcome": "Four engines, Yaarzo Games boards/actions, isolated authenticated sockets, private invitations, replay/version/transport fences, atomic result proposal, history and global/friends/game leaderboards; 29 service tests and 339 app tests passed; room-selection/retry fencing and recipient reauthorization verified, socket-server restart with retained fixture checked, production build passed, signed-out desktop/mobile browser checked",
+      "source": "Yaarzo independent implementations; query4048 authorization supersedes TurnUp source reuse",
+      "outcome": "Authorized Proposal 12 and private-wrapper security correction applied; zero multiplayer linter findings; independent four-game rules, original board, strict service checks, non-root hosting configurations; 339 app and 46 service tests, 17 local SQL assertions, live read-only access/private-schema checks, local startup/refusals, production bundles and desktop/supplied/mobile checks pass",
       "status": "partially_verified",
-      "next_action": "Activate separately reviewed Proposal 12 and authorized service hosting; configure public service URL; real hosted account/match acceptance and source redistribution rights remain unverified; no hosted changes"
+      "next_action": "Authorized long-running HTTPS hosting connection/access and real origin; then actual registered-account hosted match/history/leaderboard/restart acceptance. No connected host or mintable account sessions available; no publication or private-key upload performed."
     }
   ]
 }

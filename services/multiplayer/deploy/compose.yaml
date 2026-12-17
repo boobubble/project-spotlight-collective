@@ -1,0 +1,17 @@
+# Run from the project root with host environment variables, not committed secrets.
+services:
+  multiplayer:
+    build:
+      context: ../../..
+      dockerfile: services/multiplayer/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:?Supply the existing Yaarzo project URL}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Supply on the host only}
+      YAARZO_ALLOWED_ORIGINS: ${YAARZO_ALLOWED_ORIGINS:?Supply exact approved Yaarzo origins}
+      PORT: "3001"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true

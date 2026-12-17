@@ -66,7 +66,8 @@ use the editor.
 
 - A proposal row trigger that forbids deleting stored rows gets a statement-level TRUNCATE twin and a test for both; a row trigger alone lets a privileged TRUNCATE remove them.
 
-- Integrate all four games in Yaarzo; keep the Socket.IO runtime isolated under services/multiplayer, verify existing Supabase identities, and persist authoritative state/results through reviewed contracts; the stateless web runtime must never own in-memory matches or duplicate identity/XP.
+- Keep independently implemented four-game rules and Socket.IO under services/multiplayer; verify existing Supabase identities and persist authoritative state/results, because the stateless web runtime must not own matches or duplicate identity/XP.
+- Expose the leaderboard through a SECURITY INVOKER wrapper with its caller-scoped calculation in the non-exposed private schema; this preserves cross-user statistics without publishing an elevated API function.
 
 - Search through bounded V5 pages with continuation and auth/target/query fencing; admin queries bypass current access and blocks.
 - Derive attachment kind from MIME; retain V5 upload limits because bucket settings cannot widen its send contract.

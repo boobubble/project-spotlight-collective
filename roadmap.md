@@ -238,13 +238,11 @@
 - [ ] Apply Proposal 08 and verify hosted admin/member success, failure, duplicates and account switching — separate approval, staging review and authorized sessions required.
 - [ ] Feed/Poetry/chat/community/daily-login XP — waits for explicit approved amounts and eligibility rules; no migration or award invented.
 
-## TurnUp multiplayer integration (query1748 / input2099 / instruction3379)
-- [x] Audit pinned TurnUp source and preserve Yaarzo identity, social features and XP; all four games explicitly approved.
-- [x] Complete isolated Socket.IO runtime with authoritative four-game engines, private friend invitations, version/retry fencing, persisted transport ownership and atomic results contract.
-- [x] Add Games navigation, all four boards/actions, live scoreboard, room refresh recovery, history and global/friends/game leaderboards with honest unavailable states.
-- [x] Prepare versioned Proposal 12 and non-destructive empty-only rollback for review; disposable SQL fixture passes (14 explicit checks plus rejection blocks and actual rollback). Proposals 08/10/11 untouched.
-- [x] Verify 29 game/real-socket regressions and 339 application tests, clean changed-source lint, automatic compilation, service bundle and production web build; signed-out desktop/mobile browser checks pass (query7711).
-- [x] Fence late room selections and reads, retain original retry IDs/versions after missed acknowledgments, reverify broadcast recipients, reject unattended bot requests, and test socket-server restart recovery with a retained store fixture.
-- [ ] Activate reviewed persistence and host the isolated multiplayer service with the existing Supabase connection and exact allowed origins; configure the public web service URL. No hosted deployment, secret changes or SQL execution authorized/performed.
-- [ ] Verify all four complete hosted matches, real account transitions, process restart and concurrent hosts after activation with authorized accounts. Lovable cannot mint sessions for this user-managed Supabase project.
-- [ ] Confirm source redistribution rights before external distribution; pinned checkout contains no license file.
+## Yaarzo multiplayer completion (query4048; supersedes earlier activation blockers)
+- [x] Apply authorized Proposal 12 and the security correction to the existing Yaarzo Supabase project; protect all four tables, private snapshots, own history and caller-scoped leaderboards. No existing user data deleted; Proposals 08/10/11 untouched.
+- [x] Replace unlicensed TurnUp engines/helpers/palette/RNG and board data with independent four-game rules and original Yaarzo board data; reuse existing identity/DTO contracts and preserve XP separation.
+- [x] Preserve private friend invitations, room/version/retry/transport fences, receiver privacy, atomic results and recovery; add strict service type-checks, health/shutdown and credential-free hosting configurations.
+- [x] Verify 339 app tests, 46 engine/socket/health tests, all four complete legal simulations, 17 local SQL assertions plus rejection/rollback checks, live read-only API access checks, service startup/refusals, zero multiplayer linter findings, production bundles and desktop/supplied/mobile browser checks. Details in yaarzo-multiplayer-report.md.
+- [x] Prepare non-root container, exact-origin host variables and optional Render/loopback Compose configurations; registry tags, official fields, YAML syntax and exact isolated container install/type-check/bundle checked. No host account or deployment fabricated.
+- [ ] Deploy to an authorized long-running HTTPS host and configure the real public multiplayer origin — waits on a connected hosting account/host access. No Docker runtime or hosting connection is available here.
+- [ ] Verify real registered-account hosted matches, persisted results/history/rank updates, isolation, restart and concurrent hosts — waits on that host and actual authorized sessions. Lovable cannot mint sessions for this user-managed Supabase backend.

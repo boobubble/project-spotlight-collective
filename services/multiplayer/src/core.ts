@@ -1,10 +1,6 @@
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { GameEngineManager, type GameState, type IPlayer } from './engine/interfaces';
-import { LudoRuleset } from './engine/ludo';
-import { UnoRuleset } from './engine/uno';
-import { MonopolyRuleset } from './engine/monopoly';
-import { SnakesLaddersRuleset } from './engine/snakesLadders';
-import { assignLudoSeatColors } from './engine/ludoPalette';
+import { LudoRuleset, UnoRuleset, MonopolyRuleset, SnakesLaddersRuleset, assignLudoSeatColors } from './engine/independent';
 export const GAME_TYPES = ['LUDO','UNO','MONOPOLY','SNAKES_LADDERS'] as const;
 export type GameType = typeof GAME_TYPES[number];
 export type Player = IPlayer & { avatarUrl?: string; ready: boolean };
@@ -37,8 +33,8 @@ export function start(room: Room,actor: string,bots: number) {
  if(room.gameType==='LUDO')room.players=assignLudoSeatColors(room.players,room.maxPlayers);
  const engine=new GameEngineManager(rulesFor(room.gameType));
  room.matchId=randomUUID();room.startedAt=new Date().toISOString();
- const seed=randomBytes(4).readUInt32BE();
- engine.initGame(room.players,{gameId:room.matchId,maxPlayers:room.maxPlayers},seed);
+ const seed=randomBytes(6).readUIntBE(0,6);
+ engine.initGame(room.players,{gameId:room.matchId,maxPlayers:room.maxPlayers,rngSeed:randomBytes(32).toString('hex')},seed);
  room.state=engine.getCurrentState();room.status='PLAYING';
 }
 export function act(room: Room,actor: string,type: string,payload: Record<string,unknown>,isBot=false) {

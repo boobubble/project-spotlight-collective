@@ -5,11 +5,17 @@
   "scripts": {
     "start": "bun src/server.ts",
     "test": "bun test",
-    "build": "bun build src/server.ts --target=node --outdir=dist"
+    "build": "bun run typecheck && bun build src/server.ts --target=node --outdir=dist",
+    "typecheck": "tsgo --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@supabase/supabase-js": "2",
     "socket.io": "4",
     "zod": "4"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@typescript/native-preview": "^7.0.0-dev.20260707.2",
+    "socket.io-client": "4"
   }
 }

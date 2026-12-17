@@ -1,65 +1,70 @@
-# Yaarzo all-four-game integration
+# Yaarzo multiplayer activation — query4048
 
-## Result
+## Result and authority
 
-Games is in existing Yaarzo navigation at `/games`. Ludo, UNO, Monopoly and Snakes & Ladders have authoritative engines, playable action surfaces, live scoreboard DTOs and match finalization. Existing Yaarzo account UUIDs and profile names are reused; no second users, XP awards, wallet or currency were introduced.
+The uploaded brief explicitly authorized Proposal 12 and necessary non-destructive multiplayer persistence/security changes. Proposal 12 and its security follow-up were applied through the connected migration tool on 2026-12-17. The existing Supabase profiles/friendships were checked before application. No existing account or social data was deleted; no storage policy, XP award, unrelated project or Proposal 08/10/11 was changed.
 
-The live application is intentionally locked where persistence/transport is unavailable. This is not a claim that hosted multiplayer is running. No production SQL, storage, RLS, settings, secrets or deployment was changed; Proposals 08, 10 and 11 were not edited or executed. The reported `src/main.tsx` and `src/pages/Index.tsx` paths do not exist in this TanStack application; current compilation is clean. The `selectedId` error does not match the files in this project.
+`/games` has Ludo, UNO, Monopoly and Snakes & Ladders, room controls, private friend invitations, game actions, live scores, match history and global/friends/game leaderboards. The interface now correctly states that persistence is active but hosting still needs to be connected. Live play is not claimed.
 
-## Files
+The supplied diagnostic names `src/main.tsx`; that path does not exist in this TanStack application. No stand-in file or invented `currentUser` fix was created. Current automatic compilation and production build pass.
 
-- `src/routes/games.tsx`: Games URL search state and page metadata.
-- `src/components/chat/yaarzo-screen.tsx`: Games navigation and existing shell integration only.
-- `src/components/games/games-hub.tsx`: account-only create/join/invite, live scores, history, global/friends/game filters, pagination, unavailable feedback.
-- `src/components/games/game-board.tsx`: code-only boards, wheel/pinch zoom, Ludo token moves, UNO hand/color/draw/call/challenge, Monopoly property/auction/trade/jail/debt actions, Snakes & Ladders rolls.
-- `src/lib/games/contracts.ts`, `use-multiplayer.ts`, `monopoly-board.ts`: validated DTOs/commands, account-fenced acknowledgments, stable retry keys and board presentation data.
-- `src/lib/games/recovery.ts`: selected-room/version acceptance and original-version retry identity; `src/test/game-recovery.test.ts` and `src/test/use-multiplayer.test.tsx` cover late events and account/target transitions.
-- `src/lib/games/games.functions.ts`, `games.server.ts`: caller-authenticated, validated records; no privileged browser reads.
-- `services/multiplayer/src/core.ts`, `store.ts`, `runtime.ts`, `server.ts`: isolated authoritative runtime; verified Supabase identity; hashed targeted invitations; persisted latest connection ownership; row/version/idempotent atomic commits; private views.
-- `services/multiplayer/src/engine/interfaces.ts`: retain authoritative history length after reload.
-- `db/proposals/12-yaarzo-multiplayer.sql`, `db/proposals/rollback/12-yaarzo-multiplayer.rollback.sql`: review-only versioned persistence; no hosted application. Empty-only rollback refuses any stored game data.
-- `db/validation/multiplayer.sh`, `multiplayer-regressions.sql`: disposable Unix-socket-only fixture.
-- `src/test/game-board.test.tsx`, `games-contracts.test.ts`, `services/multiplayer/src/core.test.ts`, `runtime.test.ts`: retained regressions.
-- `services/multiplayer/README.md`, `.lovable/reviews/turnup-integration-audit.md`, roadmap and migration ledger: operating requirements and current evidence.
-- `src/routeTree.gen.ts` was regenerated automatically by the router, never edited manually.
+## Applied persistence and security
 
-## Verification
+- Four RLS-protected tables: `yaarzo_game_rooms`, `yaarzo_game_commands`, `yaarzo_game_results`, `yaarzo_game_transports`.
+- Service-only room snapshots, action receipts and latest-connection records. Browser roles have neither table grants nor permissive policies.
+- Each registered player can read only their own match history, and cannot insert results.
+- Atomic commit verifies transport ownership, expected version, actor-scoped retry receipts, stable room/match identity and completed-match immutability; final results and receipts commit with state.
+- Signed-in global/friends/game leaderboard remains caller-scoped. Its public wrapper is SECURITY INVOKER; the privileged calculation lives in a private schema that live API checks confirm is not exposed.
+- The first scan reported three intentional no-policy notices and a public elevated leaderboard warning. Follow-up migration explicitly denied browser snapshot access and moved the calculation into the private schema. Re-scan reports zero multiplayer findings.
+- 32 pre-existing unrelated findings remain: 7 no-policy notices, 24 elevated callable-function warnings and leaked-password protection disabled. They were not broadened or changed by this request.
 
-- 29 Bun tests pass: four-engine turns, current active state, legal actions, winning moves, correct placements, six-player Ludo geometry, UNO privacy, invitation target/expiry/reuse and four-game real-socket synchronization/replay/supersession/cross-instance resume, runtime restart with retained fixture and delayed old-room subscription rejection. Unsupported bot starts are rejected rather than leaving a game stalled.
-- 339 Vitest tests pass across 63 files, including each game's action controls and existing Yaarzo regressions. New regressions exercise same-account room switching without reconnect, late acknowledgments/events, identity transitions, and retry reuse after an unacknowledged live-version advance.
-- Proposal 12 disposable PostgreSQL fixture passes 14 explicit assertions, plus failure checks for replaced transport/stale version and rollback protection; actual rollback runs after test transaction rollback. No hosted credentials used.
-- New frontend source and tests lint clean; automatic compilation clean. Isolated service bundle and production web build pass.
-- Real browser: all four game selections, unavailable create/join gating, filters and refresh, desktop and 390px mobile, no overflow, Chatrooms return. Screenshots inspected. No signed-in match browser verification: Lovable auth-session explicitly refused this user-managed Supabase backend.
+## Independent engines
 
-## Exact activation blockers
+GitHub metadata for `Sufyan-Farooq/TurnUp.io` reports no license and the pinned tree has no license/notice files. Copied engine/bot/RNG/palette files and copied board data were removed from active source. Independently implemented rules preserve the app-owned DTO/action contract, not the third-party implementation.
 
-1. Separate review/approval and staging validation of Proposal 12 against the existing `profiles`, `social_friendships` and `auth.uid()` interfaces. No startup migrations or fallback in-memory rooms.
-2. A long-running host for `services/multiplayer` with the existing Supabase connection and explicit Yaarzo origin allowlist. The stateless web application cannot own Socket.IO matches. Environment names and commands are in the service README; no secret values supplied or modified.
-3. Public `VITE_YAARZO_MULTIPLAYER_URL` pointing at that authorized HTTPS service. No bearer is sent anywhere until this real service destination is configured.
-4. Authorized registered-account acceptance for full matches, refresh, account switch, restart, multi-host delivery and hosted RLS/result checks. Local fake identities and local SQL do not prove hosted security.
-5. Confirm rights to externally redistribute the pinned TurnUp engine source; no license file was found.
+Independent rules include Ludo base exit/exact finish/capture/safe cells; UNO deck/deal/matching/wild/draw/skip/reverse/UNO challenge/privacy; Monopoly buying/rent/auctions/group building/mortgages/trades/jail/debt/bankruptcy; and exact-finish Snakes & Ladders. The property board uses original Yaarzo names and data. Secret 256-bit RNG state is never delivered to recipients. These are match statistics only; no XP amounts or spendable currency were added.
 
-Across instances, persisted reads recover within the two-second loop; same-instance acknowledged updates publish immediately. No unverified latency target or unattended bot service is promised. Leaderboards rank wins, then fewer played matches, then stable UUID; in-game scores are not aggregated across incompatible games and no reward amount is invented.
+## Exact changed files
 
-## query7711 continuation
+- `services/multiplayer/src/engine/independent.ts`, `interfaces.ts`: independent rules and coordinator.
+- `services/multiplayer/src/engine/independent.test.ts`, `src/core.test.ts`: rule regressions and deterministic full-match simulations.
+- Removed copied `engine/ludo.ts`, `uno.ts`, `monopoly.ts`, `snakesLadders.ts`, `bots.ts`, `monopolyBot.ts`, `rng.ts`, `ludoPalette.ts`.
+- `services/multiplayer/src/core.ts`: independent rules and cryptographically seeded initialization.
+- `services/multiplayer/src/server.ts`, `health.ts`, `health.test.ts`: bounded public health endpoint, origin normalization and shutdown.
+- `services/multiplayer/scripts/verify-live-read.ts`: retained read-only live service/anonymous/private-schema checks.
+- `services/multiplayer/package.json`, `bun.lock`, `tsconfig.json`: strict source/test/script checks before packaging.
+- `services/multiplayer/Dockerfile`, `deploy/render.yaml`, `deploy/compose.yaml`: non-root, credential-free hosting preparation.
+- `src/lib/games/monopoly-board.ts`: original presentation/rule board data.
+- `src/components/games/games-hub.tsx`: truthful persistence-active/host-unconnected state.
+- `db/proposals/12-yaarzo-multiplayer.security.sql`: retained exact applied follow-up for reproducibility.
+- `db/proposals/rollback/12-yaarzo-multiplayer.rollback.sql`: removes the private helper on an empty-only local rollback; never executed live.
+- `db/validation/multiplayer.sh`, `multiplayer-regressions.sql`: validate both applied definitions, 17 assertions plus rejection and rollback paths.
+- Migration files and integration types were generated by the migration tool, not edited manually.
+- `AGENTS.md`, `services/multiplayer/README.md`, `.lovable/reviews/turnup-integration-audit.md`, roadmap and migration ledger: current operating rules/evidence.
 
-Completed work was preserved. Late create/resume/command completions and polling reads no longer restore a previous room subscription. Room changes reuse the connection; old-room events and acknowledgments cannot select an old target. The original retry UUID and expected version survive a missed acknowledgment and a newer live state. Broadcast recipients are reverified immediately before private state delivery. Disconnected boards and lobby actions are disabled. Positive bot requests are refused because no unattended bot scheduler is supplied.
+## Checks this turn
 
-Current checks: 339 application tests, 29 service tests, changed-source lint, automatic compilation, standalone service bundle and production web build passed. Actual desktop/mobile Games checks passed for four selections, unavailable action gating, overflow and friends-filter refresh, without browser errors. The first browser script used incorrect button names; it was corrected from source and rerun successfully. No SQL fixture or live SQL was run in this continuation; earlier local SQL results above are historical evidence, not hosted verification. All database proposals, including 10 and 11, remain untouched. Restart tests use an in-memory retained store fixture; real database/process/host recovery still needs activation and authorized accounts. No deployment, secrets, RLS or production configuration was changed.
-
-## Cross-path recovery check
-
-Rule: a late update must never pull you back into a previous room or account, and retrying an unacknowledged command must not perform it twice.
-
-| Place read in this continuation | Current finding |
+| Check | Result and limit |
 | --- | --- |
-| Games create/join/invite/ready/start actions (`src/components/games/games-hub.tsx`) | Shared account/target-fenced transport; action and JOIN retries retain request identity. Public-room lists are cleared on account/target transitions. Creation has no deduplicated creation contract and is not promised idempotent; its response is target-fenced. |
-| Four game action boards and live scoreboard (`game-board.tsx`, `games-hub.tsx`) | All use selected room state and shared commands; disconnected controls disabled. Finished boards emit no moves. |
-| Room resume/refresh and events (`use-multiplayer.ts`, `recovery.ts`) | Same-account target changes keep connection; stale targets and versions rejected; identity cleanup disconnects old socket. |
-| Runtime create/resume/receipt/command and two-second read loop (`services/multiplayer/src/runtime.ts`) | Selection revisions fence late subscription updates and polling errors; transport and identity checks apply. |
-| Broadcast delivery (`runtime.ts`, `core.ts`) | Recipient session and transport rechecked; selected-room check repeated; recipient-only clone/redaction. |
-| Persisted room/receipt/result paths (`store.ts`, review-only `12-yaarzo-multiplayer.sql`) | Room/actor/request receipt key, locked expected version and transport, immutable completed match guard; no settled rows altered by this continuation. Hosted behavior unverified. |
-| Global/friends/game leaderboard and own history (`games.functions.ts`, `games.server.ts`, Proposal 12 leaderboard) | Caller-scoped read and auth-revision query keys; no room-selection side effects. |
-| Games route and shell entry (`src/routes/games.tsx`, existing Games branch in `yaarzo-screen.tsx`) | Pass the URL target to the same Games hub; no alternate engine or independent transport. |
+| Existing app suite | PASS: 339 tests, 63 files, two workers |
+| Independent engines / sockets / health | PASS: 46 tests, four games, legal complete matches, live-score changes, invitation/replay/supersession/recovery checks |
+| Service TypeScript and bundle | PASS: strict source, tests and scripts; production service bundle |
+| Production web build | PASS |
+| Local SQL | PASS: 17 explicit checks plus transport/version refusals and actual empty rollback, disposable Unix-socket database only |
+| Live table privileges/policies | PASS: RLS/grants verified by read queries; service reads succeed, anonymous reads/RPC refused, private schema not API-exposed |
+| Multiplayer linter | PASS: no new multiplayer findings; 32 existing unrelated findings remain |
+| Running local service | PASS: startup/health, invalid bearer refusal and unapproved-origin refusal; temporary server stopped |
+| Browser | PASS: 1280×1800, supplied 770×551, 390×844, four selections, disconnected action gating, truthful activation state, filter refresh, no horizontal overflow/page errors; mobile screenshot inspected |
+| Hosting YAML / image tags / source layout | PASS syntax and official blueprint fields; registry tags exist; exact isolated container filesystem/dependency layout installs, type-checks and bundles |
+| Container image build / hosted deployment | NOT VERIFIED: Docker and a connected hosting account are unavailable |
+| Real registered-account hosted matches/history/rank updates | NOT VERIFIED: actual authorized sessions and a hosted service are unavailable |
 
-No separate game background jobs exist in the inspected runtime; its timer is the recovery path covered above. Existing finished matches, settings and permissions remain unchanged. Two additional corrections after the cross-path read: private-room JOIN retries now reuse their request UUID, and old public-room lists clear across account/target changes. Final full suite: 339 application tests; 29 service tests remain passing. Final production build and desktop/mobile browser checks passed.
+A full-match simulation initially exposed that a test player never invested or traded, allowing a Monopoly game to continue indefinitely; legal investment/trade strategies and deterministic seeds corrected the test driver without weakening game rules, raising limits, skipping tests or forcing winners. A Ludo capture fixture was corrected from a safe square to a non-safe square.
+
+## Only remaining external dependencies
+
+1. An authorized long-running HTTPS Socket.IO host. No hosting connection/account exists here. Container and optional hosting blueprints are prepared, but no account, subscription or deployment was fabricated.
+2. The real host origin to configure `VITE_YAARZO_MULTIPLAYER_URL`; its private Supabase key and exact approved Yaarzo origins must be supplied on that host. No private credentials were uploaded to another service or committed.
+3. Real authorized registered accounts for hosted acceptance: all four full matches, invitations, leaderboard/history updates, cross-account isolation, refresh/restart and concurrent-host recovery. Lovable's session tool explicitly refused token creation for this user-managed backend.
+
+Proposal approval and TurnUp redistribution rights are no longer blockers: the authorized SQL is applied, and restricted source was replaced. Existing Yaarzo accounts/social features remain intact. The service is not hosted or published, and no temporary service remains running.

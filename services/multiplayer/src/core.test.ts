@@ -11,7 +11,7 @@ import {
   GAME_TYPES,
   rulesFor,
 } from "./core";
-import { chooseBotAction } from "./engine/bots";
+import { chooseBotAction } from "./engine/independent";
 const host = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Host",

@@ -1,0 +1,16 @@
+# Import this blueprint from the project repository; it does not deploy itself.
+# All private credentials are supplied on the host, never baked into the image.
+services:
+  - type: web
+    name: yaarzo-multiplayer
+    runtime: docker
+    dockerfilePath: ./services/multiplayer/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: YAARZO_ALLOWED_ORIGINS
+        sync: false

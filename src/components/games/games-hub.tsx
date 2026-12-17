@@ -161,7 +161,7 @@ export function GamesHub({
         <p role="status" className="rounded-xl border border-border bg-secondary/40 p-4">
           {live.status === "connecting" || live.status === "reconnecting"
             ? "Connecting to multiplayer…"
-            : "Live multiplayer is not activated yet. Rooms and saved results require the reviewed game persistence and hosted multiplayer service."}
+            : "Game persistence is active. Live multiplayer still needs a connected hosted service."}
         </p>
       ) : null}
       {error || live.error ? (

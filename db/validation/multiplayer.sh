@@ -10,6 +10,7 @@ args=(-h "$tmp/socket" -p 55442 -U "$dbuser" -d postgres -v ON_ERROR_STOP=1)
 psql "${args[@]}" -q -f "$root/db/validation/fixture.sql"
 psql "${args[@]}" -q -c "CREATE TABLE public.social_friendships(requester_id uuid,recipient_id uuid,status text);"
 psql "${args[@]}" -q -f "$root/db/proposals/12-yaarzo-multiplayer.sql"
+psql "${args[@]}" -q -f "$root/db/proposals/12-yaarzo-multiplayer.security.sql"
 psql "${args[@]}" -q -f "$root/db/validation/multiplayer-regressions.sql"
 psql "${args[@]}" -q -f "$root/db/proposals/rollback/12-yaarzo-multiplayer.rollback.sql"
 printf 'Proposal 12 disposable database checks passed. No hosted SQL executed.\n'

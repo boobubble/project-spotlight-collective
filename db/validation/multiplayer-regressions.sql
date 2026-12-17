@@ -5,6 +5,9 @@ INSERT INTO public.yaarzo_game_transports(user_id,transport_id) VALUES('11111111
 INSERT INTO public.yaarzo_game_rooms(id,snapshot) VALUES('44444444-4444-4444-8444-444444444444','{"id":"44444444-4444-4444-8444-444444444444","version":0,"hostId":"11111111-1111-4111-8111-111111111111","gameType":"UNO","private":true,"status":"LOBBY","matchId":null,"players":[{"id":"11111111-1111-4111-8111-111111111111","isBot":false},{"id":"22222222-2222-4222-8222-222222222222","isBot":false}]}');
 SELECT public.game_check(NOT has_function_privilege('authenticated','public.yaarzo_game_commit(uuid,integer,uuid,uuid,uuid,jsonb,jsonb)','EXECUTE'),'client cannot commit');
 SELECT public.game_check(NOT has_table_privilege('authenticated','public.yaarzo_game_rooms','SELECT'),'client cannot read hidden snapshot');
+SELECT public.game_check((SELECT NOT prosecdef FROM pg_proc WHERE oid='public.yaarzo_game_leaderboard(text,boolean,integer)'::regprocedure),'public leaderboard wrapper is not elevated');
+SELECT public.game_check(NOT has_function_privilege('anon','public.yaarzo_game_leaderboard(text,boolean,integer)','EXECUTE'),'guest cannot call leaderboard');
+SELECT public.game_check((SELECT count(*)=3 FROM pg_policies WHERE tablename IN('yaarzo_game_rooms','yaarzo_game_commands','yaarzo_game_transports') AND qual='false' AND with_check='false'),'server-only tables explicitly deny browser access');
 SELECT public.game_check(NOT has_table_privilege('authenticated','public.yaarzo_game_results','INSERT'),'client cannot write results');
 SELECT public.game_check((SELECT count(*)=4 FROM pg_class WHERE relname IN('yaarzo_game_rooms','yaarzo_game_commands','yaarzo_game_results','yaarzo_game_transports') AND relrowsecurity),'all four tables RLS enabled');
 DO $$ BEGIN

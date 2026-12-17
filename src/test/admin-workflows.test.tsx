@@ -15,6 +15,10 @@ vi.mock("@/lib/social/admin.functions", () => ({
   adminAction: mocks.change,
 }));
 vi.mock("@/lib/social/social.functions", () => ({ getSocialPage: vi.fn(), changeSocial: vi.fn() }));
+vi.mock("@/lib/social/competition-rewards.functions", () => ({
+  configureCompetitionRewards: vi.fn(),
+  finalizeCompetition: vi.fn(),
+}));
 vi.mock("@/lib/chat/chat.functions", () => ({ saveChatProfile: vi.fn() }));
 vi.mock("@/components/chat/room-manager", () => ({ RoomManager: () => null }));
 vi.mock("@/components/social/admin-catalog", () => ({ AdminCatalog: () => null }));

@@ -113,7 +113,7 @@
 - [x] Proposal 08 + rollback written and passing 18 local fixture checks; app reads `social_competition_progress` and stays locked while absent.
 - [x] 162 tests pass, typecheck/lint clean, build OK, signed-out desktop/mobile browser check.
 - [ ] Apply proposal 08 — needs owner approval.
-- [ ] Admin screen for competition settings and picking 1st–3rd — after proposal 08 is approved.
+- [x] Admin screen for competition settings and picking 1st–3rd — application controls complete and locked until proposal 08 is approved.
 - [ ] Signed-in browser verification of the hub — no authorized session available.
 
 ## Proposal 08 corrections (hub_prompt8020)
@@ -229,3 +229,11 @@
 - [x] Record exact findings, files and verification limits in yaarzo-xp-audit-report.md.
 - [ ] Hosted nonzero XP, activity awards, duplicate/failed writes and account-switch verification — requires an authorized account; no test rewards or production corrections permitted.
 - [ ] Automatic competition XP — awaits separately approved existing proposal 08; Feed/Poetry/chat/community rewards have no established live amounts and cannot be invented.
+
+## XP earning integration (task4896)
+- [x] Audit existing social/chat activities and original briefs; only Proposal 08 has numeric activity rewards. Competition join is merged into entry XP, not awarded separately.
+- [x] Add authenticated admin reward configuration and real-entry manual finalization through the existing Proposal 08 contracts; no browser ledger writes or service-role path.
+- [x] Preserve stored ten-like mission XP in the progress DTO and refresh identity-scoped XP queries only after acknowledged writes.
+- [x] Verify 325 application tests, full disposable Proposal 08 validation, compilation, changed-new-file lint and signed-out desktop/mobile browser denial; details in yaarzo-xp-earning-report.md.
+- [ ] Apply Proposal 08 and verify hosted admin/member success, failure, duplicates and account switching — separate approval, staging review and authorized sessions required.
+- [ ] Feed/Poetry/chat/community/daily-login XP — waits for explicit approved amounts and eligibility rules; no migration or award invented.

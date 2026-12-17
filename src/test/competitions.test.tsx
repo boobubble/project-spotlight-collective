@@ -78,6 +78,7 @@ const progress = competitionProgressSchema.parse({
       firstXp: 5000,
       secondXp: 3000,
       thirdXp: 2000,
+      likesMissionXp: 300,
       featured: true,
       participants: 4,
     },

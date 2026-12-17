@@ -88,6 +88,7 @@ import { SectionHeading } from "./section-heading";
 import { XpSummary } from "./xp-summary";
 import { FeedComposer } from "./feed-composer";
 import { CompetitionHub } from "./competition-hub";
+import { CompetitionRewardsAdmin } from "./competition-rewards-admin";
 import { FeedAccountPrompt, type ComposeMode, FeedDashboard, FeedFilters } from "./feed-dashboard";
 import {
   isoDateTime,
@@ -571,6 +572,9 @@ function WorkspaceData({
       {section === "home" ? <HomeOverview data={data} /> : null}
       {admin && ["features", "settings"].includes(section) ? (
         <FeatureSettings data={data} run={run} busy={mutation.isPending} />
+      ) : null}
+      {admin && section === "competitions" ? (
+        <CompetitionRewardsAdmin entries={data.entries} userId={userId} revision={revision} />
       ) : null}
       {section === "profile" ? (
         <ProfileEditor

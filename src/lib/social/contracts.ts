@@ -197,6 +197,7 @@ export const competitionProgressSchema = z.object({
       firstXp: z.number().int().nonnegative(),
       secondXp: z.number().int().nonnegative(),
       thirdXp: z.number().int().nonnegative(),
+      likesMissionXp: z.number().int().nonnegative(),
       featured: z.boolean(),
       participants: z.number().int().nonnegative(),
     }),

@@ -17,6 +17,10 @@ vi.mock("@/lib/social/social.functions", () => ({
   changeSocial: mocks.change,
   getCompetitionProgress: mocks.progress,
 }));
+vi.mock("@/lib/social/competition-rewards.functions", () => ({
+  configureCompetitionRewards: vi.fn(),
+  finalizeCompetition: vi.fn(),
+}));
 vi.mock("@/lib/chat/chat.functions", () => ({ saveChatProfile: vi.fn() }));
 import { CommunityWorkspace } from "@/components/social/workspace";
 

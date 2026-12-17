@@ -100,6 +100,13 @@
       "outcome": "Social validation and draft retention, confirmed deletion, share acknowledgment, profile detail, notification filters, audited XP form, admin role/member validation, catalog filters, room-member search, multi-image retry-all/clear/full preview",
       "status": "unit_tested",
       "next_action": "Verify real signed-in writes after approved proposals/private storage are available; no hosted infrastructure or publication changed"
+    },
+    {
+      "capability": "TurnUp multiplayer integration",
+      "source": "Sufyan-Farooq/TurnUp.io @ 2ab644919b64c6f2a24e32366b79f4dc34708576",
+      "outcome": "Adapt four authoritative engines; preserve Yaarzo identities and social modules, not source JWT/users/Prisma database",
+      "status": "in_progress",
+      "next_action": "Implement app and isolated transport; persistence proposal remains review-only; no automatic deployment"
     }
   ]
 }

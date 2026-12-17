@@ -237,3 +237,12 @@
 - [x] Verify 325 application tests, full disposable Proposal 08 validation, compilation, changed-new-file lint and signed-out desktop/mobile browser denial; details in yaarzo-xp-earning-report.md.
 - [ ] Apply Proposal 08 and verify hosted admin/member success, failure, duplicates and account switching — separate approval, staging review and authorized sessions required.
 - [ ] Feed/Poetry/chat/community/daily-login XP — waits for explicit approved amounts and eligibility rules; no migration or award invented.
+
+## TurnUp multiplayer integration (query1748 / input2099)
+- [x] Download and inspect pinned TurnUp source; verify the reported clsx error is absent (existing import and utility regression); current 325 tests and TypeScript pass.
+- [x] User explicitly allows all four games inside Yaarzo, superseding the previous separate-game restriction.
+- [ ] Implement isolated authenticated multiplayer service with authoritative engines, private invitations, replay/version fencing, recovery and atomic results.
+- [ ] Add Yaarzo Games, boards, live scoreboard, history and global/friends/game leaderboards without changing existing social behavior.
+- [ ] Prepare minimal persistence SQL and rollback for review only; preserve Proposals 08, 10 and 11.
+- [ ] Run game/security/regression tests, TypeScript and browser checks; document deployment and outstanding hosted verification.
+- [ ] Activate persistence and deployed game transport — requires separately approved infrastructure and a hosted service; no production deployment or secret changes in this request.

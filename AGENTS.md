@@ -66,7 +66,7 @@ use the editor.
 
 - A proposal row trigger that forbids deleting stored rows gets a statement-level TRUNCATE twin and a test for both; a row trigger alone lets a privileged TRUNCATE remove them.
 
-- Snake & Ladder is a separate deployment at games.yaarzo.com with its own code/routes/assets; share Yaarzo Supabase Auth/profiles/XP through reviewed interfaces, never merge the game into the main app or create duplicate identity/XP systems.
+- Integrate all four games in Yaarzo; keep the Socket.IO runtime isolated under services/multiplayer, verify existing Supabase identities, and persist authoritative state/results through reviewed contracts; the stateless web runtime must never own in-memory matches or duplicate identity/XP.
 
 - Search through bounded V5 pages with continuation and auth/target/query fencing; admin queries bypass current access and blocks.
 - Derive attachment kind from MIME; retain V5 upload limits because bucket settings cannot widen its send contract.

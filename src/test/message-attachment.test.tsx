@@ -43,7 +43,7 @@ describe("private attachment display lifecycle", () => {
     });
     render(<MessageAttachment attachment={attachment("current-path")} />);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Open image/ }));
+      fireEvent.click(screen.getByRole("button", { name: /PNG image/ }));
     });
     expect(screen.getByRole("img").getAttribute("src")).toBe(
       "https://images.example.test/current.png",

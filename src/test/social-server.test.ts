@@ -85,7 +85,12 @@ describe("social service truth and authorization", () => {
     const page = {
       ...emptyPage(),
       ready: true,
-      preferences: { feed: true, yaarzo_theme: "dark", yaarzo_theme_application: "light" },
+      preferences: {
+        feed: true,
+        yaarzo_theme: "dark",
+        yaarzo_theme_application: "light",
+        yaarzo_chatroom_theme: "discord",
+      },
     };
     const rpc = vi.fn().mockResolvedValue({ data: page, error: null });
     const result = await loadSocialPage(
@@ -147,10 +152,11 @@ describe("social service truth and authorization", () => {
     );
     expect(result.entries[0]?.backgroundId).toBe("love-rose-bokeh");
   });
-  it("logs DTO validation failures without logging response values", async () => {
-    const rpc = vi
-      .fn()
-      .mockResolvedValue({ data: { ready: true, entries: [{ body: "private text" }] }, error: null });
+  it("logs development DTO issue details without logging response values", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: { ...emptyPage(), message: "private text", preferences: { feed: "true" } },
+      error: null,
+    });
     const diagnostic = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       await expect(
@@ -158,9 +164,22 @@ describe("social service truth and authorization", () => {
       ).rejects.toThrow("could not be loaded");
       expect(diagnostic).toHaveBeenCalledWith(
         "[Social] social_page DTO validation failed:",
-        expect.objectContaining({ issues: expect.any(Array) }),
+        expect.objectContaining({
+          section: "feed",
+          issues: expect.arrayContaining([
+            expect.objectContaining({
+              code: "invalid_type",
+              path: "preferences.feed",
+              expected: "boolean",
+              receivedType: "string",
+              message: "Invalid input: expected boolean, received string",
+            }),
+          ]),
+        }),
       );
-      expect(JSON.stringify(diagnostic.mock.calls)).not.toContain("private text");
+      const logged = JSON.stringify(diagnostic.mock.calls);
+      expect(logged).not.toContain("private text");
+      expect(logged).not.toContain('"true"');
     } finally {
       diagnostic.mockRestore();
     }

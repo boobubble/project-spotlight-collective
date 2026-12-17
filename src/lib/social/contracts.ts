@@ -148,11 +148,14 @@ export const pageSchema = z.object({
 export function normalizeSocialPageDto(value: unknown): unknown {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
   const page = value as Record<string, unknown>;
-  const preferences = page.preferences;
+  const preferences = page["preferences"];
   if (preferences === null || typeof preferences !== "object" || Array.isArray(preferences))
     return value;
   const socialPreferences = Object.fromEntries(
-    Object.entries(preferences).filter(([key]) => !/^yaarzo_theme(?:_|$)/.test(key)),
+    Object.entries(preferences).filter(
+      ([key]) =>
+        key !== "yaarzo_chatroom_theme" && !/^yaarzo_theme(?:_|$)/.test(key),
+    ),
   );
   return { ...page, preferences: socialPreferences };
 }

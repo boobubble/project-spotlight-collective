@@ -138,8 +138,9 @@ describe("broader attachment presentation without bypassing V5", () => {
     expect(attachmentKind("application/pdf")).toBe("file");
     expect(attachmentLabel("application/pdf")).toBe("PDF document");
   });
-  it("keeps unsupported non-image uploads rejected by the existing V5 contract", () => {
+  it("accepts the expanded non-image V5 types and still rejects unsupported ones", () => {
     for (const mime of ["video/mp4", "audio/mpeg", "application/pdf"])
-      expect(validateAttachment(mime, 100)).not.toBeNull();
+      expect(validateAttachment(mime, 100)).toBeNull();
+    expect(validateAttachment("text/plain", 100)).not.toBeNull();
   });
 });

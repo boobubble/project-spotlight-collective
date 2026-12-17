@@ -26,6 +26,11 @@ type RpcClient = {
 async function socialRpc(client: Client, name: string, args: Record<string, unknown>) {
   return (client as unknown as RpcClient).rpc(name, args);
 }
+function receivedType(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
 export async function requirePlatformAdmin(client: Client) {
   const { data, error } = await client.rpc("current_user_has_role", { _role: "admin" });
   if (error || data !== true) throw new Error("Administrator access is required.");
@@ -46,15 +51,26 @@ export async function loadSocialPage(
     _admin: input.admin,
   });
   if (!error) {
-    const parsed = pageSchema.safeParse(normalizeSocialPageDto(data));
+    const dto = normalizeSocialPageDto(data);
+    const parsed = import.meta.env.DEV
+      ? pageSchema.safeParse(dto, { reportInput: true })
+      : pageSchema.safeParse(dto);
     if (!parsed.success) {
       console.error("[Social] social_page DTO validation failed:", {
-        issues: parsed.error.issues.map(({ code, path, message }) => ({
-          code,
-          // Flatten the Zod path so Vercel structured logs show the exact failing DTO field.
-          path: path.length ? path.join(".") : "root",
-          message,
-        })),
+        issues: parsed.error.issues.map((issue) => {
+          const summary = {
+            code: issue.code,
+            // Flatten the Zod path so Vercel structured logs show the exact failing DTO field.
+            path: issue.path.length ? issue.path.join(".") : "root",
+            message: issue.message,
+          };
+          if (!import.meta.env.DEV) return summary;
+          return {
+            ...summary,
+            expected: issue.code === "invalid_type" ? issue.expected : null,
+            receivedType: issue.code === "invalid_type" ? receivedType(issue.input) : null,
+          };
+        }),
         section: input.section,
       });
       const first = parsed.error.issues[0];

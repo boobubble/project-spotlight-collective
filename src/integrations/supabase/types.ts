@@ -1710,6 +1710,159 @@ export type Database = {
         }
         Relationships: []
       }
+      yaarzo_game_commands: {
+        Row: {
+          actor_id: string
+          created_at: string
+          request_id: string
+          room_id: string
+          snapshot: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          request_id: string
+          room_id: string
+          snapshot: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          request_id?: string
+          room_id?: string
+          snapshot?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "yaarzo_game_commands_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "yaarzo_game_commands_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "yaarzo_game_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      yaarzo_game_results: {
+        Row: {
+          completed_at: string
+          created_at: string
+          game_type: string
+          match_id: string
+          outcome: string
+          placement: number
+          room_id: string
+          score: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string
+          created_at?: string
+          game_type: string
+          match_id: string
+          outcome: string
+          placement: number
+          room_id: string
+          score: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string
+          created_at?: string
+          game_type?: string
+          match_id?: string
+          outcome?: string
+          placement?: number
+          room_id?: string
+          score?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "yaarzo_game_results_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "yaarzo_game_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "yaarzo_game_results_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      yaarzo_game_rooms: {
+        Row: {
+          created_at: string
+          id: string
+          snapshot: NonNullable<Json>
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id: string
+          snapshot: NonNullable<Json>
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          snapshot?: NonNullable<Json>
+          updated_at?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      yaarzo_game_transports: {
+        Row: {
+          created_at: string
+          transport_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          transport_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          transport_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "yaarzo_game_transports_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       yaarzo_room_audit: {
         Row: {
           action: string
@@ -2141,6 +2294,22 @@ export type Database = {
       social_visible_xp: {
         Args: { _profile_id: string; _since?: string }
         Returns: number
+      }
+      yaarzo_game_commit: {
+        Args: {
+          _actor: string
+          _request: string
+          _results: Json
+          _room: string
+          _snapshot: Json
+          _transport: string
+          _version: number
+        }
+        Returns: Json
+      }
+      yaarzo_game_leaderboard: {
+        Args: { _friends?: boolean; _game?: string; _page?: number }
+        Returns: Json
       }
       yaarzo_manage_room: {
         Args: { _action: string; _payload: Json }

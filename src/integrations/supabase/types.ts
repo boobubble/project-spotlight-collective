@@ -1064,6 +1064,158 @@ export type Database = {
           },
         ]
       }
+      social_competition_maintenance: {
+        Row: {
+          id: boolean
+          locked: boolean
+          locked_at: string | null
+          note: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          locked?: boolean
+          locked_at?: string | null
+          note?: string
+        }
+        Update: {
+          id?: boolean
+          locked?: boolean
+          locked_at?: string | null
+          note?: string
+        }
+        Relationships: []
+      }
+      social_competition_results: {
+        Row: {
+          awarded_xp: number
+          competition_id: string
+          finalized_at: string
+          finalized_by: string | null
+          method: string
+          place: number
+          submission_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          awarded_xp: number
+          competition_id: string
+          finalized_at?: string
+          finalized_by?: string | null
+          method: string
+          place: number
+          submission_id: string
+          user_id: string
+        }
+        Update: {
+          awarded_xp?: number
+          competition_id?: string
+          finalized_at?: string
+          finalized_by?: string | null
+          method?: string
+          place?: number
+          submission_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_competition_results_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "social_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_competition_results_finalized_by_fkey"
+            columns: ["finalized_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_competition_results_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: true
+            referencedRelation: "social_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_competition_results_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_competition_settings: {
+        Row: {
+          competition_id: string
+          entry_type: string
+          entry_xp: number
+          featured: boolean
+          first_xp: number
+          likes_mission_xp: number
+          max_participants: number | null
+          result_mode: string
+          rules: string
+          second_xp: number
+          third_xp: number
+          updated_at: string
+          updated_by: string | null
+          winner_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          competition_id: string
+          entry_type?: string
+          entry_xp?: number
+          featured?: boolean
+          first_xp?: number
+          likes_mission_xp?: number
+          max_participants?: number | null
+          result_mode?: string
+          rules?: string
+          second_xp?: number
+          third_xp?: number
+          updated_at?: string
+          updated_by?: string | null
+          winner_count?: number
+        }
+        Update: {
+          competition_id?: string
+          entry_type?: string
+          entry_xp?: number
+          featured?: boolean
+          first_xp?: number
+          likes_mission_xp?: number
+          max_participants?: number | null
+          result_mode?: string
+          rules?: string
+          second_xp?: number
+          third_xp?: number
+          updated_at?: string
+          updated_by?: string | null
+          winner_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_competition_settings_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: true
+            referencedRelation: "social_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_competition_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       social_configuration: {
         Row: {
           key: string
@@ -1509,6 +1661,33 @@ export type Database = {
           },
         ]
       }
+      social_user_badges: {
+        Row: {
+          badge: string
+          earned_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          badge: string
+          earned_at?: string
+          user_id: string
+        }
+        Update: {
+          badge?: string
+          earned_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_user_badges_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1879,6 +2058,7 @@ export type Database = {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
         Returns: boolean
       }
+      social_award_badges: { Args: { _user: string }; Returns: undefined }
       social_caller_banned: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -1887,6 +2067,47 @@ export type Database = {
       social_community_members: {
         Args: { _community_id: string; _page?: number }
         Returns: Json
+      }
+      social_competition_configure: {
+        Args: { _competition: string; _settings: Json }
+        Returns: Json
+      }
+      social_competition_finalize: {
+        Args: {
+          _competition: string
+          _first: string
+          _second?: string
+          _third?: string
+        }
+        Returns: Json
+      }
+      social_competition_maintenance_check: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      social_competition_progress: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      social_competition_record_place: {
+        Args: {
+          _actor: string
+          _competition: string
+          _method: string
+          _notify: boolean
+          _owner: string
+          _place: number
+          _submission: string
+          _xp: number
+        }
+        Returns: undefined
+      }
+      social_competition_streak: {
+        Args: { _user: string }
+        Returns: {
+          best_streak: number
+          current_streak: number
+        }[]
       }
       social_entry_dto: {
         Args: {

@@ -1,4 +1,6 @@
 import { BrandLogo } from "@/components/branding/brand-logo";
+import { MemberXp, useMemberXp } from "@/components/social/member-xp";
+import { XpSummary } from "@/components/social/xp-summary";
 import { SocialLoginButtons } from "./social-login-buttons";
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -113,6 +115,7 @@ export function ChatAccountCard({ onOpenProfile }: { onOpenProfile?: (() => void
         <div className="min-w-0 flex-1">
           <p className="truncate text-[11px] font-bold text-foreground">{label}</p>
           <p className="truncate text-[8px] text-muted-foreground">{sub}</p>
+          {me.kind === "user" ? <MemberXp userId={me.id} compact /> : null}
         </div>
       </Button>
       {me.kind !== "none" ? (
@@ -326,6 +329,7 @@ export function MembersList({
   const { presence, me, target } = useChat();
   const [q, setQ] = useState("");
   const list = presence.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
+  const xpQuery = useMemberXp(me.kind === "user" ? presence.flatMap((p) => !p.isGuest && p.userId ? [p.userId] : []) : []);
   if (me.kind === "none" || !target?.roomId) {
     return (
       <div className="chat-members-empty flex flex-1 flex-col items-center justify-center px-7 text-center">
@@ -384,6 +388,7 @@ export function MembersList({
                     <span className="chat-member-meta block truncate text-[8px] text-muted-foreground">
                       {p.isGuest ? "Guest" : "Member"} · {p.status}
                     </span>
+                    {me.kind === "user" && !p.isGuest && p.userId ? <XpSummary xp={xpQuery.data?.[p.userId]} compact /> : null}
                   </span>
                 </button>
               ) : (
@@ -394,6 +399,7 @@ export function MembersList({
                     <p className="truncate text-[8px] text-muted-foreground">
                       {p.isGuest ? "Guest" : "Member"} · {p.status}
                     </p>
+                    {me.kind === "user" && !p.isGuest && p.userId ? <XpSummary xp={xpQuery.data?.[p.userId]} compact /> : null}
                   </div>
                 </>
               )}

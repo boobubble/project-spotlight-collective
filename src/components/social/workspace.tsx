@@ -85,6 +85,7 @@ import { saveChatProfile } from "@/lib/chat/chat.functions";
 import { ConfirmAction } from "./confirm-action";
 import { ProfilePicker } from "./profile-picker";
 import { SectionHeading } from "./section-heading";
+import { XpSummary } from "./xp-summary";
 import { FeedComposer } from "./feed-composer";
 import { CompetitionHub } from "./competition-hub";
 import { FeedAccountPrompt, type ComposeMode, FeedDashboard, FeedFilters } from "./feed-dashboard";
@@ -589,6 +590,8 @@ function WorkspaceData({
                 section === "leaderboard" || section === "trending" ? page * 30 + index + 1 : null
               }
               current={p.id === userId}
+              rankMetric={section === "trending" ? "activity" : "xp"}
+              period={period}
               available={data.ready}
               busy={mutation.isPending}
               run={run}
@@ -805,6 +808,8 @@ function ProfileRow({
   available,
   busy,
   run,
+  rankMetric = "xp",
+  period = "all",
 }: {
   profile: SocialProfile;
   rank: number | null;
@@ -812,6 +817,8 @@ function ProfileRow({
   available: boolean;
   busy: boolean;
   run: (d: Omit<SocialAction, "requestId">) => Promise<boolean>;
+  rankMetric?: "activity" | "xp";
+  period?: "all" | "week" | "month";
 }) {
   const [profileOpen, setProfileOpen] = useState(false);
   return (
@@ -841,7 +848,7 @@ function ProfileRow({
               </DialogDescription>
             </DialogHeader>
             <p className="whitespace-pre-wrap break-words text-sm">{p.bio || "No bio yet."}</p>
-            <p className="text-sm text-primary">{p.xp.toLocaleString()} XP</p>
+            <XpSummary xp={p.totalXp === undefined ? p.xp : p.totalXp} />
             <p className="text-xs capitalize text-muted-foreground">
               {current ? "Your profile" : p.friendship === "none" ? "Not connected" : p.friendship}
             </p>
@@ -850,11 +857,12 @@ function ProfileRow({
         <p className="break-words text-xs text-muted-foreground">
           {p.username ? `@${p.username}` : p.bio}
         </p>
+        <XpSummary xp={p.totalXp === undefined ? p.xp : p.totalXp} compact />
         {rank ? (
           <p className="text-sm text-amber">
-            {p.trendingScore > 0
+            {rankMetric === "activity"
               ? `${p.trendingScore.toLocaleString()} activity`
-              : `${p.xp.toLocaleString()} XP`}
+              : period !== "all" ? `${p.xp.toLocaleString()} ${period === "week" ? "7-day" : "30-day"} XP` : null}
           </p>
         ) : null}
       </div>
@@ -1767,9 +1775,10 @@ function ProfileEditor({
           <p className="text-sm text-muted-foreground">
             {profile.username ? `@${profile.username}` : "Yaarzo member"}
           </p>
-          <p className="mt-1 text-xs text-amber">{profile.xp.toLocaleString()} XP</p>
+          <XpSummary xp={profile.xp} compact />
         </div>
       </div>
+      <XpSummary xp={profile.xp} />
       <Label htmlFor="profile-name">Display name</Label>
       <Input id="profile-name" name="name" defaultValue={profile.name} required maxLength={40} />
       <Label htmlFor="profile-username">Username</Label>
@@ -1847,6 +1856,7 @@ function XpView({
   const [formError, setFormError] = useState<string | null>(null);
   return (
     <div className="space-y-5">
+      {data.ready ? <XpSummary xp={data.xp} /> : null}
       {data.ready ? (
         <div className="grid gap-4">
           <div className="xp-summary grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-lg border border-primary/30 p-5">
@@ -1869,7 +1879,7 @@ function XpView({
           <Trophy className="mx-auto mb-3 size-6 text-primary" />
           <p className="text-sm font-semibold">No XP activity yet</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            XP you earn from community activity will appear here.
+            Recorded XP awards and adjustments will appear here. Not every activity awards XP.
           </p>
         </div>
       ) : null}

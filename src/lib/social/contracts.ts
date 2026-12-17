@@ -83,6 +83,8 @@ export const profileSchema = z.object({
   gender: z.string().nullable(),
   friendship: z.enum(["none", "incoming", "outgoing", "friends"]),
   xp: z.number().int().nonnegative(),
+  // Period leaderboards rank period XP; levels always use the lifetime total.
+  totalXp: z.number().int().nonnegative().nullable().optional(),
   trendingScore: z.number().nonnegative().default(0),
 });
 export type SocialProfile = z.infer<typeof profileSchema>;

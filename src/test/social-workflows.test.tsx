@@ -196,4 +196,20 @@ describe("social workflow acknowledgments", () => {
       mocks.change.mock.calls[1]?.[0].data.requestId,
     );
   });
+  it("shows stored XP, the established level and next threshold on My Profile", async () => {
+    page.profiles = [{ id: userId, name: "Member", username: "member", bio: null, avatarUrl: null, gender: null, friendship: "none", xp: 5250, trendingScore: 0 }];
+    open("profile");
+    expect(await screen.findByText("Level 5 · 5,250 XP")).toBeVisible();
+    expect(screen.getByRole("progressbar", { name: "XP progress toward next level" })).toHaveAttribute("aria-valuenow", "10");
+    expect(screen.getByText("2,250 XP to Level 6 · next level at 7,500 XP")).toBeVisible();
+  });
+  it("shows zero XP and an accurate signed transaction history without summing only one page", async () => {
+    page.xp = 0;
+    page.transactions = [{ id: commentId, userId, amount: -25, currency: "xp", reason: "Correction", createdAt: "2026-12-03T00:00:00Z" }];
+    open("wallet");
+    expect(await screen.findByText("Level 1")).toBeVisible();
+    expect(screen.getByText("0 XP")).toBeVisible();
+    expect(screen.getByText("Correction")).toBeVisible();
+    expect(screen.queryByText("No XP activity yet")).toBeNull();
+  });
 });

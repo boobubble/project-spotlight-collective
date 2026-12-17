@@ -1,4 +1,5 @@
 import { BrandLogo } from "@/components/branding/brand-logo";
+import { MemberXp } from "@/components/social/member-xp";
 import { ThemeIcon } from "@/components/theme/theme-provider";
 import { MessageSearch } from "./message-search";
 import { useEffect, useRef, useState } from "react";
@@ -491,6 +492,7 @@ function MemberProfilePanel({
           {status}
         </p>
         <div className="chat-member-profile-facts mt-7 w-full border-y border-border py-4 text-left">
+          {!member.isGuest && member.userId ? <MemberXp userId={member.userId} /> : null}
           <p className="text-[10px] font-bold text-muted-foreground">Currently in</p>
           <p className="mt-1 text-sm font-semibold text-foreground">This room</p>
         </div>

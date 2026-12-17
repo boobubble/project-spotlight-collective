@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { z } from "zod";
+import { loadVisibleXp } from "./xp.server";
 import {
   actionSchema,
   canPerformAction,
@@ -78,6 +79,11 @@ export async function loadSocialPage(
         `This section could not be loaded (dto: ${first ? `${first.path.join(".") || "root"}: ${first.message}` : "mismatch"}). Please retry.`,
       );
     }
+    if (input.section === "leaderboard" && input.period !== "all") {
+      const totals = await loadVisibleXp(client, parsed.data.profiles.map((p) => p.id));
+      const byId = new Map(totals.map((p) => [p.id, p.xp]));
+      parsed.data.profiles = parsed.data.profiles.map((p) => ({ ...p, totalXp: byId.get(p.id) ?? null }));
+    }
     return parsed.data;
   }
   if (!isMissingContract(error)) {
@@ -104,7 +110,15 @@ export async function loadSocialPage(
       });
       throw new Error("Profiles could not be loaded. Please retry.");
     }
-    result.profiles = (profileResult.data ?? []).slice(0, 30).map((p) => ({
+    const profiles = (profileResult.data ?? []).slice(0, 30);
+    const totals = await loadVisibleXp(client, profiles.map((p) => p.id));
+    const byId = new Map(totals.map((p) => [p.id, p.xp]));
+    if (totals.some((p) => p.xp === null))
+      throw new Error("Profile XP could not be loaded. Please retry.");
+    result.profiles = profiles.map((p) => {
+      const xp = byId.get(p.id);
+      if (xp == null) throw new Error("Profile XP could not be loaded. Please retry.");
+      return {
       id: p.id,
       name: p.display_name,
       username: p.username,
@@ -112,11 +126,14 @@ export async function loadSocialPage(
       avatarUrl: p.avatar_url,
       gender: p.gender,
       friendship: "none",
-      xp: 0,
+      xp,
       trendingScore: 0,
-    }));
+    }; });
     result.hasMore = (profileResult.data?.length ?? 0) > 30;
     if (input.section === "profile") {
+      const ownXp = byId.get(userId);
+      if (ownXp == null) throw new Error("Profile XP could not be loaded. Please retry.");
+      result.xp = ownXp;
       result.ready = true;
       result.message = null;
     }

@@ -221,3 +221,11 @@
 - [x] Guest permissions: restricted-action message and Join Yaarzo / Login entry points on Feed and Poetry; guest social writes already refused by the server.
 - [ ] Guest read-only Feed and Poetry: waits on owner approval of `db/proposals/11-guest-social-read.sql` (12 local fixture checks pass; nothing applied). After approval: server read path for guests and read-only views.
 - [ ] Guest DMs and guest message reactions: the live chat stores both against registered accounts only; needs a separately approved database change.
+
+## XP audit and application completion (context7386)
+- [x] Read live ledger totals, UUID linkage, award functions, grants/RLS and duplicate constraints without writes.
+- [x] Fix safe XP/level/progress displays, unavailable fallback and period leaderboard consistency.
+- [x] Add regressions and run full tests, platform compilation and desktop/mobile browser checks; real signed-in flows remain blocked.
+- [x] Record exact findings, files and verification limits in yaarzo-xp-audit-report.md.
+- [ ] Hosted nonzero XP, activity awards, duplicate/failed writes and account-switch verification — requires an authorized account; no test rewards or production corrections permitted.
+- [ ] Automatic competition XP — awaits separately approved existing proposal 08; Feed/Poetry/chat/community rewards have no established live amounts and cannot be invented.

@@ -26,6 +26,7 @@ import { useChatTheme } from "./chat-theme-context";
 import { ChatThemeIcon } from "./chat-theme-icons";
 import { CHAT_THEMES } from "@/lib/chat-themes";
 import type { SocialPage, SocialSection } from "@/lib/social/contracts";
+import { XpSummary } from "@/components/social/xp-summary";
 
 /**
  * Shares the social workspace's cache key so a fetch here never duplicates a
@@ -332,18 +333,14 @@ export function PremiumProfile({ onClose }: { onClose: () => void }) {
     [profileQ.page],
   );
   const stats = homeQ.page?.stats ?? {};
-  const xp = homeQ.page?.xp ?? 0;
+  const xp = homeQ.ready ? homeQ.page?.xp : undefined;
 
   const name = me.kind === "none" ? "Guest" : me.name;
   const cards: Array<{ value: number; label: string }> = [
     { value: stats["contributions"] ?? 0, label: "Posts" },
     { value: stats["friends"] ?? 0, label: "Friends" },
   ];
-  if (xp > 0) cards.push({ value: xp, label: "XP" });
-
-  const showLevel = xp > 0;
-  const level = 1 + Math.floor(xp / 500);
-  const intoLevel = xp % 500;
+  if (xp !== undefined) cards.push({ value: xp, label: "XP" });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -400,18 +397,9 @@ export function PremiumProfile({ onClose }: { onClose: () => void }) {
           ))}
         </div>
 
-        {showLevel ? (
+        {me.kind === "user" ? (
           <div className="mt-4 w-full text-left">
-            <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-              <span className="font-bold text-foreground">Level {level}</span>
-              <span>{intoLevel}/500 XP to next level</span>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-secondary">
-              <div
-                className="h-full rounded-full bg-primary"
-                style={{ width: `${Math.round((intoLevel / 500) * 100)}%` }}
-              />
-            </div>
+            <XpSummary xp={xp} />
           </div>
         ) : null}
 

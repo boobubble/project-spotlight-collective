@@ -570,10 +570,10 @@ function Leaderboard({ userId, revision }: { userId: string; revision: number })
             <span className="min-w-0 truncate text-sm font-semibold">
               {p.name}
               <span className="block text-xs font-normal text-muted-foreground">
-                Level {levelFromXp(p.xp).level}
+                {p.totalXp === null ? "Level unavailable" : `Level ${levelFromXp(p.totalXp ?? p.xp).level}`}
               </span>
             </span>
-            <span className="text-sm font-semibold">{p.xp.toLocaleString()} XP</span>
+            <span className="text-sm font-semibold">{p.xp.toLocaleString()} {period === "all" ? "XP" : period === "week" ? "7-day XP" : "30-day XP"}</span>
           </li>
         ))}
         {!board.profiles.length ? (

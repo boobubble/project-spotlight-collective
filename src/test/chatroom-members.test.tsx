@@ -10,6 +10,7 @@ const { state } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/components/chat/chat-context", () => ({ useChat: () => state }));
+vi.mock("@/components/social/member-xp", () => ({ MemberXp: () => null, useMemberXp: () => ({ data: { "sara-user": 5250 } }) }));
 vi.mock("@/components/chat/chat-tools", () => ({
   MessageActions: () => null,
   ProfileSettings: () => null,
@@ -50,6 +51,7 @@ describe("chatroom member panel", () => {
     const view = render(<MembersList onOpenDm={vi.fn()} onSelectMember={onSelectMember} />);
 
     expect(screen.getByText("Online now · 2")).toBeInTheDocument();
+    expect(screen.getByText("Level 5 · 5,250 XP")).toBeInTheDocument();
     expect(view.container.querySelector("img")).toHaveAttribute("src", "https://example.test/sara.png");
 
     const selectedRow = view.container.querySelector("button.chat-member-select");

@@ -74,9 +74,11 @@ export function levelStart(level: number) {
   return 250 * level * (level - 1);
 }
 export function levelFromXp(xp: number) {
-  const safe = Math.max(0, Math.floor(xp));
-  let level = 1;
+  const safe = Number.isFinite(xp) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(xp))) : 0;
+  // Invert the established quadratic threshold, then correct floating-point boundaries.
+  let level = Math.max(1, Math.floor((1 + Math.sqrt(1 + safe / 62.5)) / 2));
   while (levelStart(level + 1) <= safe) level += 1;
+  while (levelStart(level) > safe) level -= 1;
   const start = levelStart(level);
   const next = levelStart(level + 1);
   return { level, xp: safe, start, next, progress: (safe - start) / (next - start) };

@@ -23,6 +23,7 @@ vi.mock("@/components/chat/chat-tools", () => ({
   ProfileSettings: () => <span>Profile settings</span>,
 }));
 vi.mock("@/components/branding/brand-logo", () => ({ BrandLogo: () => <span>Yaarzo</span> }));
+vi.mock("@/components/social/member-xp", () => ({ MemberXp: () => null, useMemberXp: () => ({ data: undefined }) }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/social-login.functions", () => ({
   getSocialLoginAvailability: vi.fn(async () => ({

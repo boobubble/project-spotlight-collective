@@ -58,6 +58,7 @@ export function GamesHub({
     epoch.current++;
     setError("");
     setInvite("");
+    setRooms([]);
     setBusy(false);
     pending.current = null;
   }, [revision, id, target]);
@@ -333,13 +334,16 @@ export function GamesHub({
               disabled={!ready || busy || !join}
               onClick={() =>
                 void run(async () => {
+                  const extra = { ...(token ? { token } : {}), payload: {} };
+                  pending.current = gameCommandRetry(pending.current, join, 0, "JOIN", extra, () =>
+                    crypto.randomUUID(),
+                  );
                   const response = await live.send("command", {
                     roomId: join,
-                    version: 0,
-                    requestId: crypto.randomUUID(),
+                    version: pending.current.version,
+                    requestId: pending.current.requestId,
                     type: "JOIN",
-                    ...(token ? { token } : {}),
-                    payload: {},
+                    ...extra,
                   });
                   const room = response.room ? roomSchema.parse(response.room) : null;
                   if (room) void nav({ to: "/games", search: { room: room.id } });

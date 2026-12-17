@@ -243,7 +243,7 @@
 - [x] Complete isolated Socket.IO runtime with authoritative four-game engines, private friend invitations, version/retry fencing, persisted transport ownership and atomic results contract.
 - [x] Add Games navigation, all four boards/actions, live scoreboard, room refresh recovery, history and global/friends/game leaderboards with honest unavailable states.
 - [x] Prepare versioned Proposal 12 and non-destructive empty-only rollback for review; disposable SQL fixture passes (14 explicit checks plus rejection blocks and actual rollback). Proposals 08/10/11 untouched.
-- [x] Verify 29 game/real-socket regressions and 338 application tests, clean changed-source lint, automatic compilation, service bundle and production web build; signed-out desktop/mobile browser checks pass (query7711).
+- [x] Verify 29 game/real-socket regressions and 339 application tests, clean changed-source lint, automatic compilation, service bundle and production web build; signed-out desktop/mobile browser checks pass (query7711).
 - [x] Fence late room selections and reads, retain original retry IDs/versions after missed acknowledgments, reverify broadcast recipients, reject unattended bot requests, and test socket-server restart recovery with a retained store fixture.
 - [ ] Activate reviewed persistence and host the isolated multiplayer service with the existing Supabase connection and exact allowed origins; configure the public web service URL. No hosted deployment, secret changes or SQL execution authorized/performed.
 - [ ] Verify all four complete hosted matches, real account transitions, process restart and concurrent hosts after activation with authorized accounts. Lovable cannot mint sessions for this user-managed Supabase project.

@@ -50,3 +50,14 @@ it("rejects old-room updates and never rolls back the selected room version", ()
   expect(acceptGameRoom(room, { ...room, version: 5 }, room.id)?.version).toBe(5);
   expect(acceptGameRoom(null, room, undefined)).toBeNull();
 });
+
+it("joining a private room retries the same request and replaces it if the invitation changes", () => {
+  const pending = gameCommandRetry(null, room.id, 0, "JOIN", { token: "first" }, () => "join-id");
+  expect(gameCommandRetry(pending, room.id, 0, "JOIN", { token: "first" }, () => "wrong")).toBe(
+    pending,
+  );
+  expect(
+    gameCommandRetry(pending, room.id, 0, "JOIN", { token: "second" }, () => "new-invite")
+      .requestId,
+  ).toBe("new-invite");
+});

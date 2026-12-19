@@ -4,7 +4,7 @@ import type { SeoPageDraft } from "./types";
 
 function makeDraft(overrides: Partial<SeoPageDraft> = {}): SeoPageDraft {
   const paragraph =
-    "Yaarzo gives members a practical way to discover interest-based conversations, join relevant communities, and build real connections. The experience includes public chatrooms, member profiles, community discussions and poetry activities. Visitors can explore the available community features and decide whether the platform fits the conversations they want to have.";
+    "Yaarzo gives members a practical way to discover interest-based conversations, join relevant communities, and build real connections. The experience includes public chatrooms, member profiles, community discussions and poetry activities. Visitors can explore the available community features and decide whether the platform fits the conversations they want to have. Members can browse available rooms, read community guidelines, and choose conversations that match their interests before creating an account.";
   return {
     slug: "online-friendship-community",
     primaryKeyword: "online friendship community",

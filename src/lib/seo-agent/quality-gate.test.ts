@@ -70,7 +70,13 @@ describe("SEO Agent quality gate", () => {
     expect(result.issues.map((issue) => issue.code)).toContain("missing_local_evidence");
   });
 
-  it("rejects duplicate slugs and keyword cannibalization", () => {
+  it("rejects duplicate slugs", () => {
+    const existing = makeDraft();
+    const result = evaluateSeoDraft(makeDraft(), [existing]);
+    expect(result.issues.map((issue) => issue.code)).toContain("duplicate_slug");
+  });
+
+  it("rejects keyword cannibalization and near-duplicate content", () => {
     const existing = makeDraft();
     const draft = makeDraft({ slug: "online-friendship-community-2" });
     const result = evaluateSeoDraft(draft, [existing]);
